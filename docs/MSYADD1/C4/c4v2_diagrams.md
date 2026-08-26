@@ -1,18 +1,18 @@
 level 1
 
 @startuml
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include <C4Context>
 
 title System Context - RVTI Inventory Management System
 
-Person(user, "Head of Purchasing", "Primary user responsible for managing inventory, purchase orders, and warehouse reports.")
+Person(user, "Head of Purchasing", "Sole internal user who monitors stock levels, issues purchase orders, records incoming goods, and generates inventory reports.")
 
-System(ims, "RVTI Inventory Management System", "AI-assisted web system for managing inventory, purchase orders, goods receiving, and report generation.")
+System(ims, "RVTI Inventory Management System", "ERPNext-based inventory management platform with an integrated AI module for on-demand stock analysis and purchasing recommendations.")
 
-System_Ext(supplier, "Supplier", "External party that receives purchase orders and delivers goods to the warehouse.")
+System_Ext(supplier, "Supplier", "External vendor that fulfills purchase orders and delivers goods to RVTI's warehouse.")
 
 Rel(user, ims, "Manages inventory, creates orders, and views reports", "HTTPS")
-Rel(ims, supplier, "Sends purchase orders", "Email / Manual")
+Rel(ims, supplier, "Issues purchase orders", "Manual")
 
 @enduml
 
@@ -23,7 +23,7 @@ level 2
 
 title Container Diagram - RVTI Inventory Management System
 
-Person(user, "Head of Purchasing", "Primary user of the system.")
+Person(user, "Head of Purchasing", "Sole internal user who monitors stock levels, issues purchase orders, records incoming goods, and generates inventory reports.")
 System_Ext(supplier, "Supplier", "External vendor that fulfills purchase orders and delivers goods to RVTI's warehouse.")
 
 System_Boundary(ims, "RVTI Inventory Management System (Docker)") {
