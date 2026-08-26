@@ -23,28 +23,22 @@ level 2
 
 title Container Diagram - RVTI Inventory Management System
 
-Person(user, "Head of Purchasing", "Sole internal user who monitors stock levels, issues purchase orders, records incoming goods, and generates inventory reports.")
+Person(user, "Head of Purchasing", "Sole internal user managing inventory and purchase orders.")
 
 System_Boundary(ims, "RVTI Inventory Management System (Docker)") {
-
-    Container(web, "Web Application", "Frappe / ERPNext", "ERPNext-based interface for inventory management, purchasing, goods receiving, and report generation.")
-
-    Container(ai_module, "AI Service", "Python", "Analyzes current stock data on demand and returns purchasing recommendations for user approval.")
-
-    ContainerDb(db, "Database", "MariaDB", "Persists all inventory records, purchase orders, goods received notes, invoices, and reports.")
-
-    Container(cache, "Cache & Message Broker", "Redis", "Caches active session data and brokers background job queues for the Frappe Worker.")
-
-    Container(worker, "Background Worker", "Frappe Worker", "Executes queued background tasks including report generation and scheduled jobs.")
+    Container(web, "Web Application", "Frappe / ERPNext", "User interface and core business logic for inventory.")
+    Container(ai_module, "AI Service", "Python", "Analyzes stock data and provides purchasing recommendations.")
+    Container(cache, "Redis", "Redis", "Caches session data and queues background tasks.")
+    Container(worker, "Background Worker", "Frappe Worker", "Processes queued tasks and report generation.")
+    ContainerDb(db, "Database", "MariaDB", "Stores inventory, orders, and reports.")
 }
 
-Rel(user, web, "Accesses via browser", "HTTPS")
-Rel(web, db, "Reads and writes all system data", "SQL")
-Rel(web, cache, "Caches session data and queues background jobs", "TCP")
-Rel(cache, worker, "Delivers queued jobs for execution", "TCP")
-Rel(worker, db, "Writes job results and generated report data", "SQL")
-Rel(web, ai_module, "Sends current stock data, requests recommendations", "REST/HTTP")
-Rel(ai_module, web, "Returns purchasing recommendations", "REST/HTTP")
+Rel(user, web, "Uses system", "HTTPS")
+Rel(web, db, "Reads & writes data", "SQL")
+Rel(web, ai_module, "Gets stock recommendations", "REST/HTTP")
+Rel(web, cache, "Queues background tasks", "TCP")
+Rel(cache, worker, "Dispatches jobs", "TCP")
+Rel(worker, db, "Saves job & report results", "SQL")
 
 @enduml
 
