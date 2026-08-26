@@ -1,7 +1,7 @@
 level 1
 
 @startuml
-!include <C4Context>
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
 
 title System Context - RVTI Inventory Management System
 
@@ -19,7 +19,7 @@ Rel(ims, supplier, "Sends purchase orders", "Email / Manual")
 level 2 
 
 @startuml
-!include <C4Container>
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
 
 title Container Diagram - RVTI Inventory Management System
 
@@ -53,7 +53,7 @@ Rel(web, supplier, "Sends purchase orders", "Email / Manual")
 level 3
 
 @startuml
-!include <C4Component>
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
 
 title Component Diagram - Inside the Web Application (Frappe/ERPNext)
 
