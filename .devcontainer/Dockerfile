@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/devcontainers/python:1-3.11-bookworm
 
-RUN apt-get update \
+RUN rm -f /etc/apt/sources.list.d/yarn.list /etc/apt/sources.list.d/yarn.sources \
+    && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential \
         cron \

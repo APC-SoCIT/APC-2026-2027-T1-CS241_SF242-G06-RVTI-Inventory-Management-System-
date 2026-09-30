@@ -44,8 +44,12 @@ ln -sfn "$REPO_DIR/inventory_app" "$BENCH_DIR/apps/inventory_app"
 
 # Register in apps.txt
 if [ -f "$BENCH_DIR/sites/apps.txt" ]; then
+  sed -i 's/^frappeinventory_app$/frappe/' "$BENCH_DIR/sites/apps.txt"
   if ! grep -qx "inventory_app" "$BENCH_DIR/sites/apps.txt"; then
-    echo "inventory_app" >> "$BENCH_DIR/sites/apps.txt"
+    if [ -s "$BENCH_DIR/sites/apps.txt" ] && [ "$(tail -c 1 "$BENCH_DIR/sites/apps.txt" | wc -l)" -eq 0 ]; then
+      printf '\n' >> "$BENCH_DIR/sites/apps.txt"
+    fi
+    printf 'inventory_app\n' >> "$BENCH_DIR/sites/apps.txt"
   fi
 fi
 
@@ -54,6 +58,29 @@ fi
 
 echo "==> [6/6] Configuring site mysite.localhost..."
 cd "$BENCH_DIR"
+sed -i 's|^web:.*|web: bench --site mysite.localhost serve --port 8000|' Procfile
+mkdir -p config/pids
+redis_cache_started=0
+redis_queue_started=0
+cleanup_setup_redis() {
+  if [ "$redis_cache_started" -eq 1 ]; then
+    redis-cli -p 13000 shutdown >/dev/null 2>&1 || true
+  fi
+  if [ "$redis_queue_started" -eq 1 ]; then
+    redis-cli -p 11000 shutdown >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_setup_redis EXIT
+
+if ! redis-cli -p 13000 ping >/dev/null 2>&1; then
+  redis-server config/redis_cache.conf --daemonize yes
+  redis_cache_started=1
+fi
+if ! redis-cli -p 11000 ping >/dev/null 2>&1; then
+  redis-server config/redis_queue.conf --daemonize yes
+  redis_queue_started=1
+fi
+
 if [ ! -d "sites/mysite.localhost" ]; then
   bench new-site mysite.localhost \
     --mariadb-root-password root \
