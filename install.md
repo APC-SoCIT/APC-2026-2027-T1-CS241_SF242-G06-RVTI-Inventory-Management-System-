@@ -1,0 +1,59 @@
+#!/bin/bash
+set -e
+
+echo "Starting MariaDB & Redis services..."
+sudo service mariadb start
+sudo service redis-server start
+sleep 2
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BENCH_DIR="/workspaces/frappe-bench"
+
+# If bench doesn't exist yet, run setup.sh
+if [ ! -d "$BENCH_DIR" ]; then
+    bash "$REPO/.devcontainer/setup.sh"
+    exit 0
+fi
+
+# Ensure inventory_app is linked to frappe-bench
+mkdir -p "$BENCH_DIR/apps"
+if [ -d "$BENCH_DIR/apps/inventory_app" ] && [ ! -L "$BENCH_DIR/apps/inventory_app" ]; then
+    rm -rf "$BENCH_DIR/apps/inventory_app"
+fi
+ln -sfn "$REPO/inventory_app" "$BENCH_DIR/apps/inventory_app"
+
+if [ -f "$BENCH_DIR/sites/apps.txt" ]; then
+    if ! grep -qx "inventory_app" "$BENCH_DIR/sites/apps.txt"; then
+        echo "inventory_app" >> "$BENCH_DIR/sites/apps.txt"
+    fi
+fi
+
+"$BENCH_DIR/env/bin/pip" install -e "$REPO/inventory_app" --quiet
+cd "$BENCH_DIR"
+bench --site mysite.localhost install-app inventory_app 2>/dev/null || true
+bench --site mysite.localhost set-config developer_mode 1
+bench --site mysite.localhost migrate
+bench --site mysite.localhost clear-cache
+bench build --app inventory_app 2>/dev/null || true
+
+echo "DONE. Frappe is running or ready to run."
+echo "To start bench in foreground: cd /workspaces/frappe-bench && bench start"
+
+# ── Auto-Start Configuration on Codespaces Boot ────────────────────────
+cat << 'EOF' | sudo tee /usr/local/bin/rvti-autostart.sh > /dev/null
+#!/bin/bash
+sudo service mariadb start
+sudo service redis-server start
+if ! pgrep -f "frappe.utils.bench_helper" > /dev/null; then
+    cd /workspaces/frappe-bench
+    nohup bench start > /tmp/frappe-bench.log 2>&1 &
+fi
+EOF
+sudo chmod +x /usr/local/bin/rvti-autostart.sh
+
+if ! grep -q "rvti-autostart.sh" ~/.bashrc 2>/dev/null; then
+    echo "/usr/local/bin/rvti-autostart.sh" >> ~/.bashrc
+fi
+
+/usr/local/bin/rvti-autostart.sh
+echo "✅ Auto-start installed! Bench is running in the background."

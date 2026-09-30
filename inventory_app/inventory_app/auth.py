@@ -1,0 +1,261 @@
+import frappe
+from datetime import datetime
+
+def on_login(login_manager):
+    user = login_manager.user
+    if user in ("Administrator", "Guest"):
+        return
+    frappe.log_error(
+        title="[RVTI] User Login",
+        message=f"User '{user}' logged in at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+    )
+    # FUTURE AI HOOK:
+    # from inventory_app.ai.review_queue import flag_for_review
+    # flag_for_review(event="login", user=user)
+
+def on_logout():
+    user = frappe.session.user
+    if user in ("Administrator", "Guest"):
+        return
+    frappe.log_error(
+        title="[RVTI] User Logout",
+        message=f"User '{user}' logged out at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+    )
+
+
+@frappe.whitelist(allow_guest=True)
+def register_user(full_name, email, password, role="RVTI Employee"):
+    """
+    Registers a new user in RVTI Inventory App.
+    Assigns initial role (defaults to RVTI Employee).
+    """
+    from frappe.utils.password import update_password
+
+    if not email or not password or not full_name:
+        frappe.throw("Please provide Full Name, Email, and Password.")
+
+    email = email.strip().lower()
+    full_name = full_name.strip()
+    role = role.strip() if (role and str(role).strip()) else "RVTI Employee"
+
+    if frappe.db.exists("User", email):
+        frappe.throw(f"An account with email '{email}' already exists. Please log in.")
+
+    # Create new Frappe User
+    user = frappe.new_doc("User")
+    user.email = email
+    user.first_name = full_name
+    user.send_welcome_email = 0
+    user.enabled = 1
+    user.user_type = "System User"
+    user.insert(ignore_permissions=True)
+    frappe.db.commit()  # Commit user creation before assigning roles
+
+    # Set password securely
+    update_password(user=email, pwd=password)
+
+    # Ensure role exists in database
+    if not frappe.db.exists("Role", role):
+        frappe.get_doc({
+            "doctype": "Role",
+            "role_name": role,
+            "desk_access": 1,
+            "is_custom": 1,
+        }).insert(ignore_permissions=True)
+        frappe.db.commit()
+
+    # Reload user and assign role
+    user = frappe.get_doc("User", email)
+    user.add_roles(role)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Account for {full_name} created successfully with role '{role}'!",
+        "user": email,
+        "role": role,
+    }
+
+
+def is_rvti_admin(user=None):
+    if not user:
+        user = frappe.session.user
+    if user == "Administrator":
+        return True
+    roles = frappe.get_roles(user)
+    return "RVTI Admin" in roles or "System Manager" in roles
+
+
+@frappe.whitelist()
+def get_rvti_users():
+    """
+    Returns all enabled System Users (excluding Administrator/Guest)
+    with their assigned roles, plus the master list of all available Frappe roles.
+    """
+    if frappe.session.user == "Guest":
+        frappe.throw("Please log in to view users.", frappe.PermissionError)
+
+    users = frappe.get_all(
+        "User",
+        filters={
+            "user_type": "System User",
+            "enabled": 1,
+            "name": ["not in", ["Administrator", "Guest"]],
+        },
+        fields=["name", "full_name", "first_name", "enabled"],
+    )
+
+    # Fetch all roles in the system (default Frappe roles + custom RVTI roles)
+    all_roles = frappe.get_all(
+        "Role",
+        filters={"disabled": 0, "name": ["not in", ["All", "Guest"]]},
+        fields=["name", "is_custom"],
+        order_by="is_custom desc, name asc",
+    )
+
+    for user in users:
+        user_roles_docs = frappe.get_all(
+            "Has Role",
+            filters={"parent": user["name"]},
+            fields=["role"],
+        )
+        assigned_roles = [r["role"] for r in user_roles_docs if r["role"] not in ["All", "Guest"]]
+        user["roles"] = assigned_roles
+
+        # RVTI primary role helper for badge coloring
+        if "RVTI Admin" in assigned_roles:
+            user["rvti_role"] = "RVTI Admin"
+        elif "RVTI Employee" in assigned_roles:
+            user["rvti_role"] = "RVTI Employee"
+        else:
+            user["rvti_role"] = assigned_roles[0] if assigned_roles else "None"
+
+    return {
+        "users": users,
+        "all_roles": [r["name"] for r in all_roles],
+        "current_user": frappe.session.user,
+        "is_admin": is_rvti_admin(),
+    }
+
+
+@frappe.whitelist()
+def set_user_role(email, role):
+    """
+    Assigns or switches a user's role to ANY valid Frappe role.
+    If role is 'None', removes all assigned roles.
+    """
+    if not is_rvti_admin():
+        frappe.throw("Not permitted. Only Admins can modify roles.", frappe.PermissionError)
+
+    email = email.strip().lower()
+
+    if not frappe.db.exists("User", email):
+        frappe.throw(f"User '{email}' not found.")
+
+    if email == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw("You cannot change your own role.")
+
+    user = frappe.get_doc("User", email)
+
+    if role in ["None", "none", "remove", "Remove", ""]:
+        user.roles = [r for r in user.roles if r.role == "All"]
+        user.save(ignore_permissions=True)
+        frappe.db.commit()
+        return {
+            "status": "success",
+            "message": f"All roles removed for {user.full_name or email}.",
+            "roles": [],
+        }
+
+    # Ensure role exists in Frappe
+    if not frappe.db.exists("Role", role):
+        frappe.throw(f"Role '{role}' does not exist.")
+
+    # If role is already assigned, no-op
+    existing_roles = [r.role for r in user.roles]
+    if role not in existing_roles:
+        user.add_roles(role)
+        frappe.db.commit()
+
+    user.reload()
+    current_roles = [r.role for r in user.roles if r.role not in ["All", "Guest"]]
+
+    return {
+        "status": "success",
+        "message": f"Role '{role}' assigned to {user.full_name or email}.",
+        "role": role,
+        "roles": current_roles,
+    }
+
+
+@frappe.whitelist()
+def remove_user_role(email, role):
+    """
+    Removes a specific role from a user.
+    """
+    if not is_rvti_admin():
+        frappe.throw("Not permitted. Only Admins can remove roles.", frappe.PermissionError)
+
+    email = email.strip().lower()
+
+    if not frappe.db.exists("User", email):
+        frappe.throw(f"User '{email}' not found.")
+
+    if email == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw("You cannot remove your own role.")
+
+    user = frappe.get_doc("User", email)
+    user.roles = [r for r in user.roles if r.role != role]
+    user.save(ignore_permissions=True)
+    frappe.db.commit()
+
+    user.reload()
+    current_roles = [r.role for r in user.roles if r.role not in ["All", "Guest"]]
+
+    return {
+        "status": "success",
+        "message": f"Role '{role}' removed from {user.full_name or email}.",
+        "roles": current_roles,
+    }
+
+
+@frappe.whitelist()
+def update_user_roles(email, roles):
+    """
+    Saves a full list of roles for a user (from multiselect / modal).
+    """
+    import json
+    if not is_rvti_admin():
+        frappe.throw("Not permitted. Only Admins can update roles.", frappe.PermissionError)
+
+    email = email.strip().lower()
+
+    if not frappe.db.exists("User", email):
+        frappe.throw(f"User '{email}' not found.")
+
+    if email == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw("You cannot change your own roles.")
+
+    if isinstance(roles, str):
+        try:
+            roles = json.loads(roles)
+        except Exception:
+            roles = [r.strip() for r in roles.split(",") if r.strip()]
+
+    valid_roles = frappe.get_all("Role", filters={"disabled": 0}, pluck="name")
+    filtered_roles = [r for r in roles if r in valid_roles and r not in ["All", "Guest"]]
+
+    user = frappe.get_doc("User", email)
+    user.roles = [r for r in user.roles if r.role == "All"]
+    for r in filtered_roles:
+        user.append("roles", {"doctype": "Has Role", "role": r})
+    user.save(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Roles for {user.full_name or email} updated.",
+        "roles": filtered_roles,
+    }
+
+

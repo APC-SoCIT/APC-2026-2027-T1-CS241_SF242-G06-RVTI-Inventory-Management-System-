@@ -1,0 +1,18 @@
+import frappe
+
+
+def get_context(context):
+    # Redirect guests to custom login page
+    if frappe.session.user == "Guest":
+        frappe.local.flags.redirect_location = "/rvti-login"
+        raise frappe.Redirect
+
+    user = frappe.session.user
+    roles = frappe.get_roles(user)
+    is_admin = (user == "Administrator" or "System Manager" in roles or "RVTI Admin" in roles)
+
+    context.is_admin = 1 if is_admin else 0
+    context.current_user = user
+    context.no_cache = 1
+    context.show_sidebar = False
+

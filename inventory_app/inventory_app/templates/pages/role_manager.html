@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RVTI Dashboard | User & Role Management</title>
+  <meta name="description" content="RVTI Inventory System — Official User and Role Management Dashboard" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #070d14;
+      --bg-card: rgba(13, 22, 35, 0.84);
+      --bg-card-border: rgba(255, 255, 255, 0.08);
+      
+      --rvti-green: #15803d;
+      --rvti-green-hover: #166534;
+      --rvti-green-light: #22c55e;
+      --rvti-gold: #f59e0b;
+      --rvti-gold-hover: #d97706;
+      --rvti-blue-light: #38bdf8;
+      --rvti-purple: #a855f7;
+      --rvti-red: #ef4444;
+
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --input-bg: rgba(18, 30, 48, 0.7);
+      --input-border: rgba(148, 163, 184, 0.18);
+      
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      padding: 24px 16px 48px;
+    }
+
+    /* Ambient Background Glow */
+    .ambient-glow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.22; animation: floatOrb 22s ease-in-out infinite alternate; }
+    .orb-green { width: 550px; height: 550px; background: radial-gradient(circle, #15803d, #052e16 70%); top: -14%; left: -10%; }
+    .orb-gold  { width: 480px; height: 480px; background: radial-gradient(circle, #d97706, #451a03 70%); bottom: -12%; right: -8%; animation-delay: -11s; }
+    .orb-blue  { width: 380px; height: 380px; background: radial-gradient(circle, #0284c7, #082f49 70%); top: 30%; left: 55%; animation-duration: 16s; }
+    .grid-pattern {
+      position: fixed; inset: 0;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 38px 38px; pointer-events: none; z-index: 1;
+    }
+    @keyframes floatOrb {
+      0%   { transform: translate(0,0) scale(1); }
+      50%  { transform: translate(40px,-30px) scale(1.05); }
+      100% { transform: translate(-30px,25px) scale(0.96); }
+    }
+
+    .page-wrapper { position: relative; z-index: 2; max-width: 1100px; margin: 0 auto; }
+
+    /* Top Navigation Header */
+    .top-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px; padding: 14px 20px;
+      background: rgba(13, 22, 35, 0.65);
+      border: 1px solid var(--bg-card-border);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(16px);
+      flex-wrap: wrap; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 44px; height: 44px; border-radius: 12px; background: #fff;
+      padding: 4px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 2px rgba(245,158,11,0.5), 0 0 16px rgba(34,197,94,0.25);
+    }
+    .brand-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .brand-text h1 {
+      font-family: 'Outfit', sans-serif; font-size: 19px; font-weight: 800; line-height: 1.2;
+    }
+    .brand-text h1 .gold  { color: #fbbf24; text-shadow: 0 0 12px rgba(251,191,36,0.3); }
+    .brand-text h1 .green { color: #4ade80; }
+    .brand-text p { font-size: 11.5px; color: var(--text-muted); }
+
+    .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 13px; border-radius: var(--radius-sm);
+      background: rgba(18, 30, 48, 0.6);
+      border: 1px solid var(--input-border);
+      color: var(--text-muted); font-size: 12.5px; font-weight: 600;
+      text-decoration: none; cursor: pointer; transition: all 0.2s;
+    }
+    .nav-btn:hover {
+      color: #fff; border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, #15803d, #166534);
+      color: #fff; border-color: rgba(34,197,94,0.4);
+    }
+    .nav-btn.primary:hover {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      box-shadow: 0 0 12px rgba(34,197,94,0.3);
+    }
+    .nav-btn.logout:hover {
+      border-color: rgba(239,68,68,0.5);
+      color: #f87171; background: rgba(239,68,68,0.1);
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--bg-card-border);
+      border-radius: var(--radius-md); padding: 16px 18px;
+      backdrop-filter: blur(20px); display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); border-color: rgba(245,158,11,0.25); }
+    .stat-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .stat-icon.total { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
+    .stat-icon.admin { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+    .stat-icon.employee { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .stat-icon.unassigned { background: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }
+    .stat-info .num { font-family: 'Outfit', sans-serif; font-size: 22px; font-weight: 800; line-height: 1; }
+    .stat-info .label { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; font-weight: 500; }
+
+    /* Controls Bar: Search & Filter */
+    .controls-bar {
+      display: flex; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; align-items: center;
+      justify-content: space-between;
+    }
+    .search-wrapper { position: relative; flex: 1; min-width: 240px; }
+    .search-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--text-dim); width: 16px; height: 16px; pointer-events: none;
+    }
+    .search-input {
+      width: 100%; height: 42px; padding: 0 14px 0 42px;
+      background: var(--input-bg); border: 1px solid var(--input-border);
+      border-radius: var(--radius-sm); color: var(--text-main);
+      font-family: inherit; font-size: 13.5px; transition: all 0.2s;
+    }
+    .search-input::placeholder { color: var(--text-dim); }
+    .search-input:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,0.15); }
+
+    .filter-tabs { display: flex; gap: 6px; background: rgba(13,22,35,0.7); padding: 4px; border-radius: var(--radius-sm); border: 1px solid var(--input-border); }
+    .tab-btn {
+      padding: 6px 13px; border-radius: 6px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .tab-btn.active, .tab-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .tab-btn.active { background: rgba(245,158,11,0.2); color: #fbbf24; }
+
+    /* Table Container */
+    .table-card {
+      backdrop-filter: blur(28px); background: var(--bg-card);
+      border: 1px solid var(--bg-card-border); border-radius: var(--radius-lg);
+      box-shadow: 0 25px 60px -15px rgba(0,0,0,0.65), 0 0 0 1px rgba(245,158,11,0.07);
+      overflow: hidden;
+    }
+    .table-head {
+      display: grid; grid-template-columns: 2fr 1.8fr 2.5fr 2.2fr;
+      padding: 13px 22px; border-bottom: 1px solid rgba(255,255,255,0.07);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--text-dim); text-transform: uppercase; background: rgba(10, 18, 30, 0.45);
+    }
+    .user-row {
+      display: grid; grid-template-columns: 2fr 1.8fr 2.5fr 2.2fr;
+      padding: 14px 22px; align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      transition: background 0.18s;
+    }
+    .user-row:last-child { border-bottom: none; }
+    .user-row:hover { background: rgba(255,255,255,0.025); }
+
+    .user-info { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+      font-family: 'Outfit', sans-serif;
+    }
+    .avatar-admin    { background: linear-gradient(135deg, #b45309, #f59e0b); color: #fff; box-shadow: 0 0 10px rgba(245,158,11,0.3); }
+    .avatar-employee { background: linear-gradient(135deg, #15803d, #22c55e); color: #fff; box-shadow: 0 0 10px rgba(34,197,94,0.25); }
+    .avatar-other    { background: linear-gradient(135deg, #0369a1, #38bdf8); color: #fff; }
+    .avatar-none     { background: rgba(51,65,85,0.6); color: #94a3b8; }
+
+    .user-name-box { display: flex; flex-direction: column; }
+    .user-name { font-size: 13.5px; font-weight: 600; color: var(--text-main); }
+    .you-pill {
+      font-size: 10px; color: #fbbf24; background: rgba(245,158,11,0.15);
+      border: 1px solid rgba(245,158,11,0.3); border-radius: 4px;
+      padding: 1px 5px; font-weight: 700; margin-left: 6px; display: inline-block;
+    }
+    .email-col { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 10px; }
+
+    /* Role Badges & Chips */
+    .roles-container { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .role-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.01em; line-height: 1.3;
+    }
+    .chip-admin    { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .chip-employee { background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .chip-frappe   { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
+    .chip-none     { background: rgba(100,116,139,0.18); color: #94a3b8; border: 1px solid rgba(100,116,139,0.25); }
+    
+    .chip-remove {
+      cursor: pointer; opacity: 0.6; font-size: 11px; margin-left: 2px;
+      transition: opacity 0.15s, color 0.15s;
+    }
+    .chip-remove:hover { opacity: 1; color: #ef4444; }
+
+    /* Action Controls Column */
+    .actions-col { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    
+    .role-dropdown {
+      height: 32px; padding: 0 8px; border-radius: var(--radius-sm);
+      background: rgba(18, 30, 48, 0.85); border: 1px solid var(--input-border);
+      color: var(--text-main); font-family: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; outline: none; transition: border-color 0.2s; max-width: 145px;
+    }
+    .role-dropdown:focus { border-color: #fbbf24; }
+    .role-dropdown option { background: #0b1320; color: #f8fafc; }
+    .role-dropdown optgroup { color: #f59e0b; font-weight: 700; background: #070d14; }
+
+    .btn-action {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 9px; border-radius: var(--radius-sm);
+      border: 1px solid var(--input-border);
+      background: rgba(18,30,48,0.6);
+      color: var(--text-muted); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap; height: 32px;
+    }
+    .btn-action:hover:not(:disabled) {
+      color: #fff; border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.1);
+    }
+    .btn-action.manage {
+      background: rgba(168,85,247,0.12); color: #c084fc; border-color: rgba(168,85,247,0.3);
+    }
+    .btn-action.manage:hover:not(:disabled) {
+      background: rgba(168,85,247,0.22); color: #e9d5ff; border-color: rgba(168,85,247,0.5);
+    }
+    .btn-action.clear-all:hover:not(:disabled) {
+      color: #f87171; border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.12);
+    }
+    .btn-action:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(8px); z-index: 50; display: none;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: rgba(12, 20, 32, 0.98); border: 1px solid rgba(245,158,11,0.3);
+      border-radius: var(--radius-lg); padding: 24px 26px; max-width: 480px; width: 100%;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.8); animation: modalIn 0.2s ease-out;
+    }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    .modal-title { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .modal-subtitle { font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px; }
+
+    /* Checkbox Role Grid inside Modal */
+    .roles-grid {
+      max-height: 260px; overflow-y: auto; padding-right: 6px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px;
+    }
+    .role-checkbox-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      background: rgba(18, 30, 48, 0.55); border: 1px solid var(--input-border);
+      border-radius: var(--radius-sm); font-size: 12.5px; cursor: pointer;
+      user-select: none; transition: all 0.15s;
+    }
+    .role-checkbox-item:hover { border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.06); }
+    .role-checkbox-item input[type="checkbox"] { accent-color: #f59e0b; width: 15px; height: 15px; cursor: pointer; }
+
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-cancel {
+      padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid var(--input-border);
+      background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-confirm {
+      padding: 8px 18px; border-radius: var(--radius-sm); border: none;
+      background: linear-gradient(135deg, #15803d, #166534); color: #fff; font-size: 13px;
+      font-weight: 700; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-confirm:hover { box-shadow: 0 0 14px rgba(245,158,11,0.3); }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      padding: 12px 16px; border-radius: var(--radius-md); backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 500; animation: toastIn 0.3s ease-out;
+    }
+    .toast.success { background: rgba(6,78,59,0.95); border: 1px solid rgba(52,211,153,0.4); color: #ecfdf5; }
+    .toast.error   { background: rgba(136,19,55,0.95); border: 1px solid rgba(251,113,133,0.4); color: #fff1f2; }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+    .state-msg { padding: 48px 20px; text-align: center; color: var(--text-dim); font-size: 14px; }
+    .spinner-lg {
+      width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.08);
+      border-top-color: #fbbf24; border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .page-footer { margin-top: 26px; text-align: center; font-size: 12px; color: var(--text-dim); }
+
+    @media (max-width: 860px) {
+      .table-head { display: none; }
+      .user-row {
+        grid-template-columns: 1fr; gap: 10px; padding: 16px;
+        background: rgba(255,255,255,0.015); margin-bottom: 8px; border-radius: var(--radius-md);
+      }
+      .roles-grid { grid-template-columns: 1fr; }
+    }
+
+    .table-top-actions {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; background: rgba(10, 18, 30, 0.55);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .btn-add-user {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 7px 15px; border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #15803d, #166534);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #fff; font-family: inherit; font-size: 13px; font-weight: 700;
+      cursor: pointer; box-shadow: 0 4px 14px rgba(21, 128, 61, 0.35);
+      transition: all 0.2s ease;
+    }
+    .btn-add-user:hover {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.5);
+      transform: translateY(-1px);
+    }
+    .btn-add-user svg { stroke: #fff; }
+    .user-list-caption { font-size: 11.5px; color: var(--text-dim); }
+  </style>
+</head>
+<body>
+
+  <div class="ambient-glow">
+    <div class="orb orb-green"></div>
+    <div class="orb orb-gold"></div>
+    <div class="orb orb-blue"></div>
+  </div>
+  <div class="grid-pattern"></div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Add User Modal -->
+  <div class="modal-overlay" id="addUserModal">
+    <div class="modal" style="max-width: 440px;">
+      <div class="modal-title" style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:22px;">👤</span> Add New User
+      </div>
+      <div class="modal-subtitle">
+        Create a new Frappe user account and assign their initial role.
+      </div>
+
+      <form id="addUserForm" onsubmit="handleCreateUser(event)">
+        <div style="margin-bottom: 14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Full Name *</label>
+          <input type="text" id="newUserName" class="search-input" style="height:40px;padding:0 12px;font-size:13px;" placeholder="e.g. Maria Santos" required />
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Email Address *</label>
+          <input type="email" id="newUserEmail" class="search-input" style="height:40px;padding:0 12px;font-size:13px;" placeholder="e.g. maria.santos@rvti.com" required />
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Password * (min. 8 characters)</label>
+          <input type="password" id="newUserPassword" class="search-input" style="height:40px;padding:0 12px;font-size:13px;" placeholder="••••••••" minlength="8" required />
+        </div>
+
+        <div style="margin-bottom: 22px;">
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Initial Role</label>
+          <select id="newUserRole" class="search-input" style="height:40px;padding:0 12px;font-size:13px;cursor:pointer;background:#0d1623;color:#fff;">
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" onclick="closeAddUserModal()">Cancel</button>
+          <button type="submit" class="btn-confirm" id="btnCreateUserSubmit">
+            Create User Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manage All Roles Modal (Checkboxes for every role) -->
+  <div class="modal-overlay" id="rolesModal">
+    <div class="modal">
+      <div class="modal-title">⚙️ Manage User Roles</div>
+      <div class="modal-subtitle" id="modalSubtitle">Assign or unassign any Frappe role for this user.</div>
+      
+      <input type="text" id="roleModalSearch" class="search-input" style="height:36px;margin-bottom:12px;font-size:12.5px;"
+             placeholder="Filter available roles…" oninput="filterModalRoles()" />
+
+      <div class="roles-grid" id="modalRolesGrid">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeRolesModal()">Cancel</button>
+        <button class="btn-confirm" onclick="saveUserRoles()">Save Role Assignments</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-wrapper">
+
+    <!-- Top Navigation Header -->
+    <header class="top-nav">
+      <div class="brand">
+        <div class="brand-logo">
+          <img src="/assets/inventory_app/rvti_logo.png"
+               onerror="this.onerror=null; this.src='rvti_logo.png';"
+               alt="RVTI Logo" />
+        </div>
+        <div class="brand-text">
+          <h1><span class="gold">RVTI</span> <span class="green">Role Dashboard</span></h1>
+          <p>Switch or assign any Frappe and RVTI role</p>
+        </div>
+      </div>
+      <nav class="nav-links">
+        <a href="/app/rvti-item" class="nav-btn primary" title="View Items catalog">📦 Items</a>
+        <a href="/app/rvti-stock-entry" class="nav-btn" title="View stock entries">📋 Stock Entries</a>
+        <a href="/app/rvti-warehouse" class="nav-btn" title="View warehouses">🏢 Warehouses</a>
+        <a href="/app/role" class="nav-btn" title="View all Frappe Roles">🛡️ All Roles</a>
+        <a href="/app" class="nav-btn" title="Open Frappe Desk">🖥️ Desk</a>
+        <button class="nav-btn logout" onclick="handleLogout()" title="Sign out of RVTI Portal">🚪 Sign Out</button>
+      </nav>
+    </header>
+
+    <!-- Metrics Cards -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon total">👥</div>
+        <div class="stat-info">
+          <div class="num" id="totalCount">0</div>
+          <div class="label">Total System Users</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon admin">👑</div>
+        <div class="stat-info">
+          <div class="num" id="adminCount">0</div>
+          <div class="label">RVTI Admins</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon employee">👷</div>
+        <div class="stat-info">
+          <div class="num" id="empCount">0</div>
+          <div class="label">RVTI Employees</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon unassigned">🛡️</div>
+        <div class="stat-info">
+          <div class="num" id="allRolesCount">0</div>
+          <div class="label">Available System Roles</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <div class="controls-bar">
+      <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="searchInput" class="search-input"
+               placeholder="Search user by name, email, or role…"
+               oninput="filterUsers()" />
+      </div>
+
+      <div class="filter-tabs">
+        <button class="tab-btn active" onclick="setFilter('all', this)">All</button>
+        <button class="tab-btn" onclick="setFilter('RVTI Admin', this)">Admins</button>
+        <button class="tab-btn" onclick="setFilter('RVTI Employee', this)">Employees</button>
+        <button class="tab-btn" onclick="setFilter('None', this)">Unassigned</button>
+      </div>
+    </div>
+
+    <!-- Table Card -->
+    <main class="table-card">
+      <div class="table-top-actions">
+        <button class="btn-add-user" onclick="openAddUserModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Add User
+        </button>
+        <span class="user-list-caption">System Users Directory</span>
+      </div>
+      <div class="table-head">
+
+        <div>User</div>
+        <div>Email</div>
+        <div>Assigned Roles</div>
+        <div>Switch / Assign Any Role</div>
+      </div>
+      <div id="userList">
+        <div class="state-msg">
+          <div class="spinner-lg"></div>
+          Loading users and system roles…
+        </div>
+      </div>
+    </main>
+
+    <footer class="page-footer">
+      <span style="color:#94a3b8;font-weight:600;">RVTI Inventory System</span> • Multi-Role Access Management • Frappe Framework
+    </footer>
+
+  </div>
+
+  <script>
+    let allUsers = [];
+    let masterRoles = [];
+    let currentFilter = 'all';
+    let currentUser = '{{ current_user or "" }}';
+    let isViewerAdmin = {{ is_admin | default(1) }};
+    let activeModalUserEmail = null;
+
+    function getCsrf() {
+      return (window.frappe && window.frappe.csrf_token) ? window.frappe.csrf_token : '';
+    }
+
+    function initials(name) {
+      if (!name) return '?';
+      return name.trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── Render Users ──────────────────────────────────────────────
+    function renderUsers(users) {
+      const list = document.getElementById('userList');
+      if (!users.length) {
+        list.innerHTML = '<div class="state-msg">No users match your search.</div>';
+        return;
+      }
+
+      list.innerHTML = users.map((u, idx) => {
+        const displayName = u.full_name || u.first_name || u.name;
+        const roles = Array.isArray(u.roles) ? u.roles : (u.rvti_role && u.rvti_role !== 'None' ? [u.rvti_role] : []);
+        const isSelf = (currentUser && u.name.toLowerCase() === currentUser.toLowerCase());
+
+        let avatarClass = 'avatar-none';
+        if (roles.includes('RVTI Admin')) avatarClass = 'avatar-admin';
+        else if (roles.includes('RVTI Employee')) avatarClass = 'avatar-employee';
+        else if (roles.length) avatarClass = 'avatar-other';
+
+        // Render chips for all assigned roles
+        let roleChipsHtml = '';
+        if (!roles.length) {
+          roleChipsHtml = `<span class="role-chip chip-none">⚪ Unassigned</span>`;
+        } else {
+          roleChipsHtml = roles.map(r => {
+            let chipClass = 'chip-frappe';
+            let icon = '🛡️';
+            if (r === 'RVTI Admin') { chipClass = 'chip-admin'; icon = '👑'; }
+            else if (r === 'RVTI Employee') { chipClass = 'chip-employee'; icon = '👷'; }
+            else if (r === 'System Manager') { chipClass = 'chip-admin'; icon = '⚡'; }
+
+            const removeAction = (!isViewerAdmin || isSelf) ? '' :
+              `<span class="chip-remove" onclick="removeSingleRole('${escHtml(u.name)}', '${escHtml(r)}')">✕</span>`;
+
+            return `<span class="role-chip ${chipClass}">${icon} ${escHtml(r)} ${removeAction}</span>`;
+          }).join('');
+        }
+
+        // Dropdown options with grouped RVTI and Frappe default roles
+        let dropdownHtml = '';
+        if (!isSelf && isViewerAdmin) {
+          const rvtiRoles = ['RVTI Admin', 'RVTI Employee'];
+          const frappeRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
+
+          dropdownHtml = `
+            <select class="role-dropdown" onchange="handleDropdownAssign('${escHtml(u.name)}', this.value, '${escHtml(displayName)}')">
+              <option value="">+ Assign Role…</option>
+              <optgroup label="RVTI Custom Roles">
+                ${rvtiRoles.map(r => `<option value="${escHtml(r)}">${r === 'RVTI Admin' ? '👑' : '👷'} ${escHtml(r)}</option>`).join('')}
+              </optgroup>
+              <optgroup label="Frappe Default Roles">
+                ${frappeRoles.map(r => `<option value="${escHtml(r)}">🛡️ ${escHtml(r)}</option>`).join('')}
+              </optgroup>
+            </select>
+            <button class="btn-action manage" onclick="openRolesModal('${escHtml(u.name)}')">⚙️ Manage</button>
+            ${roles.length ? `<button class="btn-action clear-all" onclick="clearAllRoles('${escHtml(u.name)}', '${escHtml(displayName)}')">✕ Clear</button>` : ''}
+          `;
+        } else if (isSelf) {
+          dropdownHtml = `<span style="font-size:11.5px;color:var(--text-dim);font-style:italic;">(Your account)</span>`;
+        } else {
+          dropdownHtml = `<span style="font-size:11.5px;color:var(--text-dim);">Admin Required</span>`;
+        }
+
+        return `
+          <div class="user-row">
+            <div class="user-info">
+              <div class="avatar ${avatarClass}">${initials(displayName)}</div>
+              <div class="user-name-box">
+                <span class="user-name">
+                  ${escHtml(displayName)}
+                  ${isSelf ? '<span class="you-pill">You</span>' : ''}
+                </span>
+              </div>
+            </div>
+            <div class="email-col" title="${escHtml(u.name)}">${escHtml(u.name)}</div>
+            <div class="roles-container">
+              ${roleChipsHtml}
+            </div>
+            <div class="actions-col">
+              ${dropdownHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateStats(users) {
+      document.getElementById('totalCount').textContent = users.length;
+      document.getElementById('adminCount').textContent = users.filter(u => (u.roles || []).includes('RVTI Admin')).length;
+      document.getElementById('empCount').textContent   = users.filter(u => (u.roles || []).includes('RVTI Employee')).length;
+      document.getElementById('allRolesCount').textContent = masterRoles.length;
+    }
+
+    // ── Filter & Search ───────────────────────────────────────────
+    function setFilter(filter, el) {
+      currentFilter = filter;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      if (el) el.classList.add('active');
+      filterUsers();
+    }
+
+    function filterUsers() {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      let list = allUsers;
+
+      if (currentFilter !== 'all') {
+        if (currentFilter === 'None') {
+          list = list.filter(u => !u.roles || u.roles.length === 0);
+        } else {
+          list = list.filter(u => (u.roles || []).includes(currentFilter));
+        }
+      }
+
+      if (q) {
+        list = list.filter(u =>
+          (u.full_name || u.first_name || '').toLowerCase().includes(q) ||
+          u.name.toLowerCase().includes(q) ||
+          (u.roles || []).some(r => r.toLowerCase().includes(q))
+        );
+      }
+
+      renderUsers(list);
+    }
+
+    // ── Load Users & Roles ────────────────────────────────────────
+    async function loadUsers() {
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.get_rvti_users', {
+          headers: { 'X-Frappe-CSRF-Token': getCsrf() }
+        });
+        const data = await resp.json();
+
+        if (data.message) {
+          if (Array.isArray(data.message)) {
+            allUsers = data.message;
+          } else if (data.message.users) {
+            allUsers = data.message.users;
+            if (data.message.all_roles) masterRoles = data.message.all_roles;
+            if (data.message.current_user) currentUser = data.message.current_user;
+            if (typeof data.message.is_admin === 'boolean') isViewerAdmin = data.message.is_admin;
+          }
+          renderUsers(allUsers);
+          updateStats(allUsers);
+        } else {
+          document.getElementById('userList').innerHTML =
+            '<div class="state-msg">Please log in to view user roles.</div>';
+        }
+      } catch (err) {
+        document.getElementById('userList').innerHTML =
+          '<div class="state-msg">Unable to connect to Frappe server. Please refresh.</div>';
+      }
+    }
+
+    // ── Quick Assign from Dropdown ────────────────────────────────
+    async function handleDropdownAssign(email, role, displayName) {
+      if (!role) return;
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.set_user_role', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({ email, role })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
+          if (u) {
+            u.roles = data.message.roles;
+          }
+          showToast(`✓ Assigned ${role} to ${displayName}`, 'success');
+          filterUsers();
+          updateStats(allUsers);
+        } else {
+          showToast('Failed to assign role.', 'error');
+        }
+      } catch (err) {
+        showToast('Connection error.', 'error');
+      }
+    }
+
+    // ── Remove Single Role ────────────────────────────────────────
+    async function removeSingleRole(email, role) {
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.remove_user_role', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({ email, role })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
+          if (u) {
+            u.roles = data.message.roles;
+          }
+          showToast(`✓ Removed ${role}`, 'success');
+          filterUsers();
+          updateStats(allUsers);
+        } else {
+          showToast('Could not remove role.', 'error');
+        }
+      } catch {
+        showToast('Connection error.', 'error');
+      }
+    }
+
+    // ── Clear All Roles ───────────────────────────────────────────
+    async function clearAllRoles(email, displayName) {
+      if (!confirm(`Remove all roles from ${displayName}?`)) return;
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.set_user_role', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({ email, role: 'None' })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
+          if (u) u.roles = [];
+          showToast(`✓ All roles cleared for ${displayName}`, 'success');
+          filterUsers();
+          updateStats(allUsers);
+        }
+      } catch {
+        showToast('Connection error.', 'error');
+      }
+    }
+
+    // ── Manage Roles Modal (Checkboxes) ───────────────────────────
+    function openRolesModal(email) {
+      activeModalUserEmail = email;
+      const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
+      if (!u) return;
+
+      document.getElementById('modalSubtitle').innerHTML =
+        `Assign or unassign roles for <strong>${escHtml(u.full_name || u.name)}</strong> (${escHtml(email)})`;
+
+      const grid = document.getElementById('modalRolesGrid');
+      const assigned = u.roles || [];
+
+      grid.innerHTML = masterRoles.map(r => {
+        const isChecked = assigned.includes(r);
+        return `
+          <label class="role-checkbox-item">
+            <input type="checkbox" value="${escHtml(r)}" ${isChecked ? 'checked' : ''} />
+            <span>${r === 'RVTI Admin' ? '👑' : r === 'RVTI Employee' ? '👷' : '🛡️'} ${escHtml(r)}</span>
+          </label>
+        `;
+      }).join('');
+
+      document.getElementById('roleModalSearch').value = '';
+      document.getElementById('rolesModal').classList.add('open');
+    }
+
+    function filterModalRoles() {
+      const q = document.getElementById('roleModalSearch').value.toLowerCase();
+      document.querySelectorAll('#modalRolesGrid .role-checkbox-item').forEach(item => {
+        const label = item.textContent.toLowerCase();
+        item.style.display = label.includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    function closeRolesModal() {
+      document.getElementById('rolesModal').classList.remove('open');
+      activeModalUserEmail = null;
+    }
+
+    async function saveUserRoles() {
+      if (!activeModalUserEmail) return;
+
+      const checkedBoxes = document.querySelectorAll('#modalRolesGrid input[type="checkbox"]:checked');
+      const selectedRoles = Array.from(checkedBoxes).map(cb => cb.value);
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.update_user_roles', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({ email: activeModalUserEmail, roles: selectedRoles })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          const u = allUsers.find(x => x.name.toLowerCase() === activeModalUserEmail.toLowerCase());
+          if (u) u.roles = data.message.roles;
+
+          showToast('✓ Roles updated successfully', 'success');
+          closeRolesModal();
+          filterUsers();
+          updateStats(allUsers);
+        } else {
+          showToast('Failed to update roles.', 'error');
+        }
+      } catch {
+        showToast('Connection error.', 'error');
+      }
+    }
+
+    // ── Sign Out ──────────────────────────────────────────────────
+    async function handleLogout() {
+      try {
+        await fetch('/api/method/logout', { method: 'POST' });
+      } catch {}
+      window.location.href = '/rvti-login';
+    }
+
+    // ── Toast Notification ────────────────────────────────────────
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.innerHTML = `<span>${msg}</span>`;
+      c.appendChild(t);
+      setTimeout(() => {
+        t.style.opacity = '0'; t.style.transition = 'opacity 0.3s';
+        setTimeout(() => t.remove(), 300);
+      }, 3500);
+    }
+
+    // ── Add User Modal Logic ─────────────────────────────────────
+    function openAddUserModal() {
+      document.getElementById('addUserForm').reset();
+      const select = document.getElementById('newUserRole');
+      
+      const rvtiRoles = ['RVTI Employee', 'RVTI Admin'];
+      const otherRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
+      
+      select.innerHTML = `
+        <optgroup label="RVTI Custom Roles">
+          <option value="RVTI Employee" selected>👷 RVTI Employee (Default)</option>
+          <option value="RVTI Admin">👑 RVTI Admin</option>
+        </optgroup>
+        <optgroup label="Frappe Default Roles">
+          ${otherRoles.map(r => `<option value="${escHtml(r)}">🛡️ ${escHtml(r)}</option>`).join('')}
+        </optgroup>
+      `;
+      
+      document.getElementById('addUserModal').classList.add('open');
+      setTimeout(() => document.getElementById('newUserName').focus(), 120);
+    }
+
+    function closeAddUserModal() {
+      document.getElementById('addUserModal').classList.remove('open');
+    }
+
+    async function handleCreateUser(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('btnCreateUserSubmit');
+      const fullName = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim();
+      const password = document.getElementById('newUserPassword').value;
+      const role = document.getElementById('newUserRole').value;
+
+      if (!fullName || !email || !password) {
+        showToast('Please fill in all required fields.', 'error');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating user…';
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.register_user', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({
+            full_name: fullName,
+            email: email,
+            password: password,
+            role: role
+          })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          showToast(`✓ Created account for ${fullName} (${role})`, 'success');
+          closeAddUserModal();
+          await loadUsers();
+        } else {
+          let errText = 'Failed to create user.';
+          if (data._server_messages) {
+            try {
+              const msgs = JSON.parse(data._server_messages);
+              errText = JSON.parse(msgs[0]).message || msgs[0];
+            } catch {}
+          } else if (data.message) {
+            errText = data.message;
+          }
+          showToast(errText, 'error');
+        }
+      } catch (err) {
+        showToast('Connection error while creating user.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create User Account';
+      }
+    }
+
+    document.getElementById('rolesModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeRolesModal();
+    });
+
+    document.getElementById('addUserModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeAddUserModal();
+    });
+
+    loadUsers();
+
+  </script>
+</body>
+</html>

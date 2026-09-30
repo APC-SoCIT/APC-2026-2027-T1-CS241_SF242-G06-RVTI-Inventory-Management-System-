@@ -1,0 +1,217 @@
+import sys
+import os
+import json
+import unittest
+from datetime import datetime
+
+# =====================================================================
+# 1. Mock Frappe Environment for Unit Testing Business Logic & RBAC
+# =====================================================================
+class MockFrappeDB:
+    def __init__(self):
+        self.users = {}
+        self.roles = {"RVTI Admin": True, "RVTI Employee": True}
+    def exists(self, doctype, name):
+        if doctype == "User":
+            return name in self.users
+        if doctype == "Role":
+            return name in self.roles
+        return False
+
+    def commit(self):
+        pass
+
+
+
+
+
+class MockUserDoc:
+    def __init__(self, **kwargs):
+        self.email = kwargs.get("email")
+        self.first_name = kwargs.get("first_name")
+        self.send_welcome_email = kwargs.get("send_welcome_email", 0)
+        self.enabled = kwargs.get("enabled", 1)
+        self.user_type = kwargs.get("user_type", "System User")
+        self.roles = []
+        self.password = None
+
+    def insert(self, ignore_permissions=False):
+        mock_frappe.db.users[self.email] = self
+        return self
+
+    def add_roles(self, *roles):
+        for r in roles:
+            if r not in self.roles:
+                self.roles.append(r)
+
+
+class MockFrappe:
+    def __init__(self):
+        self.db = MockFrappeDB()
+        self.logs = []
+        self.session = type("Session", (), {"user": "test.employee@rvti.com"})()
+
+    def throw(self, msg):
+        raise ValueError(msg)
+
+    def new_doc(self, doctype):
+        if doctype == "User":
+            return MockUserDoc()
+        return type("Doc", (), {"insert": lambda **k: None})()
+
+    def get_doc(self, *args, **kwargs):
+        if args and args[0] == "User" and len(args) > 1:
+            return self.db.users.get(args[1], MockUserDoc(email=args[1]))
+        return type("Doc", (), {"insert": lambda **k: None, "save": lambda **k: None, "add_roles": lambda *r: None})()
+
+
+    def log_error(self, title, message):
+        self.logs.append({"title": title, "message": message, "timestamp": datetime.now()})
+
+    def whitelist(self, allow_guest=False):
+        def decorator(f):
+            return f
+        return decorator
+
+
+mock_frappe = MockFrappe()
+sys.modules['frappe'] = mock_frappe
+
+# Mock frappe.utils.password
+password_module = type("PasswordModule", (), {})()
+def mock_update_password(user, pwd):
+    if user in mock_frappe.db.users:
+        mock_frappe.db.users[user].password = f"hashed_{pwd}"
+password_module.update_password = mock_update_password
+sys.modules['frappe.utils.password'] = password_module
+
+
+# =====================================================================
+# 2. Import auth methods to test
+# =====================================================================
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'inventory_app')))
+from inventory_app.auth import register_user, on_login, on_logout
+
+
+# =====================================================================
+# 3. Unit Test Suite for Login, Register & RBAC
+# =====================================================================
+class TestRVTIAuthAndRBAC(unittest.TestCase):
+
+    def setUp(self):
+        mock_frappe.db.users.clear()
+        mock_frappe.logs.clear()
+
+    # ── Test 1: Successful Registration & Automatic Role Assignment ──
+    def test_01_registration_and_rbac_role_assignment(self):
+        print("\n[TEST 1] Registering new user 'Juan Dela Cruz'...")
+        result = register_user(
+            full_name="Juan Dela Cruz",
+            email="juan.delacruz@rvti.com",
+            password="StrongPassword123!"
+        )
+
+        # 1. Assert API returned success
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["user"], "juan.delacruz@rvti.com")
+        print("  -> Status: SUCCESS")
+
+        # 2. Assert User document was created in DB
+        self.assertTrue(mock_frappe.db.exists("User", "juan.delacruz@rvti.com"))
+        user = mock_frappe.db.users["juan.delacruz@rvti.com"]
+        self.assertEqual(user.first_name, "Juan Dela Cruz")
+        self.assertEqual(user.enabled, 1)
+        self.assertEqual(user.user_type, "System User")
+        print("  -> User Account: Created as System User")
+
+        # 3. Assert Password was securely updated
+        self.assertTrue(user.password.startswith("hashed_"))
+        print("  -> Password: Securely hashed & stored")
+
+        # 4. Assert RBAC Role Assignment: 'RVTI Employee'
+        self.assertIn("RVTI Employee", user.roles)
+        print(f"  -> RBAC Role Assigned: {user.roles} (Auto-assigned RVTI Employee)")
+
+    # ── Test 2: Duplicate Email Validation ──
+    def test_02_registration_rejects_duplicate_email(self):
+        print("\n[TEST 2] Testing duplicate registration prevention...")
+        register_user("Maria Santos", "maria@rvti.com", "Password123!")
+        
+        with self.assertRaises(ValueError) as ctx:
+            register_user("Maria Santos Copy", "maria@rvti.com", "Password456!")
+        
+        self.assertIn("already exists", str(ctx.exception))
+        print("  -> Duplicate email correctly blocked: " + str(ctx.exception))
+
+    # ── Test 3: Blank Field Validation ──
+    def test_03_registration_validates_required_fields(self):
+        print("\n[TEST 3] Testing empty field validations...")
+        with self.assertRaises(ValueError):
+            register_user("", "test@rvti.com", "Password123!")
+        with self.assertRaises(ValueError):
+            register_user("Test Name", "", "Password123!")
+        with self.assertRaises(ValueError):
+            register_user("Test Name", "test@rvti.com", "")
+        print("  -> Blank Name/Email/Password properly validated & rejected")
+
+    # ── Test 4: Login Audit Logging Hook ──
+    def test_04_login_audit_hook(self):
+        print("\n[TEST 4] Testing login audit log hook...")
+        login_manager = type("LoginManager", (), {"user": "juan.delacruz@rvti.com"})()
+        on_login(login_manager)
+
+        self.assertEqual(len(mock_frappe.logs), 1)
+        self.assertEqual(mock_frappe.logs[0]["title"], "[RVTI] User Login")
+        self.assertIn("juan.delacruz@rvti.com", mock_frappe.logs[0]["message"])
+        print(f"  -> Audit Log recorded: {mock_frappe.logs[0]['title']} for '{login_manager.user}'")
+
+    # ── Test 5: Logout Audit Logging Hook ──
+    def test_05_logout_audit_hook(self):
+        print("\n[TEST 5] Testing logout audit log hook...")
+        on_logout()
+
+        self.assertEqual(len(mock_frappe.logs), 1)
+        self.assertEqual(mock_frappe.logs[0]["title"], "[RVTI] User Logout")
+        self.assertIn("test.employee@rvti.com", mock_frappe.logs[0]["message"])
+        print(f"  -> Audit Log recorded: {mock_frappe.logs[0]['title']}")
+
+    # ── Test 6: Verify DocType Permissions Matrix (RBAC Verification) ──
+    def test_06_doctype_permissions_matrix(self):
+        print("\n[TEST 6] Auditing DocType Permissions (RBAC Enforcement)...")
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'inventory_app', 'inventory_app', 'rvti_inventory_app', 'doctype'))
+        
+        doctypes = ["rvti_item", "rvti_warehouse", "rvti_stock_entry", "rvti_supplier", "rvti_customer"]
+        
+        for dt in doctypes:
+            json_path = os.path.join(base_dir, dt, f"{dt}.json")
+            self.assertTrue(os.path.exists(json_path), f"Missing {json_path}")
+            
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                
+            perms = {p["role"]: p for p in data.get("permissions", [])}
+            
+            # Check RVTI Admin has Full CRUD
+            self.assertIn("RVTI Admin", perms, f"{dt} missing RVTI Admin")
+            admin_perm = perms["RVTI Admin"]
+            self.assertEqual(admin_perm.get("create"), 1, f"{dt}: Admin should have create=1")
+            self.assertEqual(admin_perm.get("write"), 1, f"{dt}: Admin should have write=1")
+            self.assertEqual(admin_perm.get("read"), 1, f"{dt}: Admin should have read=1")
+            self.assertEqual(admin_perm.get("delete"), 1, f"{dt}: Admin should have delete=1")
+
+            # Check RVTI Employee has Read-Only (no create, no write, no delete)
+            self.assertIn("RVTI Employee", perms, f"{dt} missing RVTI Employee")
+            emp_perm = perms["RVTI Employee"]
+            self.assertEqual(emp_perm.get("read"), 1, f"{dt}: Employee should have read=1")
+            self.assertEqual(emp_perm.get("create", 0), 0, f"{dt}: Employee must NOT have create permission")
+            self.assertEqual(emp_perm.get("write", 0), 0, f"{dt}: Employee must NOT have write permission")
+            self.assertEqual(emp_perm.get("delete", 0), 0, f"{dt}: Employee must NOT have delete permission")
+
+            print(f"  -> {dt:<18}: RVTI Admin=[CRUD] | RVTI Employee=[READ-ONLY] [PASS]")
+
+
+if __name__ == '__main__':
+    print("=" * 65)
+    print("      RVTI INVENTORY APP: AUTH & RBAC VERIFICATION SUITE")
+    print("=" * 65)
+    unittest.main(verbosity=2)

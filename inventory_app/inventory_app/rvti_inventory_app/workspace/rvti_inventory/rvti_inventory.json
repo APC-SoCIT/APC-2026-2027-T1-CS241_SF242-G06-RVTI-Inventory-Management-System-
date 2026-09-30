@@ -1,0 +1,120 @@
+{
+ "charts": [],
+ "content": "[{\"type\":\"header\",\"data\":{\"text\":\"RVTI Inventory System\",\"level\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RVTI Items\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Stock Entries\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Warehouses\"}},{\"type\":\"card\",\"data\":{\"card_name\":\"Inventory Masters\"}}]",
+ "creation": "2026-09-30 00:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "box",
+ "idx": 0,
+ "is_hidden": 0,
+ "is_standard": 1,
+ "label": "RVTI Inventory",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Inventory Items",
+   "link_count": 0,
+   "link_to": "RVTI Item",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Stock Entries",
+   "link_count": 0,
+   "link_to": "RVTI Stock Entry",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Warehouses",
+   "link_count": 0,
+   "link_to": "RVTI Warehouse",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Suppliers",
+   "link_count": 0,
+   "link_to": "RVTI Supplier",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Customers",
+   "link_count": 0,
+   "link_to": "RVTI Customer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-09-30 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "RVTI Inventory App",
+ "name": "RVTI Inventory",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "RVTI Admin"
+  },
+  {
+   "role": "RVTI Employee"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 1.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "RVTI Items",
+   "link_to": "RVTI Item",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Stock Entries",
+   "link_to": "RVTI Stock Entry",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Warehouses",
+   "link_to": "RVTI Warehouse",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "",
+   "label": "Role Dashboard",
+   "link_to": "/rvti-roles",
+   "type": "URL",
+   "url": "/rvti-roles"
+  }
+ ],
+ "title": "RVTI Inventory"
+}
