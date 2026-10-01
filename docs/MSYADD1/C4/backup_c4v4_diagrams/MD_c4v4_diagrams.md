@@ -19,7 +19,30 @@
 
 ![Level 1 – System Context](c4v4_level1.png)
 
-**Source:** [`c4v4_level1.dot`](c4v4_level1.dot)
+```plantuml
+@startuml
+!include <C4Context>
+
+title System Context - RVTI Inventory Management System
+
+Person(user, "Head of Purchasing", "Primary direct user. Manages inventory, issues purchase orders, records goods received, and monitors stock.")
+Person(salesHead, "Head of Sales", "Views stock availability and sales invoice data.")
+Person(acctHead, "Head of Accounting", "Reviews inventory valuation and PAS 2 compliance reports.")
+Person(warehouseOfficer, "Warehousing Officer", "Receives and reconciles stock movement and GRN data.")
+
+System(ims, "RVTI Inventory Management System", "Frappe/ERPNext-based system with AI-assisted stock monitoring, duplicate PO detection, and purchasing recommendations (HITL).")
+
+System_Ext(supplier, "Supplier", "External vendor fulfilling purchase orders.")
+
+Rel(user, ims, "Manages inventory, POs, and reports", "HTTPS")
+Rel(salesHead, ims, "Views stock & invoice data", "HTTPS")
+Rel(acctHead, ims, "Reviews valuation & audit reports", "HTTPS")
+Rel(warehouseOfficer, ims, "Receives stock movement data", "HTTPS")
+
+Rel(ims, supplier, "Sends purchase orders", "Email")
+
+@enduml
+```
 
 ---
 
@@ -27,7 +50,38 @@
 
 ![Level 2 – Container Diagram](c4v4_level2.png)
 
-**Source:** [`c4v4_level2.dot`](c4v4_level2.dot)
+```plantuml
+@startuml
+!include <C4Container>
+
+title Container Diagram - RVTI Inventory Management System
+
+Person(user, "Head of Purchasing", "Primary direct user managing inventory and purchase orders.")
+Person(salesHead, "Head of Sales", "Views stock and invoice data.")
+Person(acctHead, "Head of Accounting", "Reviews valuation and audit reports.")
+Person(warehouseOfficer, "Warehousing Officer", "Receives and reconciles stock and GRN data.")
+
+System_Boundary(ims, "RVTI Inventory Management System (Docker / Cloud)") {
+    Container(web, "Web Application", "Frappe / ERPNext", "UI and core business logic for inventory, purchasing, and reporting.")
+    Container(ai_module, "AI Service", "Python", "Stock alerts, duplicate PO detection, and HITL recommendations.")
+    Container(cache, "Redis", "Redis", "Caches session data and queues background tasks.")
+    Container(worker, "Background Worker", "Frappe Worker", "Processes queued tasks and report generation.")
+    ContainerDb(db, "Database", "MariaDB", "Stores inventory records, orders, and reports.")
+}
+
+Rel(user, web, "Uses system via browser", "HTTPS")
+Rel(salesHead, web, "Uses system via browser", "HTTPS")
+Rel(acctHead, web, "Uses system via browser", "HTTPS")
+Rel(warehouseOfficer, web, "Uses system via browser", "HTTPS")
+
+Rel(web, db, "Reads & writes data", "SQL")
+Rel(web, ai_module, "Requests stock analysis & recommendations", "REST/HTTP")
+Rel(web, cache, "Queues background tasks", "TCP")
+Rel(cache, worker, "Dispatches queued jobs", "TCP")
+Rel(worker, db, "Saves job results and reports", "SQL")
+
+@enduml
+```
 
 ---
 
@@ -35,7 +89,57 @@
 
 ![Level 3 – Component Diagram](c4v4_level3.png)
 
-**Source:** [`c4v4_level3.dot`](c4v4_level3.dot)
+```plantuml
+@startuml
+!include <C4Component>
+
+title Component Diagram - Inside the Web Application (Frappe/ERPNext)
+
+Person(user, "Head of Purchasing", "Primary direct user managing inventory, purchasing, and stock operations.")
+Person(warehouseOfficer, "Warehousing Officer", "Receives and reconciles stock movement and GRN data.")
+Person(acctHead, "Head of Accounting", "Reviews inventory valuation and PAS 2 reports.")
+Person(salesHead, "Head of Sales", "Views stock availability and invoice data.")
+
+ContainerDb(db, "Database", "MariaDB", "Stores user accounts, inventory records, POs, GRNs, and reports.")
+Container(ai_service, "AI Service", "Python", "Analyzes stock for non/slow-moving items, alerts, and duplicate POs.")
+
+Container_Boundary(web, "Web Application (Frappe/ERPNext)") {
+    Component(auth, "User Account Module", "Frappe Auth", "Handles user login, registration, session management, and role-based permissions.")
+    Component(pricing, "Inventory & Pricing Module", "Frappe Stock & Price Rules", "Manages item master/SKUs, product prices, stock levels, and reorder points.")
+    Component(procurement, "Procurement & Receiving Module", "Frappe Buying & Stock Entry", "Manages purchase orders, supplier details, duplicate PO flags, and GRN processing.")
+    Component(monitoring, "Stock Monitoring Module", "Frappe Stock Ledger", "Tracks real-time stock levels, movement history, and threshold-based stock alerts.")
+    Component(reporting, "Stock Analysis & Reporting", "Frappe Reports", "Generates reports on stock status, non- and slow-moving items, and PAS 2 valuation.")
+    Component(ai_bridge, "AI Assistant Connector (HITL)", "Python REST Client", "Submits stock data to AI Service and presents recommendations for human approval.")
+    Component(sales_inquiry, "Inventory & Stock Availability Inquiry", "Frappe Stock Module (Read)", "Provides read access to stock availability and item catalog for sales coordination.")
+}
+
+Rel(user, auth, "Logs in & manages session", "HTTPS")
+Rel(warehouseOfficer, auth, "Logs in & manages session", "HTTPS")
+Rel(acctHead, auth, "Logs in & manages session", "HTTPS")
+Rel(salesHead, auth, "Logs in & manages session", "HTTPS")
+
+Rel(user, procurement, "Creates POs & validates GRN", "HTTPS")
+Rel(user, pricing, "Manages stock items & prices", "HTTPS")
+Rel(user, ai_bridge, "Reviews & approves recommendations", "HTTPS")
+
+Rel(warehouseOfficer, monitoring, "Monitors stock levels & movement", "HTTPS")
+Rel(warehouseOfficer, procurement, "Receives GRN & reconciles goods", "HTTPS")
+
+Rel(acctHead, reporting, "Views reports & analytics", "HTTPS")
+Rel(salesHead, sales_inquiry, "Views stock availability", "HTTPS")
+
+Rel(auth, db, "Validates credentials", "SQL")
+Rel(pricing, db, "Reads/writes stock & pricing", "SQL")
+Rel(procurement, db, "Reads/writes POs & GRN", "SQL")
+Rel(monitoring, db, "Logs & checks stock movement", "SQL")
+Rel(reporting, db, "Queries data for reports", "SQL")
+Rel(sales_inquiry, db, "Reads stock availability", "SQL")
+
+Rel(ai_bridge, db, "Fetches stock data", "SQL")
+Rel(ai_bridge, ai_service, "Submits data, receives recommendations", "REST/HTTP")
+
+@enduml
+```
 
 ---
 
@@ -64,15 +168,3 @@ A common question in architecture reviews is: *"Why is the AI not modeled as an 
    - **Level 1 (System Context):** Described as an internal capability of the core system (*"...with AI-assisted stock monitoring, duplicate PO detection, and recommendations (HITL)"*).
    - **Level 2 (Containers):** Modeled as an internal container: **`AI Service` [Python]**, communicating via REST/HTTP with the Web Application.
    - **Level 3 (Components):** Modeled as an internal component: **`AI Assistant Connector (HITL)` [Python REST Client]**, which interfaces with the AI Service and presents suggestions to the human user.
-
----
-
-> **Rendering:** All PNGs are generated from `.dot` source files using Graphviz (`dot -Tpng`).
-> To re-render after edits:
-> ```powershell
-> $dot = "C:\Program Files\Graphviz\bin\dot.exe"
-> $dir = "docs\MSYADD1\C4\backup_c4v4_diagrams"
-> & $dot -Tpng "$dir\c4v4_level1.dot" -o "$dir\c4v4_level1.png"
-> & $dot -Tpng "$dir\c4v4_level2.dot" -o "$dir\c4v4_level2.png"
-> & $dot -Tpng "$dir\c4v4_level3.dot" -o "$dir\c4v4_level3.png"
-> ```
