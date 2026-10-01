@@ -1,10 +1,12 @@
 ﻿# C4 Diagrams - RVTI Inventory Management System (v3)
-> Updated to align with Rallyetech SSYADD Midterm Paper.
-> Changes from v2:
+
+> **Updated from v2** to align with the Rallyetech SSYADD Midterm Paper.
+>
+> **Changes:**
 > - Level 1: Added indirect stakeholders (Head of Sales, Head of Accounting, Warehousing Officer)
-> - Level 2: Clarified AI Service capabilities
-> - Level 3: Added Sales Invoice, Product Pricing, Dashboard, Supplier Management, Customer Management, Document Management components; updated AI Connector with HITL / duplicate detection / stock alerts
-> - Level 4: Added deployment diagram
+> - Level 2: Clarified AI Service scope (HITL, stock alerts, duplicate PO detection)
+> - Level 3: Added Sales Invoice, Product Pricing, Dashboard, Supplier Management, Customer Management, and Document Management; expanded AI Connector description with HITL / alerts / duplicate detection
+> - Level 4: New deployment diagram
 
 ---
 
@@ -17,7 +19,7 @@ title System Context - RVTI Inventory Management System
 
 Person(user, "Head of Purchasing", "Sole direct user. Monitors stock levels, issues purchase orders, records incoming goods, identifies slow-moving stock, and generates inventory reports.")
 
-Person_Ext(salesHead, "Head of Sales", "Indirect beneficiary. Receives accurate stock visibility and streamlined invoicing data.")
+Person_Ext(salesHead, "Head of Sales", "Indirect beneficiary. Receives accurate stock visibility and streamlined invoicing data from the system.")
 Person_Ext(acctHead, "Head of Accounting", "Indirect beneficiary. Receives PAS/PFRS-compliant records for reconciliation and cost control.")
 Person_Ext(warehouseOfficer, "Warehousing Officer", "Indirect beneficiary. Benefits from real-time stock movement monitoring and slow-moving stock identification.")
 
@@ -63,7 +65,7 @@ Rel(worker, db, "Saves job results and generated reports", "SQL")
 
 ---
 
-## Level 3 - Component Diagram (Inside the Web Application)
+## Level 3 - Component Diagram
 
 @startuml
 !include <C4Component>
@@ -72,7 +74,7 @@ title Component Diagram - Inside the Web Application (Frappe/ERPNext)
 
 Person(user, "Head of Purchasing", "Primary and sole direct user of the system.")
 ContainerDb(db, "Database", "MariaDB", "Persists all inventory, order, GRN, invoice, supplier, customer, document, and report data.")
-Container(ai_module, "AI Service", "Python", "Returns purchasing recommendations, low-stock alerts, and duplicate PO flags. All outputs subject to HITL approval.")
+Container(ai_module, "AI Service", "Python", "Returns purchasing recommendations, low-stock alerts, and duplicate PO flags. All outputs subject to HITL approval by the Head of Purchasing.")
 
 Container_Boundary(web, "Web Application (Frappe/ERPNext)") {
 
@@ -92,7 +94,7 @@ Container_Boundary(web, "Web Application (Frappe/ERPNext)") {
 
     Component(reports, "Report Generator", "Frappe Reports", "Generates and exports inventory reports: stock levels, slow-moving items, purchase history, accounting ledger, and sales summaries. Supports PAS 2 compliance.")
 
-    Component(suppliers, "Supplier Management", "Frappe Supplier Module", "Centralizes supplier records including contact details, payment terms, and purchase history. Supports supplier communication and procurement tracking.")
+    Component(suppliers, "Supplier Management", "Frappe Supplier Module", "Centralizes supplier records including contact details, payment terms, and purchase history. Supports procurement tracking and supplier communication.")
 
     Component(customers, "Customer Management", "Frappe Customer Module", "Manages customer profiles including contact info, billing/shipping addresses, and communication history.")
 
@@ -112,7 +114,7 @@ Rel(user, reports, "Requests and views generated inventory and accounting report
 Rel(user, suppliers, "Views and manages supplier information", "HTTPS")
 Rel(user, customers, "Views and manages customer profiles", "HTTPS")
 Rel(user, documents, "Uploads and manages inventory documents", "HTTPS")
-Rel(user, ai_bridge, "Reviews AI recommendations, alerts, and duplicate flags; approves or rejects actions", "HTTPS")
+Rel(user, ai_bridge, "Reviews AI recommendations, alerts, and duplicate flags; approves or rejects", "HTTPS")
 
 Rel(login, db, "Validates credentials and manages sessions", "SQL")
 Rel(dashboard, db, "Queries real-time stock and activity data", "SQL")
@@ -126,7 +128,6 @@ Rel(suppliers, db, "Reads and writes supplier records", "SQL")
 Rel(customers, db, "Reads and writes customer records", "SQL")
 Rel(documents, db, "Stores and retrieves document metadata and extracted data", "SQL")
 Rel(ai_bridge, db, "Reads current stock, pricing, and order data for AI analysis", "SQL")
-
 Rel(ai_bridge, ai_module, "Submits stock data; receives recommendations, alerts, and duplicate PO flags", "REST/HTTP")
 
 @enduml
@@ -143,7 +144,7 @@ title Deployment Diagram - RVTI Inventory Management System
 Deployment_Node(cloud, "Cloud / RVTI Office Server", "Linux Server") {
     Deployment_Node(docker, "Docker Environment") {
         Container(web, "Web Application", "Frappe/ERPNext", "Core inventory system UI and business logic.")
-        Container(ai_module, "AI Service", "Python FastAPI", "AI analysis, stock alerts, duplicate detection.")
+        Container(ai_module, "AI Service", "Python FastAPI", "AI analysis, stock alerts, duplicate PO detection.")
         Container(worker, "Background Worker", "Frappe Worker", "Async job processing and scheduled tasks.")
         Container(cache, "Redis", "Redis 7", "Session cache and task queue.")
         ContainerDb(db, "Database", "MariaDB 10.6", "All persistent system data.")
