@@ -12,6 +12,7 @@
 >   - **Head of Accounting** → Stock Analysis & Reporting (PAS 2 Valuation)
 >   - **Head of Sales** → Inventory & Stock Availability Inquiry
 >   - **All actors** → User Account Module (Login / Logout / Auth)
+> - **Level 4 (Deployment):** Docker containerized deployment on Linux server with secure browser access (Port 8000) for all internal users.
 
 ---
 
@@ -137,6 +138,42 @@ Rel(sales_inquiry, db, "Reads stock availability", "SQL")
 
 Rel(ai_bridge, db, "Fetches stock data", "SQL")
 Rel(ai_bridge, ai_service, "Submits data, receives recommendations", "REST/HTTP")
+
+@enduml
+```
+
+---
+
+## Level 4 – Deployment Diagram
+
+![Level 4 – Deployment Diagram](c4v4_level4.png)
+
+```plantuml
+@startuml
+!include <C4Deployment>
+
+title Deployment Diagram - RVTI Inventory Management System
+
+Deployment_Node(cloud, "Cloud / RVTI Office Server", "Linux Server") {
+    Deployment_Node(docker, "Docker Environment") {
+        Container(web, "Web Application", "Frappe/ERPNext", "Core inventory system UI and business logic.")
+        Container(ai_module, "AI Service", "Python FastAPI", "AI analysis, stock alerts, duplicate PO detection.")
+        Container(worker, "Background Worker", "Frappe Worker", "Async job processing and scheduled tasks.")
+        Container(cache, "Redis", "Redis 7", "Session cache and task queue.")
+        ContainerDb(db, "Database", "MariaDB 10.6", "All persistent system data.")
+    }
+}
+
+Deployment_Node(client, "Client Device", "Office Workstation / Any Browser") {
+    Container(browser, "Web Browser", "Chrome / Edge / Firefox", "Internal users (Purchasing, Warehouse, Accounting, Sales) access the system via HTTPS.")
+}
+
+Rel(browser, web, "HTTPS", "Port 8000")
+Rel(web, ai_module, "REST/HTTP", "Internal Docker network")
+Rel(web, cache, "TCP", "Internal Docker network")
+Rel(cache, worker, "TCP", "Internal Docker network")
+Rel(web, db, "SQL", "Internal Docker network")
+Rel(worker, db, "SQL", "Internal Docker network")
 
 @enduml
 ```
