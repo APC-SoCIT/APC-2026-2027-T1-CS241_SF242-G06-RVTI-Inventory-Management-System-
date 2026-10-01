@@ -1,0 +1,190 @@
+// C4 Level 2 – Container Diagram
+// RVTI Inventory Management System (v4)
+// Style matches current PlantUML C4 v3 diagrams
+
+digraph C4_Level2 {
+    graph [
+        label="Container Diagram - RVTI Inventory Management System"
+        labelloc=t
+        fontname="Arial"
+        fontsize=13
+        fontcolor="black"
+        bgcolor="white"
+        pad=0.8
+        splines=curved
+        rankdir=TB
+        nodesep=1.0
+        ranksep=1.2
+        compound=true
+    ]
+
+    node [
+        fontname="Arial"
+        fontsize=11
+        shape=none
+        margin="0,0"
+    ]
+
+    edge [
+        fontname="Arial"
+        fontsize=9
+        fontcolor="#555555"
+        color="#999999"
+        arrowsize=0.8
+        arrowhead=vee
+    ]
+
+    // ─── INTERNAL USERS (top — all 4 persons) ─────────────────────────────────
+    HoP [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a3a6b" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#1a3a6b" ALIGN="CENTER" WIDTH="145">
+            <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="20">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="12"><B>Head of<BR/>Purchasing</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="145" BGCOLOR="white">
+            <FONT POINT-SIZE="8">Primary user managing<BR/>inventory and POs.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    HoS [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#4a4a4a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="135">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="20">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="12"><B>Head of<BR/>Sales</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="135" BGCOLOR="white">
+            <FONT POINT-SIZE="8">Views stock and<BR/>invoice data.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    HoA [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#4a4a4a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="135">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="20">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="12"><B>Head of<BR/>Accounting</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="135" BGCOLOR="white">
+            <FONT POINT-SIZE="8">Reviews valuation<BR/>and audit reports.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    WO [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#4a4a4a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="135">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="20">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="12"><B>Warehousing<BR/>Officer</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="135" BGCOLOR="white">
+            <FONT POINT-SIZE="8">Receives and reconciles<BR/>stock and GRN data.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    { rank=same; HoP HoS HoA WO }
+
+    // ─── SYSTEM BOUNDARY (dashed box, drawn via cluster) ──────────────────────
+    subgraph cluster_ims {
+        label=<
+            <TABLE BORDER="0" CELLPADDING="4">
+              <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12"><B>RVTI Inventory Management System (Docker / Cloud)</B></FONT></TD></TR>
+              <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#555555">[system]</FONT></TD></TR>
+            </TABLE>
+        >
+        fontname="Arial"
+        fontsize=12
+        style=dashed
+        color="#555555"
+        bgcolor="#f9f9f9"
+        penwidth=1.5
+
+        // ─── CONTAINERS ───────────────────────────────────────────────────────
+        Web [label=<
+            <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a5296" STYLE="ROUNDED">
+              <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="190">
+                <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;container&#187;</I></FONT><BR/>
+                <FONT COLOR="white" POINT-SIZE="13"><B>Web Application</B></FONT><BR/>
+                <FONT COLOR="#aaccff" POINT-SIZE="9"><I>[Frappe / ERPNext]</I></FONT>
+              </TD></TR>
+              <TR><TD ALIGN="CENTER" WIDTH="190" BGCOLOR="white">
+                <FONT POINT-SIZE="9">UI and core business logic for<BR/>inventory, purchasing,<BR/>and reporting.</FONT>
+              </TD></TR>
+            </TABLE>
+        >]
+
+        AIService [label=<
+            <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a5296" STYLE="ROUNDED">
+              <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="175">
+                <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;container&#187;</I></FONT><BR/>
+                <FONT COLOR="white" POINT-SIZE="13"><B>AI Service</B></FONT><BR/>
+                <FONT COLOR="#aaccff" POINT-SIZE="9"><I>[Python]</I></FONT>
+              </TD></TR>
+              <TR><TD ALIGN="CENTER" WIDTH="175" BGCOLOR="white">
+                <FONT POINT-SIZE="9">Stock alerts, duplicate PO<BR/>detection, and HITL<BR/>recommendations.</FONT>
+              </TD></TR>
+            </TABLE>
+        >]
+
+        Redis [label=<
+            <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a5296" STYLE="ROUNDED">
+              <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="175">
+                <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;container&#187;</I></FONT><BR/>
+                <FONT COLOR="white" POINT-SIZE="13"><B>Redis</B></FONT><BR/>
+                <FONT COLOR="#aaccff" POINT-SIZE="9"><I>[Redis]</I></FONT>
+              </TD></TR>
+              <TR><TD ALIGN="CENTER" WIDTH="175" BGCOLOR="white">
+                <FONT POINT-SIZE="9">Caches session data and<BR/>queues background tasks.</FONT>
+              </TD></TR>
+            </TABLE>
+        >]
+
+        Worker [label=<
+            <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a5296" STYLE="ROUNDED">
+              <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="175">
+                <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;container&#187;</I></FONT><BR/>
+                <FONT COLOR="white" POINT-SIZE="13"><B>Background Worker</B></FONT><BR/>
+                <FONT COLOR="#aaccff" POINT-SIZE="9"><I>[Frappe Worker]</I></FONT>
+              </TD></TR>
+              <TR><TD ALIGN="CENTER" WIDTH="175" BGCOLOR="white">
+                <FONT POINT-SIZE="9">Processes queued tasks<BR/>and report generation.</FONT>
+              </TD></TR>
+            </TABLE>
+        >]
+
+        DB [label=<
+            <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#1a5296" STYLE="ROUNDED">
+              <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="185">
+                <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;container&#187;</I></FONT><BR/>
+                <FONT COLOR="white" POINT-SIZE="13"><B>Database</B></FONT><BR/>
+                <FONT COLOR="#aaccff" POINT-SIZE="9"><I>[MariaDB]</I></FONT>
+              </TD></TR>
+              <TR><TD ALIGN="CENTER" WIDTH="185" BGCOLOR="white">
+                <FONT POINT-SIZE="9">Stores inventory records,<BR/>orders, and reports.</FONT>
+              </TD></TR>
+            </TABLE>
+        >]
+
+        { rank=same; AIService Redis }
+        { rank=same; Worker }
+        { rank=same; DB }
+    }
+
+    // ─── RELATIONSHIPS: Users → Web ──────────────────────────────────────────
+    HoP -> Web [label="Uses system via browser\n[HTTPS]"]
+    HoS -> Web [label="Uses system via browser\n[HTTPS]"]
+    HoA -> Web [label="Uses system via browser\n[HTTPS]"]
+    WO  -> Web [label="Uses system via browser\n[HTTPS]"]
+
+    // ─── INTERNAL CONTAINER RELATIONSHIPS ────────────────────────────────────
+    Web -> AIService [label="Requests stock analysis\n& recommendations\n[REST/HTTP]"]
+    Web -> Redis     [label="Queues background\ntasks\n[TCP]"]
+    Web -> DB        [label="Reads & writes data\n[SQL]"]
+    Redis -> Worker  [label="Dispatches queued jobs\n[TCP]"]
+    Worker -> DB     [label="Saves job results and reports\n[SQL]"]
+}

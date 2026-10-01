@@ -1,0 +1,129 @@
+// C4 Level 1 – System Context
+// RVTI Inventory Management System (v4)
+// Style matches current PlantUML C4 v3 diagrams
+
+digraph C4_Level1 {
+    graph [
+        label="System Context - RVTI Inventory Management System"
+        labelloc=t
+        fontname="Arial"
+        fontsize=13
+        fontcolor="black"
+        bgcolor="white"
+        pad=0.8
+        splines=curved
+        rankdir=TB
+        nodesep=1.2
+        ranksep=1.4
+    ]
+
+    node [
+        fontname="Arial"
+        fontsize=11
+        shape=none
+        margin="0,0"
+    ]
+
+    edge [
+        fontname="Arial"
+        fontsize=9
+        fontcolor="#555555"
+        color="#999999"
+        arrowsize=0.8
+        arrowhead=vee
+    ]
+
+    // ─── INTERNAL PERSONS (top row) ───────────────────────────────────────────
+    // All 4 internal actors use the same C4 person box style (dark navy header, white body)
+
+    HoP [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" BGCOLOR="white" COLOR="#1a3a6b" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#1a3a6b" ALIGN="CENTER" WIDTH="160">
+            <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="24">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="13"><B>Head of<BR/>Purchasing</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="160" BGCOLOR="white">
+            <FONT POINT-SIZE="9">Primary direct user. Manages<BR/>inventory, issues purchase<BR/>orders, records goods received,<BR/>and monitors stock.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    HoS [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" BGCOLOR="white" COLOR="#3a3a3a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="150">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="24">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="13"><B>Head of<BR/>Sales</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="150" BGCOLOR="white">
+            <FONT POINT-SIZE="9">Views stock availability<BR/>and sales invoice data.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    HoA [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" BGCOLOR="white" COLOR="#3a3a3a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="150">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="24">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="13"><B>Head of<BR/>Accounting</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="150" BGCOLOR="white">
+            <FONT POINT-SIZE="9">Reviews inventory valuation<BR/>and PAS 2 compliance reports.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    WO [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" BGCOLOR="white" COLOR="#3a3a3a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#4a4a4a" ALIGN="CENTER" WIDTH="150">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;person&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="24">&#9679;</FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="13"><B>Warehousing<BR/>Officer</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="150" BGCOLOR="white">
+            <FONT POINT-SIZE="9">Receives and reconciles<BR/>stock movement and GRN data.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    // ─── CORE SYSTEM ─────────────────────────────────────────────────────────
+    IMS [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" BGCOLOR="white" COLOR="#1a3a6b" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#1a5296" ALIGN="CENTER" WIDTH="220">
+            <FONT COLOR="#ccddff" POINT-SIZE="9"><I>&#171;system&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="14"><B>RVTI Inventory<BR/>Management System</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="220" BGCOLOR="white">
+            <FONT POINT-SIZE="9">Frappe/ERPNext-based system<BR/>with AI-assisted stock monitoring,<BR/>duplicate PO detection, and<BR/>purchasing recommendations (HITL).</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    // ─── EXTERNAL ACTORS (bottom row) ─────────────────────────────────────────
+    Supplier [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" BGCOLOR="white" COLOR="#3a3a3a" STYLE="ROUNDED">
+          <TR><TD BGCOLOR="#636363" ALIGN="CENTER" WIDTH="140">
+            <FONT COLOR="#cccccc" POINT-SIZE="9"><I>&#171;external_system&#187;</I></FONT><BR/>
+            <FONT COLOR="white" POINT-SIZE="13"><B>Supplier</B></FONT>
+          </TD></TR>
+          <TR><TD ALIGN="CENTER" WIDTH="140" BGCOLOR="white">
+            <FONT POINT-SIZE="9">External vendor fulfilling<BR/>purchase orders.</FONT>
+          </TD></TR>
+        </TABLE>
+    >]
+
+    // ─── LAYOUT: force rank ordering ─────────────────────────────────────────
+    { rank=same; HoP HoS HoA WO }
+    { rank=same; IMS }
+    { rank=same; Supplier }
+
+    // ─── RELATIONSHIPS ────────────────────────────────────────────────────────
+    HoP -> IMS [label="Manages inventory, POs,\nand reports\n[HTTPS]"]
+    HoS -> IMS [label="Views stock and\ninvoice data\n[HTTPS]"]
+    HoA -> IMS [label="Reviews valuation and\naudit reports\n[HTTPS]"]
+    WO  -> IMS [label="Receives stock\nmovement data\n[HTTPS]"]
+
+    IMS -> Supplier [label="Sends purchase orders\n[Email]"]
+}
