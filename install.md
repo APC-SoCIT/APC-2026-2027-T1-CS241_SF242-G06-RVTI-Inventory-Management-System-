@@ -1,5 +1,12 @@
+
+
+https://upgraded-sniffle-7v674gv5q792x5xv-8000.app.github.dev/
+
+
 #!/bin/bash
 set -e
+
+
 
 echo "Starting MariaDB & Redis services..."
 sudo service mariadb start
