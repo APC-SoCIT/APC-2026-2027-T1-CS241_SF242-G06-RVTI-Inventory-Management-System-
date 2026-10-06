@@ -103,11 +103,11 @@ def get_rvti_users():
     users = frappe.get_all(
         "User",
         filters={
-            "user_type": "System User",
             "enabled": 1,
             "name": ["not in", ["Administrator", "Guest"]],
         },
-        fields=["name", "full_name", "first_name", "enabled"],
+        fields=["name", "full_name", "first_name", "enabled", "user_type"],
+        order_by="creation desc",
     )
 
     # Fetch all roles in the system (default Frappe roles + custom RVTI roles)
