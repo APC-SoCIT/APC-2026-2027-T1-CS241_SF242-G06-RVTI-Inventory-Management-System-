@@ -135,11 +135,22 @@ def get_rvti_users():
         else:
             user["rvti_role"] = assigned_roles[0] if assigned_roles else "None"
 
+    csrf = ""
+    try:
+        from frappe.sessions import get_csrf_token
+        csrf = get_csrf_token()
+    except Exception:
+        try:
+            csrf = frappe.session.data.csrf_token or ""
+        except Exception:
+            pass
+
     return {
         "users": users,
         "all_roles": [r["name"] for r in all_roles],
         "current_user": frappe.session.user,
         "is_admin": is_rvti_admin(),
+        "csrf_token": csrf,
     }
 
 

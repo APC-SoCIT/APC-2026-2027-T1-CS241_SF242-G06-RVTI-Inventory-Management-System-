@@ -554,10 +554,23 @@
     let currentUser = '{{ current_user or "" }}';
     let isViewerAdmin = {{ is_admin | default(1) }};
     let activeModalUserEmail = null;
+    let csrfToken = '{{ csrf_token or "" }}';
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+      return match ? decodeURIComponent(match[2]) : '';
+    }
 
     function getCsrf() {
-      return (window.frappe && window.frappe.csrf_token) ? window.frappe.csrf_token : '';
+      if (csrfToken) return csrfToken;
+      if (window.frappe && window.frappe.csrf_token) return window.frappe.csrf_token;
+      const cookieVal = getCookie('csrf_token');
+      if (cookieVal) return cookieVal;
+      return '';
     }
+
+    window.frappe = window.frappe || {};
+    if (csrfToken) window.frappe.csrf_token = csrfToken;
 
     function initials(name) {
       if (!name) return '?';
@@ -713,6 +726,11 @@
             if (data.message.all_roles) masterRoles = data.message.all_roles;
             if (data.message.current_user) currentUser = data.message.current_user;
             if (typeof data.message.is_admin === 'boolean') isViewerAdmin = data.message.is_admin;
+            if (data.message.csrf_token) {
+              csrfToken = data.message.csrf_token;
+              window.frappe = window.frappe || {};
+              window.frappe.csrf_token = csrfToken;
+            }
           }
           renderUsers(allUsers);
           updateStats(allUsers);
@@ -731,13 +749,15 @@
       if (!role || role === '__multiple__') return;
 
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.set_user_role', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
-          body: JSON.stringify({ email, role })
+          body: JSON.stringify({ email, role, csrf_token: token })
         });
         const data = await resp.json();
 
@@ -772,13 +792,15 @@
     // ── Remove Single Role ────────────────────────────────────────
     async function removeSingleRole(email, role) {
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.remove_user_role', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
-          body: JSON.stringify({ email, role })
+          body: JSON.stringify({ email, role, csrf_token: token })
         });
         const data = await resp.json();
 
@@ -803,13 +825,15 @@
       if (!confirm(`Remove all roles from ${displayName}?`)) return;
 
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.set_user_role', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
-          body: JSON.stringify({ email, role: 'None' })
+          body: JSON.stringify({ email, role: 'None', csrf_token: token })
         });
         const data = await resp.json();
 
@@ -830,13 +854,15 @@
       if (!confirm(`⚠️ PERMANENTLY DELETE user "${displayName}" (${email})?\n\nThis will remove the account and all linked records from the database. The email can be re-registered afterwards.\n\nThis action cannot be undone.`)) return;
 
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.delete_user', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
-          body: JSON.stringify({ email })
+          body: JSON.stringify({ email, csrf_token: token })
         });
         const data = await resp.json();
 
@@ -908,13 +934,15 @@
       const selectedRoles = Array.from(checkedBoxes).map(cb => cb.value);
 
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.update_user_roles', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
-          body: JSON.stringify({ email: activeModalUserEmail, roles: selectedRoles })
+          body: JSON.stringify({ email: activeModalUserEmail, roles: selectedRoles, csrf_token: token })
         });
         const data = await resp.json();
 
@@ -998,17 +1026,20 @@
       submitBtn.textContent = 'Creating user…';
 
       try {
+        const token = getCsrf();
         const resp = await fetch('/api/method/inventory_app.auth.register_user', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': getCsrf()
+            'Accept': 'application/json',
+            'X-Frappe-CSRF-Token': token
           },
           body: JSON.stringify({
             full_name: fullName,
             email: email,
             password: password,
-            role: role
+            role: role,
+            csrf_token: token
           })
         });
         const data = await resp.json();

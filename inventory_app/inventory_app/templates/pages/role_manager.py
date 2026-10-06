@@ -13,6 +13,16 @@ def get_context(context):
 
     context.is_admin = 1 if is_admin else 0
     context.current_user = user
+    csrf = ""
+    try:
+        from frappe.sessions import get_csrf_token
+        csrf = get_csrf_token()
+    except Exception:
+        try:
+            csrf = frappe.session.data.csrf_token or ""
+        except Exception:
+            pass
+    context.csrf_token = csrf
     context.no_cache = 1
     context.show_sidebar = False
 
