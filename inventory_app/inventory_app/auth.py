@@ -41,33 +41,38 @@ def register_user(full_name, email, password, role="RVTI Employee"):
     if frappe.db.exists("User", email):
         frappe.throw(f"An account with email '{email}' already exists. Please log in.")
 
-    # Create new Frappe User
-    user = frappe.new_doc("User")
-    user.email = email
-    user.first_name = full_name
-    user.send_welcome_email = 0
-    user.enabled = 1
-    user.user_type = "System User"
-    user.insert(ignore_permissions=True)
-    frappe.db.commit()  # Commit user creation before assigning roles
+    # Temporarily execute with system/admin privileges so Guest can register and assign roles
+    original_user = frappe.session.user
+    try:
+        if frappe.session.user == "Guest":
+            frappe.set_user("Administrator")
 
-    # Set password securely
-    update_password(user=email, pwd=password)
+        # Ensure role exists in database before user creation
+        if not frappe.db.exists("Role", role):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role,
+                "desk_access": 1,
+                "is_custom": 1,
+            }).insert(ignore_permissions=True)
+            frappe.db.commit()
 
-    # Ensure role exists in database
-    if not frappe.db.exists("Role", role):
-        frappe.get_doc({
-            "doctype": "Role",
-            "role_name": role,
-            "desk_access": 1,
-            "is_custom": 1,
-        }).insert(ignore_permissions=True)
+        # Create new Frappe User with initial role
+        user = frappe.new_doc("User")
+        user.email = email
+        user.first_name = full_name
+        user.send_welcome_email = 0
+        user.enabled = 1
+        user.user_type = "System User"
+        user.append("roles", {"doctype": "Has Role", "role": role})
+        user.insert(ignore_permissions=True)
+
+        # Set password securely
+        update_password(user=email, pwd=password)
         frappe.db.commit()
-
-    # Reload user and assign role
-    user = frappe.get_doc("User", email)
-    user.add_roles(role)
-    frappe.db.commit()
+    finally:
+        if frappe.session.user != original_user:
+            frappe.set_user(original_user)
 
     return {
         "status": "success",

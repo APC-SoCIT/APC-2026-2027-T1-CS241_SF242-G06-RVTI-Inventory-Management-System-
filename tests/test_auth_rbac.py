@@ -89,6 +89,9 @@ class MockFrappe:
     def throw(self, msg, exc=None):
         raise ValueError(msg)
 
+    def set_user(self, user):
+        self.session.user = user
+
     def new_doc(self, doctype):
         if doctype == "User":
             return MockUserDoc()
