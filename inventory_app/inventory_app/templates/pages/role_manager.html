@@ -262,6 +262,13 @@
     .btn-action.clear-all:hover:not(:disabled) {
       color: #f87171; border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.12);
     }
+    .btn-action.delete-user {
+      background: rgba(239,68,68,0.08); color: #f87171; border-color: rgba(239,68,68,0.25);
+    }
+    .btn-action.delete-user:hover:not(:disabled) {
+      background: rgba(239,68,68,0.22); color: #fca5a5; border-color: rgba(239,68,68,0.6);
+      box-shadow: 0 0 12px rgba(239,68,68,0.15);
+    }
     .btn-action:disabled { opacity: 0.35; cursor: not-allowed; }
 
     /* Modals */
@@ -600,24 +607,28 @@
           }).join('');
         }
 
-        // Dropdown options with grouped RVTI and Frappe default roles
+        // Dropdown options with grouped RVTI Custom Roles and Frappe System Roles
         let dropdownHtml = '';
         if (!isSelf && isViewerAdmin) {
           const rvtiRoles = ['RVTI Admin', 'RVTI Employee'];
           const frappeRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
+          const isMultiRole = roles.length > 1;
+          const currentPrimary = roles.length === 1 ? roles[0] : (isMultiRole ? '__multiple__' : '');
 
           dropdownHtml = `
-            <select class="role-dropdown" onchange="handleDropdownAssign('${escHtml(u.name)}', this.value, '${escHtml(displayName)}')">
-              <option value="">+ Assign Role…</option>
+            <select class="role-dropdown" onchange="handleDropdownAssign('${escHtml(u.name)}', this.value, '${escHtml(displayName)}')" title="Switch role (saved directly to Frappe)">
+              ${isMultiRole ? `<option value="__multiple__" selected disabled>Multi-Role (${roles.length}) ⚙️</option>` : ''}
+              ${!roles.length ? `<option value="" selected disabled>⚪ No Role Assigned</option>` : ''}
               <optgroup label="RVTI Custom Roles">
-                ${rvtiRoles.map(r => `<option value="${escHtml(r)}">${r === 'RVTI Admin' ? '👑' : '👷'} ${escHtml(r)}</option>`).join('')}
+                ${rvtiRoles.map(r => `<option value="${escHtml(r)}" ${(!isMultiRole && currentPrimary === r) ? 'selected' : ''}>${r === 'RVTI Admin' ? '👑' : '👷'} ${escHtml(r)}</option>`).join('')}
               </optgroup>
               <optgroup label="Frappe Default Roles">
-                ${frappeRoles.map(r => `<option value="${escHtml(r)}">🛡️ ${escHtml(r)}</option>`).join('')}
+                ${frappeRoles.map(r => `<option value="${escHtml(r)}" ${(!isMultiRole && currentPrimary === r) ? 'selected' : ''}>🛡️ ${escHtml(r)}</option>`).join('')}
               </optgroup>
             </select>
             <button class="btn-action manage" onclick="openRolesModal('${escHtml(u.name)}')">⚙️ Manage</button>
             ${roles.length ? `<button class="btn-action clear-all" onclick="clearAllRoles('${escHtml(u.name)}', '${escHtml(displayName)}')">✕ Clear</button>` : ''}
+            <button class="btn-action delete-user" onclick="deleteUser('${escHtml(u.name)}', '${escHtml(displayName)}')">🗑️ Delete</button>
           `;
         } else if (isSelf) {
           dropdownHtml = `<span style="font-size:11.5px;color:var(--text-dim);font-style:italic;">(Your account)</span>`;
@@ -715,9 +726,9 @@
       }
     }
 
-    // ── Quick Assign from Dropdown ────────────────────────────────
+    // ── Quick Assign / Switch from Dropdown ────────────────────────
     async function handleDropdownAssign(email, role, displayName) {
-      if (!role) return;
+      if (!role || role === '__multiple__') return;
 
       try {
         const resp = await fetch('/api/method/inventory_app.auth.set_user_role', {
@@ -734,15 +745,27 @@
           const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
           if (u) {
             u.roles = data.message.roles;
+            u.rvti_role = (data.message.roles.length === 1 ? data.message.roles[0] : (data.message.roles.includes('RVTI Admin') ? 'RVTI Admin' : data.message.roles[0] || 'None'));
           }
-          showToast(`✓ Assigned ${role} to ${displayName}`, 'success');
+          showToast(`✓ Switched role to "${role}" for ${displayName} (Saved in Frappe)`, 'success');
           filterUsers();
           updateStats(allUsers);
         } else {
-          showToast('Failed to assign role.', 'error');
+          let errText = 'Failed to switch role.';
+          if (data._server_messages) {
+            try {
+              const msgs = JSON.parse(data._server_messages);
+              errText = JSON.parse(msgs[0]).message || msgs[0];
+            } catch {}
+          } else if (data.message) {
+            errText = typeof data.message === 'string' ? data.message : 'Failed to switch role.';
+          }
+          showToast(errText, 'error');
+          filterUsers();
         }
       } catch (err) {
-        showToast('Connection error.', 'error');
+        showToast('Connection error while updating role.', 'error');
+        filterUsers();
       }
     }
 
@@ -799,6 +822,43 @@
         }
       } catch {
         showToast('Connection error.', 'error');
+      }
+    }
+
+    // ── Delete User (Permanent Hard Delete) ───────────────────────
+    async function deleteUser(email, displayName) {
+      if (!confirm(`⚠️ PERMANENTLY DELETE user "${displayName}" (${email})?\n\nThis will remove the account and all linked records from the database. The email can be re-registered afterwards.\n\nThis action cannot be undone.`)) return;
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.delete_user', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Frappe-CSRF-Token': getCsrf()
+          },
+          body: JSON.stringify({ email })
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.message && data.message.status === 'success') {
+          allUsers = allUsers.filter(x => x.name.toLowerCase() !== email.toLowerCase());
+          showToast(`🗑️ ${displayName} (${email}) permanently deleted.`, 'success');
+          filterUsers();
+          updateStats(allUsers);
+        } else {
+          let errText = 'Failed to delete user.';
+          if (data._server_messages) {
+            try {
+              const msgs = JSON.parse(data._server_messages);
+              errText = JSON.parse(msgs[0]).message || msgs[0];
+            } catch {}
+          } else if (data.message) {
+            errText = typeof data.message === 'string' ? data.message : 'Failed to delete user.';
+          }
+          showToast(errText, 'error');
+        }
+      } catch (err) {
+        showToast('Connection error while deleting user.', 'error');
       }
     }
 

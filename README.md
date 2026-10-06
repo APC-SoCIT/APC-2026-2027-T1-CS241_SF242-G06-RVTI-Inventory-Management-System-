@@ -40,13 +40,15 @@ Run the Auth & RBAC verification test suite:
 \\ash
 python tests/test_auth_rbac.py
 \
-All 6 test cases verify:
-1. User registration & default \RVTI Employee\ role assignment
+All 8 test cases verify:
+1. User registration & default `RVTI Employee` role assignment
 2. Duplicate email rejection
 3. Required field validations
 4. Login audit logging hooks
 5. Logout audit logging hooks
-6. RBAC DocType permissions matrix (\RVTI Admin\ has Full CRUD; \RVTI Employee\ has Read-Only)
+6. RBAC DocType permissions matrix (`RVTI Admin` has Full CRUD; `RVTI Employee` has Read-Only)
+7. Role switching & role replacement (`set_user_role` replaces previous role)
+8. User hard-deletion & successful email re-registration (`delete_user` frees email)
 
 ---
 

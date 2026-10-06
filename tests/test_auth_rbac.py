@@ -18,6 +18,14 @@ class MockFrappeDB:
             return name in self.roles
         return False
 
+    def delete(self, doctype, filters=None):
+        pass
+
+    def get_value(self, doctype, name, fieldname):
+        if doctype == "User" and name in self.users:
+            return getattr(self.users[name], fieldname, None)
+        return None
+
     def commit(self):
         pass
 
@@ -25,10 +33,24 @@ class MockFrappeDB:
 
 
 
+class HasRole:
+    def __init__(self, role):
+        self.role = role
+    def __eq__(self, other):
+        if isinstance(other, HasRole):
+            return self.role == other.role
+        return self.role == other
+    def __repr__(self):
+        return repr(self.role)
+    def __str__(self):
+        return str(self.role)
+
+
 class MockUserDoc:
     def __init__(self, **kwargs):
         self.email = kwargs.get("email")
         self.first_name = kwargs.get("first_name")
+        self.full_name = kwargs.get("full_name", self.first_name)
         self.send_welcome_email = kwargs.get("send_welcome_email", 0)
         self.enabled = kwargs.get("enabled", 1)
         self.user_type = kwargs.get("user_type", "System User")
@@ -41,8 +63,20 @@ class MockUserDoc:
 
     def add_roles(self, *roles):
         for r in roles:
-            if r not in self.roles:
-                self.roles.append(r)
+            if not any(getattr(x, "role", x) == r for x in self.roles):
+                self.roles.append(HasRole(r))
+
+    def append(self, fieldname, value):
+        if fieldname == "roles":
+            r_val = value.get("role") if isinstance(value, dict) else getattr(value, "role", value)
+            self.roles.append(HasRole(r_val))
+
+    def save(self, ignore_permissions=False):
+        mock_frappe.db.users[self.email] = self
+        return self
+
+    def reload(self):
+        pass
 
 
 class MockFrappe:
@@ -50,8 +84,9 @@ class MockFrappe:
         self.db = MockFrappeDB()
         self.logs = []
         self.session = type("Session", (), {"user": "test.employee@rvti.com"})()
+        self.PermissionError = Exception
 
-    def throw(self, msg):
+    def throw(self, msg, exc=None):
         raise ValueError(msg)
 
     def new_doc(self, doctype):
@@ -64,6 +99,21 @@ class MockFrappe:
             return self.db.users.get(args[1], MockUserDoc(email=args[1]))
         return type("Doc", (), {"insert": lambda **k: None, "save": lambda **k: None, "add_roles": lambda *r: None})()
 
+    def delete_doc(self, doctype, name, force=False, ignore_permissions=False):
+        if doctype == "User" and name in self.db.users:
+            del self.db.users[name]
+
+    def get_all(self, doctype, filters=None, pluck=None):
+        return []
+
+    def get_value(self, doctype, name, fieldname):
+        user = self.db.users.get(name)
+        if user:
+            return getattr(user, fieldname, None)
+        return None
+
+    def get_roles(self, user=None):
+        return ["Administrator", "RVTI Admin"]
 
     def log_error(self, title, message):
         self.logs.append({"title": title, "message": message, "timestamp": datetime.now()})
@@ -90,7 +140,7 @@ sys.modules['frappe.utils.password'] = password_module
 # 2. Import auth methods to test
 # =====================================================================
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'inventory_app')))
-from inventory_app.auth import register_user, on_login, on_logout
+from inventory_app.auth import register_user, on_login, on_logout, set_user_role, delete_user
 
 
 # =====================================================================
@@ -208,6 +258,49 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
             self.assertEqual(emp_perm.get("delete", 0), 0, f"{dt}: Employee must NOT have delete permission")
 
             print(f"  -> {dt:<18}: RVTI Admin=[CRUD] | RVTI Employee=[READ-ONLY] [PASS]")
+
+    # ── Test 7: Role Modification UI/API Replaces Current Role ──
+    def test_07_set_user_role_replaces_role(self):
+        print("\n[TEST 7] Testing role switching/replacement in set_user_role...")
+        # 1. Register user with initial role 'RVTI Employee'
+        register_user("Ana Reyes", "ana.reyes@rvti.com", "Password123!", role="RVTI Employee")
+        user = mock_frappe.db.users["ana.reyes@rvti.com"]
+        emp_roles = [getattr(r, "role", r) for r in user.roles]
+        self.assertIn("RVTI Employee", emp_roles)
+        self.assertNotIn("RVTI Admin", emp_roles)
+
+        # 2. Switch role via set_user_role to 'RVTI Admin'
+        result = set_user_role("ana.reyes@rvti.com", "RVTI Admin")
+        self.assertEqual(result["status"], "success")
+        self.assertIn("RVTI Admin", result["roles"])
+        self.assertNotIn("RVTI Employee", result["roles"])
+
+        # 3. Verify user doc reflects role replacement
+        updated_roles = [getattr(r, "role", r) for r in user.roles]
+        self.assertIn("RVTI Admin", updated_roles)
+        self.assertNotIn("RVTI Employee", updated_roles)
+        print("  -> Previous role 'RVTI Employee' was successfully replaced with 'RVTI Admin' [PASS]")
+
+    # ── Test 8: Hard Delete User & Successful Re-registration ──
+    def test_08_delete_user_and_re_register(self):
+        print("\n[TEST 8] Testing user deletion and email re-registration...")
+        # 1. Register user
+        register_user("Carlos Mendoza", "carlos.mendoza@rvti.com", "InitialPass123!")
+        self.assertTrue(mock_frappe.db.exists("User", "carlos.mendoza@rvti.com"))
+
+        # 2. Delete user via delete_user API
+        del_result = delete_user("carlos.mendoza@rvti.com")
+        self.assertEqual(del_result["status"], "success")
+        self.assertFalse(mock_frappe.db.exists("User", "carlos.mendoza@rvti.com"))
+        print("  -> User 'carlos.mendoza@rvti.com' deleted successfully from database")
+
+        # 3. Re-register the exact same email (should NOT fail with 'already exists')
+        re_result = register_user("Carlos Mendoza", "carlos.mendoza@rvti.com", "NewPassword456!", role="RVTI Admin")
+        self.assertEqual(re_result["status"], "success")
+        self.assertTrue(mock_frappe.db.exists("User", "carlos.mendoza@rvti.com"))
+        re_user = mock_frappe.db.users["carlos.mendoza@rvti.com"]
+        self.assertIn("RVTI Admin", [getattr(r, "role", r) for r in re_user.roles])
+        print("  -> Exact same email re-registered successfully with role 'RVTI Admin' [PASS]")
 
 
 if __name__ == '__main__':

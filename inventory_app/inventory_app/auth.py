@@ -158,12 +158,12 @@ def set_user_role(email, role):
     user = frappe.get_doc("User", email)
 
     if role in ["None", "none", "remove", "Remove", ""]:
-        user.roles = [r for r in user.roles if r.role == "All"]
+        user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
         user.save(ignore_permissions=True)
         frappe.db.commit()
         return {
             "status": "success",
-            "message": f"All roles removed for {user.full_name or email}.",
+            "message": f"All roles removed for {getattr(user, 'full_name', None) or email}.",
             "roles": [],
         }
 
@@ -171,18 +171,18 @@ def set_user_role(email, role):
     if not frappe.db.exists("Role", role):
         frappe.throw(f"Role '{role}' does not exist.")
 
-    # If role is already assigned, no-op
-    existing_roles = [r.role for r in user.roles]
-    if role not in existing_roles:
-        user.add_roles(role)
-        frappe.db.commit()
+    # Switch/replace the user's role with the selected role (preserving base 'All' role)
+    user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
+    user.append("roles", {"doctype": "Has Role", "role": role})
+    user.save(ignore_permissions=True)
+    frappe.db.commit()
 
     user.reload()
-    current_roles = [r.role for r in user.roles if r.role not in ["All", "Guest"]]
+    current_roles = [getattr(r, "role", r) for r in user.roles if getattr(r, "role", r) not in ["All", "Guest"]]
 
     return {
         "status": "success",
-        "message": f"Role '{role}' assigned to {user.full_name or email}.",
+        "message": f"Role updated to '{role}' for {getattr(user, 'full_name', None) or email}.",
         "role": role,
         "roles": current_roles,
     }
@@ -256,6 +256,79 @@ def update_user_roles(email, roles):
         "status": "success",
         "message": f"Roles for {user.full_name or email} updated.",
         "roles": filtered_roles,
+    }
+
+
+@frappe.whitelist()
+def delete_user(email):
+    """
+    Hard-deletes a user from Frappe database:
+    - Removes linked Contact records and Dynamic Links
+    - Cleans up __Auth credentials table
+    - Cleans up Has Role child records
+    - Permanently deletes User document
+    This ensures the email is completely freed so it can be re-registered later.
+    """
+    if not is_rvti_admin():
+        frappe.throw("Not permitted. Only Admins can delete users.", frappe.PermissionError)
+
+    email = email.strip().lower()
+
+    if email in ("administrator", "guest"):
+        frappe.throw("The Administrator or Guest account cannot be deleted.")
+
+    if email == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw("You cannot delete your own account.")
+
+    if not frappe.db.exists("User", email):
+        frappe.throw(f"User '{email}' not found.")
+
+    display_name = frappe.db.get_value("User", email, "full_name") or email
+
+    # 1. Clean up linked Contacts and Dynamic Links
+    try:
+        contact_links = frappe.get_all(
+            "Dynamic Link",
+            filters={"link_doctype": "User", "link_name": email, "parenttype": "Contact"},
+            pluck="parent",
+        )
+        for contact_name in contact_links:
+            try:
+                frappe.delete_doc("Contact", contact_name, force=True, ignore_permissions=True)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    try:
+        matching_contacts = frappe.get_all("Contact", filters={"email_id": email}, pluck="name")
+        for contact_name in matching_contacts:
+            try:
+                frappe.delete_doc("Contact", contact_name, force=True, ignore_permissions=True)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    # 2. Clean up __Auth credentials
+    try:
+        frappe.db.delete("__Auth", {"doctype": "User", "name": email})
+    except Exception:
+        pass
+
+    # 3. Clean up Has Role
+    try:
+        frappe.db.delete("Has Role", {"parent": email})
+    except Exception:
+        pass
+
+    # 4. Delete the User document
+    frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "message": f"User '{display_name}' ({email}) has been permanently deleted and freed for re-registration.",
     }
 
 
