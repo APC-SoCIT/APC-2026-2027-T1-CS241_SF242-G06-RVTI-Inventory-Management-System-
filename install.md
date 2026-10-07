@@ -22,6 +22,18 @@ if [ ! -d "$BENCH_DIR" ]; then
     exit 0
 fi
 
+# Ensure site database user has permissions in MariaDB
+if [ -f "$BENCH_DIR/sites/mysite.localhost/site_config.json" ]; then
+    python3 -c "
+import json, subprocess
+with open('$BENCH_DIR/sites/mysite.localhost/site_config.json') as f:
+    cfg = json.load(f)
+u, p = cfg['db_name'], cfg['db_password']
+sql = f\"GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'localhost' IDENTIFIED BY '{p}'; GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'127.0.0.1' IDENTIFIED BY '{p}'; FLUSH PRIVILEGES;\"
+subprocess.run(['sudo', 'mariadb', '-e', sql], check=True)
+" 2>/dev/null || true
+fi
+
 # Ensure inventory_app is linked to frappe-bench
 mkdir -p "$BENCH_DIR/apps"
 if [ -d "$BENCH_DIR/apps/inventory_app" ] && [ ! -L "$BENCH_DIR/apps/inventory_app" ]; then
@@ -51,6 +63,19 @@ cat << 'EOF' | sudo tee /usr/local/bin/rvti-autostart.sh > /dev/null
 #!/bin/bash
 sudo service mariadb start
 sudo service redis-server start
+
+# Automatically ensure site DB user permissions in MariaDB
+if [ -f "/workspaces/frappe-bench/sites/mysite.localhost/site_config.json" ]; then
+    python3 -c "
+import json, subprocess
+with open('/workspaces/frappe-bench/sites/mysite.localhost/site_config.json') as f:
+    cfg = json.load(f)
+u, p = cfg['db_name'], cfg['db_password']
+sql = f\"GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'localhost' IDENTIFIED BY '{p}'; GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'127.0.0.1' IDENTIFIED BY '{p}'; FLUSH PRIVILEGES;\"
+subprocess.run(['sudo', 'mariadb', '-e', sql], check=True)
+" 2>/dev/null || true
+fi
+
 if ! pgrep -f "frappe.utils.bench_helper" > /dev/null; then
     cd /workspaces/frappe-bench
     nohup bench start > /tmp/frappe-bench.log 2>&1 &
