@@ -27,6 +27,8 @@ on_logout = "inventory_app.auth.on_logout"
 website_route_rules = [
     {"from_route": "/rvti-login", "to_route": "login"},
     {"from_route": "/rvti-roles", "to_route": "role_manager"},
+    {"from_route": "/rvti-demo", "to_route": "rvti_demo"},
+    {"from_route": "/rvti-ui", "to_route": "rvti_demo"},
 ]
 
 home_page = "role_manager"
