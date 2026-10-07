@@ -8,6 +8,18 @@ export PATH="$BENCH_VENV/bin:$PATH"
 sudo service mariadb start
 sudo service redis-server start
 
+# Ensure site database user has permissions in MariaDB on startup
+if [ -f "$BENCH_DIR/sites/mysite.localhost/site_config.json" ]; then
+  python3 -c "
+import json, subprocess
+with open('$BENCH_DIR/sites/mysite.localhost/site_config.json') as f:
+    cfg = json.load(f)
+u, p = cfg['db_name'], cfg['db_password']
+sql = f\"GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'localhost' IDENTIFIED BY '{p}'; GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'127.0.0.1' IDENTIFIED BY '{p}'; FLUSH PRIVILEGES;\"
+subprocess.run(['sudo', 'mariadb', '-e', sql], check=True)
+" 2>/dev/null || true
+fi
+
 if [ -d "$BENCH_DIR" ]; then
   if ! pgrep -f '[f]rappe.utils.bench_helper' >/dev/null; then
     cd "$BENCH_DIR"
