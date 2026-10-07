@@ -15,8 +15,8 @@ import json, subprocess
 with open('$BENCH_DIR/sites/mysite.localhost/site_config.json') as f:
     cfg = json.load(f)
 u, p = cfg['db_name'], cfg['db_password']
-sql = f\"GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'localhost' IDENTIFIED BY '{p}'; GRANT ALL PRIVILEGES ON \`{u}\`.* TO '{u}'@'127.0.0.1' IDENTIFIED BY '{p}'; FLUSH PRIVILEGES;\"
-subprocess.run(['sudo', 'mariadb', '-e', sql], check=True)
+sql = f'CREATE DATABASE IF NOT EXISTS \`{u}\`; GRANT ALL PRIVILEGES ON \`{u}\`.* TO \'{u}\'@\'localhost\' IDENTIFIED BY \'{p}\'; GRANT ALL PRIVILEGES ON \`{u}\`.* TO \'{u}\'@\'127.0.0.1\' IDENTIFIED BY \'{p}\'; FLUSH PRIVILEGES;'
+subprocess.run(['mariadb', '-u', 'root', '-proot', '-e', sql], check=True)
 " 2>/dev/null || true
 fi
 
