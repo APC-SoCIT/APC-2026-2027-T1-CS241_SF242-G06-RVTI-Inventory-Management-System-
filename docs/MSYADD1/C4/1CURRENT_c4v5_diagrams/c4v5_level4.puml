@@ -17,14 +17,14 @@ skinparam class {
 
 title Level 4: Code Diagram - Inside the AI Assistant Connector (HITL)
 
-package "1. Event Trigger (Web Application)" #EBF8FF {
+package "1. Event Trigger (Procurement Web Layer)" #EBF8FF {
     class "POValidationHook" as Hook <<controller>> {
         + on_validate(doc) : void
         + on_submit(doc) : void
     }
 }
 
-package "2. Decision & Analysis Engine" #E6FFFA {
+package "2. Decision & Analysis Engine (Advisory Core)" #E6FFFA {
     class "AIAssistantConnector" as Connector <<service>> {
         - client : AIServiceClient
         - detector : DuplicatePODetector
@@ -71,12 +71,12 @@ package "4. Human-in-the-Loop (HITL) Decision Card" #FFFAF0 {
     }
 }
 
-' Execution Flow
-Hook --> Connector : 1. User drafts PO -> triggers AI check
+' Clean Execution Flow
+Hook --> Connector : 1. User initiates PO / stock check
 Connector *-- DuplicateDetector : uses
 Connector *-- ReorderAdvisor : uses
-Connector --> APIClient : 2. Calls Python AI microservice
+Connector --> APIClient : 2. Dispatches advisory request
 APIClient ..> Result : 3. Parses AI JSON response
-Connector --> Result : 4. Displays recommendation to human user
+Connector --> Result : 4. Displays to human officer for approval
 
 @enduml

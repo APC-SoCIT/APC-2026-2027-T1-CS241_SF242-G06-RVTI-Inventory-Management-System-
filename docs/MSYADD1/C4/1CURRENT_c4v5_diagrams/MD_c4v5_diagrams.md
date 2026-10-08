@@ -27,7 +27,9 @@
 ---
 
 ## Level 1 — System Context Diagram
-**PlantUML File:** [`c4v5_level1.puml`](c4v5_level1.puml)
+**PlantUML File:** [`c4v5_level1.puml`](c4v5_level1.puml) | **Rendered Image:** [`c4v5_level1.png`](c4v5_level1.png)
+
+![Level 1 — System Context Diagram](c4v5_level1.png)
 
 The System Context diagram establishes the operational boundary of the RVTI system, mapping all internal human stakeholders and external entities communicating with the core platform.
 
@@ -37,27 +39,24 @@ The System Context diagram establishes the operational boundary of the RVTI syst
 
 LAYOUT_WITH_LEGEND()
 
-title System Context Diagram - RVTI Inventory Management System (v5)
+title System Context Diagram - RVTI Inventory Management System
 
-Person(purchasing, "Head of Purchasing", "Manages inventory, creates POs, reviews AI purchasing suggestions.")
-Person(warehouse, "Warehousing Officer", "Receives dock shipments, acknowledges GRNs, tracks stock movement.")
-Person(sales, "Head of Sales", "Checks stock availability, generates Sales Invoices, coordinates orders.")
-Person(accounting, "Head of Accounting", "Reviews valuation reports, audits movements, ensures PAS 2 compliance.")
-Person(admin, "System Administrator", "Manages user accounts, assigns roles, and configures system RBAC.")
+Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
+Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
+Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
 
-System(ims, "RVTI Inventory Management System", "Frappe v15 / custom app with dynamic role dashboard, automated GRN & Sales Invoicing, duplicate PO detection, PAS 2 inventory valuation, and HITL AI assistant.")
+System(ims, "RVTI Inventory Management System", "Centralized inventory management platform supporting inventory, procurement, goods receiving, sales invoicing, reporting, and Human-in-the-Loop AI advisory functions.")
 
-System_Ext(supplier, "Supplier", "Fulfills purchase orders and delivers stock with shipping documents.")
-System_Ext(customer, "Customer", "Receives sales invoices and goods fulfillment from RVTI sales orders.")
+System_Ext(ai, "AI Assistant", "Supporting advisory service that flags inventory for reorder or duplicate review, suggests purchase order quantities, and compiles report analytics.")
 
-Rel(purchasing, ims, "Creates POs, reviews AI alerts, updates prices", "HTTPS / Browser")
-Rel(warehouse, ims, "Acknowledges GRNs, tracks stock movement", "HTTPS / Browser")
-Rel(sales, ims, "Views stock availability, generates Sales Invoices", "HTTPS / Browser")
-Rel(accounting, ims, "Accesses PAS 2 valuation & compliance reports", "HTTPS / Browser")
-Rel(admin, ims, "Manages accounts & assigns role permissions", "HTTPS / Browser")
+' Concise interactions without technical protocols or UC codes
+Rel(purchasing, ims, "Manages procurement and inventory")
+Rel(warehouse, ims, "Manages inventory and goods receiving")
+Rel(sales, ims, "Processes sales and invoices")
+Rel(accounting, ims, "Reviews sales and reporting information")
 
-Rel(ims, supplier, "Sends Purchase Orders", "Email / PDF")
-Rel(ims, customer, "Issues Sales Invoices", "Email / PDF")
+Rel(ai, ims, "Provides advisory recommendations and analytics")
 
 @enduml
 ```
@@ -65,7 +64,9 @@ Rel(ims, customer, "Issues Sales Invoices", "Email / PDF")
 ---
 
 ## Level 2 — Container Diagram
-**PlantUML File:** [`c4v5_level2.puml`](c4v5_level2.puml)
+**PlantUML File:** [`c4v5_level2.puml`](c4v5_level2.puml) | **Rendered Image:** [`c4v5_level2.png`](c4v5_level2.png)
+
+![Level 2 — Container Diagram](c4v5_level2.png)
 
 The Container diagram reveals the high-level deployable units inside the system boundary, their runtime environments, and inter-service communication protocols.
 
@@ -75,31 +76,34 @@ The Container diagram reveals the high-level deployable units inside the system 
 
 LAYOUT_WITH_LEGEND()
 
-title Container Diagram - RVTI Inventory Management System (v5)
+title Container Diagram - RVTI Inventory Management System
 
-Person_Ext(users, "RVTI Internal Users", "Purchasing, Warehouse, Sales, Accounting, System Admin accessing system via browser.")
+Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
+Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
+Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
 
-System_Boundary(c1, "RVTI Inventory Management System (Docker / Cloud)") {
-    Container(web, "Web Application", "Frappe Framework v15 / Python / JS", "Serves dynamic role dashboard, sidebar navigation, custom DocTypes (Item, Stock Entry, PO), auth endpoints, and business logic. Port 8000.")
-    Container(ai, "AI Service", "Python FastAPI Microservice", "Analyzes stock trends, detects duplicate POs, identifies slow-moving items, and generates HITL purchasing suggestions. Port 8001.")
-    ContainerDb(redis, "Redis Cache & Queue", "Redis 7", "Caches authenticated user sessions, CSRF tokens, and queues background jobs. Port 6379.")
-    Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous tasks: scheduled PAS 2 reports, email dispatches, periodic stock audit calculations.")
-    ContainerDb(db, "Database", "MariaDB 10.6", "Stores users, roles, RVTIItems, Stock Entries, Suppliers, Customers, audit logs, and reports (utf8mb4). Port 3306.")
+System_Boundary(c1, "RVTI Inventory Management System") {
+    Container(web, "Web Application", "Frappe Framework v15 / Python / JS", "Delivers dynamic role dashboard, inventory and procurement workflows, and REST endpoints. Port 8000.")
+    Container(ai, "AI Assistant Service", "Python FastAPI", "Advisory microservice providing duplicate PO detection, restock forecasting, and report anomaly analytics. Port 8001.")
+    ContainerDb(redis, "Cache & Task Queue", "Redis 7", "Caches user sessions and queues background reporting and processing jobs. Port 6379.")
+    Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous background jobs: scheduled report generation and notifications.")
+    ContainerDb(db, "Relational Database", "MariaDB 10.6", "Centralized persistence storing inventory items, stock transactions, purchase orders, invoices, users, and audit logs. Port 3306.")
 }
 
-System_Ext(supplier, "Supplier", "External vendor receiving purchase orders.")
-System_Ext(customer, "Customer", "External client receiving sales invoices.")
+' Human Actor Connections
+Rel(purchasing, web, "Manages procurement and inventory", "HTTPS: 8000")
+Rel(warehouse, web, "Manages inventory and goods receiving", "HTTPS: 8000")
+Rel(sales, web, "Processes sales and invoices", "HTTPS: 8000")
+Rel(accounting, web, "Reviews sales and reporting information", "HTTPS: 8000")
 
-Rel(users, web, "Interacts with role dashboard", "HTTPS / Port 8000")
-Rel(web, db, "Reads & writes persistent DocTypes", "SQL / Port 3306")
-Rel(web, ai, "Requests duplicate check & suggestions", "REST / HTTP: 8001")
-Rel(web, redis, "Caches sessions, enqueues jobs", "TCP / Port 6379")
-Rel(redis, worker, "Dispatches queued background tasks", "TCP / Port 6379")
-Rel(worker, db, "Persists report outputs & status", "SQL / Port 3306")
-Rel(ai, db, "Queries historical item records", "SQL / Read-only")
-
-Rel(web, supplier, "Sends approved Purchase Orders", "Email / SMTP")
-Rel(web, customer, "Sends Sales Invoices", "Email / SMTP")
+' Container Inter-Service Connections
+Rel(web, db, "Reads and writes records", "SQL: 3306")
+Rel(web, ai, "Requests advisory recommendations", "REST: 8001")
+Rel(web, redis, "Caches sessions and enqueues jobs", "TCP: 6379")
+Rel(redis, worker, "Dispatches background tasks", "TCP: 6379")
+Rel(worker, db, "Stores compiled reports", "SQL: 3306")
+Rel(ai, db, "Reads historical data (Read-only)", "SQL: 3306")
 
 @enduml
 ```
@@ -107,7 +111,9 @@ Rel(web, customer, "Sends Sales Invoices", "Email / SMTP")
 ---
 
 ## Level 3 — Component Diagram
-**PlantUML File:** [`c4v5_level3.puml`](c4v5_level3.puml)
+**PlantUML File:** [`c4v5_level3.puml`](c4v5_level3.puml) | **Rendered Image:** [`c4v5_level3.png`](c4v5_level3.png)
+
+![Level 3 — Component Diagram](c4v5_level3.png)
 
 The Component diagram inspects the Web Application container, detailing its internal software modules, UI routing layers, and how each user role maps to specific operational components.
 
@@ -117,52 +123,62 @@ The Component diagram inspects the Web Application container, detailing its inte
 
 LAYOUT_WITH_LEGEND()
 
-title Component Diagram - Inside Web Application Container (v5)
+title Component Diagram - Web Application Container
 
-Person(admin, "System Admin", "Manages user accounts & roles")
-Person(purchasing, "Head of Purchasing", "Manages purchasing & inventory")
-Person(warehouse, "Warehousing Officer", "Receives shipments & tracks stock")
-Person(sales, "Head of Sales", "Generates sales invoices")
-Person(accounting, "Head of Accounting", "Reviews valuation & compliance")
+' 4 Approved Internal Actors
+Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
+Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
+Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
 
 Container_Boundary(web, "Web Application Container (Frappe Framework / inventory_app)") {
-    Component(ui_shell, "Dynamic Role Dashboard & Sidebar Shell", "role_manager.html, app.js, ui.js", "Collapsible sidebar drawer, view switcher, dynamic role switcher, and responsive UI shell.")
-    Component(auth_mod, "User & Access Control Module", "auth.py / Frappe Auth / CSRF", "Handles registration, login/logout hooks, user retrieval, and role assignments.")
-    Component(inv_mod, "Inventory & Warehouse Module", "RVTIItem, RVTIWarehouse, views-inventory.js", "Item master, standard rates, stock thresholds, and warehouse bin availability tracking.")
-    Component(proc_mod, "Procurement & PO Module", "RVTISupplier, views-orders.js", "PO drafting, supplier assignment, duplicate PO pre-validation, and submission workflow.")
-    Component(grn_mod, "Receiving & GRN Module", "RVTIStockEntry (Receipt), Stock Ledger", "Goods receipt verification against PO, discrepancy checking, and GRN acknowledgment.")
-    Component(sales_mod, "Sales Invoicing Module", "RVTICustomer, views-sales-reports.js", "Sales invoice generation, customer order matching, and real-time stock deduction verification.")
-    Component(rep_mod, "Stock Analysis & Reporting Module", "Frappe Reports, PAS 2 Engine", "PAS 2 valuation (Lower of Cost and NRV), slow/non-moving stock alerts, and audit logs.")
-    Component(ai_conn, "AI Assistant Connector (HITL)", "Python REST Client / Adapter", "Bridge to AI Service; dispatches stock data and receives recommendations for human review.")
+    Component(ui_shell, "Dynamic Role Dashboard & Sidebar Shell", "role_manager.html, app.js", "Collapsible navigation drawer and role-based view switcher.")
+
+    Component(auth_mod, "Authentication & Session Module", "auth.py / Frappe Auth", "Handles user login, logout, session lifetime, and role-based access control.")
+    Component(grn_mod, "Goods Receipt Note (GRN) Module", "RVTIStockEntry (Receipt)", "Verifies delivered shipments against POs, records timestamps, and flags discrepancies.")
+    Component(inv_mod, "Inventory Management Module", "RVTIItem, RVTIWarehouse", "Manages tire item catalog, stock levels, warehouse transfers, and adjustments.")
+    Component(po_mod, "Procurement & Purchase Order Module", "RVTISupplier, views-orders.js", "Creates purchase orders, evaluates restock triggers, and manages supplier terms.")
+    Component(sales_mod, "Sales Invoicing Module", "RVTICustomer, views-sales-reports.js", "Processes customer orders, validates available stock, and generates sales invoices.")
+    Component(report_mod, "Reporting & PAS 2 Valuation Module", "Frappe Reports, PAS 2 Engine", "Computes inventory valuation (FIFO/Weighted Avg), audit logs, and exports PDF/Excel.")
+
+    Component(ai_conn, "AI Advisory Connector (HITL)", "Python REST Client", "Human-in-the-Loop gateway requesting restock suggestions and duplicate PO warnings.")
 }
 
-ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Stores users, inventory, POs, GRNs, and reports.")
-Container(ai_svc, "AI Service Container", "Python FastAPI", "AI analysis, duplicate PO matching, and stock predictions.")
+' External Backends
+ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Centralized relational persistence for inventory records, orders, invoices, and audit logs.")
+Container(ai_svc, "AI Service Container", "Python FastAPI", "Advisory machine learning microservice for duplicate PO matching and restock analytics.")
 
-Rel(admin, ui_shell, "Logs in / manages roles")
-Rel(purchasing, ui_shell, "Navigates Purchasing & Inventory")
-Rel(warehouse, ui_shell, "Navigates Dock Receiving & Stock")
-Rel(sales, ui_shell, "Navigates Sales Invoicing")
-Rel(accounting, ui_shell, "Navigates PAS 2 Reports")
+' Actor to UI Gateway
+Rel(purchasing, ui_shell, "Manages procurement views")
+Rel(warehouse, ui_shell, "Manages warehouse views")
+Rel(sales, ui_shell, "Manages sales views")
+Rel(accounting, ui_shell, "Manages audit & report views")
 
-Rel(ui_shell, auth_mod, "Invokes auth endpoints")
-Rel(ui_shell, inv_mod, "Switches to Inventory View")
-Rel(ui_shell, proc_mod, "Switches to Orders View")
-Rel(ui_shell, grn_mod, "Switches to GRN View")
-Rel(ui_shell, sales_mod, "Switches to Sales View")
-Rel(ui_shell, rep_mod, "Switches to Reports View")
+' UI Gateway routes to Functional Modules
+Rel(ui_shell, auth_mod, "Loads")
+Rel(ui_shell, grn_mod, "Loads")
+Rel(ui_shell, inv_mod, "Loads")
+Rel(ui_shell, po_mod, "Loads")
+Rel(ui_shell, sales_mod, "Loads")
+Rel(ui_shell, report_mod, "Loads")
 
-Rel(proc_mod, ai_conn, "Requests duplicate check")
-Rel(inv_mod, ai_conn, "Requests reorder suggestions")
+' Inter-Module Dependencies
+Rel(inv_mod, grn_mod, "Updates stock from receipts")
+Rel(po_mod, inv_mod, "Triggers PO on low stock threshold")
 
-Rel(auth_mod, db, "Validates sessions & roles", "SQL")
-Rel(inv_mod, db, "Reads/writes RVTIItem", "SQL")
-Rel(proc_mod, db, "Stores PO records", "SQL")
-Rel(grn_mod, db, "Commits RVTIStockEntry", "SQL")
-Rel(sales_mod, db, "Updates stock & orders", "SQL")
-Rel(rep_mod, db, "Queries stock ledger", "SQL")
+' Advisory AI Support (Human-in-the-Loop)
+Rel(inv_mod, ai_conn, "Queries stock insights")
+Rel(po_mod, ai_conn, "Checks duplicate POs & reorder advice")
+Rel(report_mod, ai_conn, "Requests trend analytics")
+Rel(ai_conn, ai_svc, "REST / HTTP: 8001")
 
-Rel(ai_conn, ai_svc, "Sends stock/PO payloads", "REST / HTTP")
+' Centralized Database Persistence
+Rel(auth_mod, db, "SQL")
+Rel(grn_mod, db, "SQL")
+Rel(inv_mod, db, "SQL")
+Rel(po_mod, db, "SQL")
+Rel(sales_mod, db, "SQL")
+Rel(report_mod, db, "SQL")
 
 @enduml
 ```
@@ -170,7 +186,9 @@ Rel(ai_conn, ai_svc, "Sends stock/PO payloads", "REST / HTTP")
 ---
 
 ## Level 4 — Code Diagram (Class & Document Object Model)
-**PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml)
+**PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml) | **Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
+
+![Level 4 — Code Diagram](c4v5_level4.png)
 
 Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by zooming into **one specific component from Level 3** — the **AI Assistant Connector (HITL)** — to reveal the concrete software classes, controllers, and microservice execution flow that implement it.
 
@@ -200,14 +218,14 @@ skinparam class {
 
 title Level 4: Code Diagram - Inside the AI Assistant Connector (HITL)
 
-package "1. Event Trigger (Web Application)" #EBF8FF {
+package "1. Event Trigger (Procurement Web Layer)" #EBF8FF {
     class "POValidationHook" as Hook <<controller>> {
         + on_validate(doc) : void
         + on_submit(doc) : void
     }
 }
 
-package "2. Decision & Analysis Engine" #E6FFFA {
+package "2. Decision & Analysis Engine (Advisory Core)" #E6FFFA {
     class "AIAssistantConnector" as Connector <<service>> {
         - client : AIServiceClient
         - detector : DuplicatePODetector
@@ -254,13 +272,13 @@ package "4. Human-in-the-Loop (HITL) Decision Card" #FFFAF0 {
     }
 }
 
-' Execution Flow
-Hook --> Connector : 1. User drafts PO -> triggers AI check
+' Clean Execution Flow
+Hook --> Connector : 1. User initiates PO / stock check
 Connector *-- DuplicateDetector : uses
 Connector *-- ReorderAdvisor : uses
-Connector --> APIClient : 2. Calls Python AI microservice
+Connector --> APIClient : 2. Dispatches advisory request
 APIClient ..> Result : 3. Parses AI JSON response
-Connector --> Result : 4. Displays recommendation to human user
+Connector --> Result : 4. Displays to human officer for approval
 
 @enduml
 ```

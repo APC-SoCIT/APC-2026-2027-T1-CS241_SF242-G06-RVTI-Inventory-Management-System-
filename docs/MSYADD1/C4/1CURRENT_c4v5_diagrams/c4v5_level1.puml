@@ -3,26 +3,25 @@
 
 LAYOUT_WITH_LEGEND()
 
-title System Context Diagram - RVTI Inventory Management System (v5)
+title System Context Diagram - RVTI Inventory Management System
 
-Person(purchasing, "Head of Purchasing", "Manages inventory, creates POs, reviews AI purchasing suggestions.")
-Person(warehouse, "Warehousing Officer", "Receives dock shipments, acknowledges GRNs, tracks stock movement.")
-Person(sales, "Head of Sales", "Checks stock availability, generates Sales Invoices, coordinates orders.")
-Person(accounting, "Head of Accounting", "Reviews valuation reports, audits movements, ensures PAS 2 compliance.")
-Person(admin, "System Administrator", "Manages user accounts, assigns roles, and configures system RBAC.")
+Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
+Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
+Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
 
-System(ims, "RVTI Inventory Management System", "Frappe v15 / custom app with dynamic role dashboard, automated GRN & Sales Invoicing, duplicate PO detection, PAS 2 inventory valuation, and HITL AI assistant.")
+System(ims, "RVTI Inventory Management System", "Centralized inventory management platform supporting inventory, procurement, goods receiving, sales invoicing, reporting, and Human-in-the-Loop AI advisory functions.")
 
-System_Ext(supplier, "Supplier", "Fulfills purchase orders and delivers stock with shipping documents.")
-System_Ext(customer, "Customer", "Receives sales invoices and goods fulfillment from RVTI sales orders.")
+System_Ext(ai, "AI Assistant", "Supporting advisory service that flags inventory for reorder or duplicate review, suggests purchase order quantities, and compiles report analytics.")
 
-Rel(purchasing, ims, "Creates POs, reviews AI alerts, updates prices", "HTTPS / Browser")
-Rel(warehouse, ims, "Acknowledges GRNs, tracks stock movement", "HTTPS / Browser")
-Rel(sales, ims, "Views stock availability, generates Sales Invoices", "HTTPS / Browser")
-Rel(accounting, ims, "Accesses PAS 2 valuation & compliance reports", "HTTPS / Browser")
-Rel(admin, ims, "Manages accounts & assigns role permissions", "HTTPS / Browser")
+' Concise interactions without technical protocols or UC codes
+Rel(purchasing, ims, "Manages procurement and inventory")
+Rel(warehouse, ims, "Manages inventory and goods receiving")
+Rel(sales, ims, "Processes sales and invoices")
+Rel(accounting, ims, "Reviews sales and reporting information")
 
-Rel(ims, supplier, "Sends Purchase Orders", "Email / PDF")
-Rel(ims, customer, "Issues Sales Invoices", "Email / PDF")
+Rel(ai, ims, "Provides advisory recommendations and analytics")
 
 @enduml
+
+
