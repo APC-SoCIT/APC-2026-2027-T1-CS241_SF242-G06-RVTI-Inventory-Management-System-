@@ -268,10 +268,15 @@ digraph C4_Code_Friendly {
 | File | Type | Description |
 |:---|:---|:---|
 | [`c4v5_level1.dot`](c4v5_level1.dot) | Graphviz DOT | Level 1: System Context Diagram Source |
-| [`c4v5_level1.png`](c4v5_level1.png) | Image | Level 1: System Context Diagram Render |
+| [`c4v5_level1.png`](c4v5_level1.png) | Image (PNG) | Level 1: System Context Diagram Render |
+| [`c4v5_level1.svg`](c4v5_level1.svg) | Vector (SVG / Draw.io) | Level 1: Editable Vector Diagram |
 | [`c4v5_level2.dot`](c4v5_level2.dot) | Graphviz DOT | Level 2: Container Diagram Source |
-| [`c4v5_level2.png`](c4v5_level2.png) | Image | Level 2: Container Diagram Render |
+| [`c4v5_level2.png`](c4v5_level2.png) | Image (PNG) | Level 2: Container Diagram Render |
+| [`c4v5_level2.svg`](c4v5_level2.svg) | Vector (SVG / Draw.io) | Level 2: Editable Vector Diagram |
 | [`c4v5_level3.dot`](c4v5_level3.dot) | Graphviz DOT | Level 3: Component Diagram Source |
-| [`c4v5_level3.png`](c4v5_level3.png) | Image | Level 3: Component Diagram Render |
+| [`c4v5_level3.png`](c4v5_level3.png) | Image (PNG) | Level 3: Component Diagram Render |
+| [`c4v5_level3.svg`](c4v5_level3.svg) | Vector (SVG / Draw.io) | Level 3: Editable Vector Diagram |
 | [`c4v5_level4.dot`](c4v5_level4.dot) | Graphviz DOT | Level 4: Code Diagram Source |
-| [`c4v5_level4.png`](c4v5_level4.png) | Image | Level 4: Code Diagram Render |
+| [`c4v5_level4.png`](c4v5_level4.png) | Image (PNG) | Level 4: Code Diagram Render |
+| [`c4v5_level4.svg`](c4v5_level4.svg) | Vector (SVG / Draw.io) | Level 4: Editable Vector Diagram |
+
