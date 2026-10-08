@@ -185,18 +185,19 @@ Rel(report_mod, db, "SQL")
 
 ---
 
-## Level 4 — Code Diagram (Class & Document Object Model)
+## Level 4 — Code Diagram (Class Architecture & Human-in-the-Loop Governance)
 **PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml) | **Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
 
 ![Level 4 — Code Diagram](c4v5_level4.png)
 
-Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by zooming into **one specific component from Level 3** — the **AI Assistant Connector (HITL)** — to reveal the concrete software classes, controllers, and microservice execution flow that implement it.
+Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by zooming into **the AI Assistant / Human-in-the-Loop component from Level 3** to reveal the concrete software classes, attributes, methods, and governance flow that enforce human approval before any transaction applies.
 
-### 🧒 Plain-English Explanation (Execution Flow)
-1. **User Action (Event Trigger):** When an employee drafts a purchase order in the Web App, the `POValidationHook` controller intercepts the form submission.
-2. **Analysis Engine:** The `AIAssistantConnector` receives the order. It uses the `DuplicatePODetector` to calculate similarity against recent orders and `ReorderAdvisor` to check sales velocity.
-3. **Microservice Call:** The `AIServiceClient` sends a fast HTTP POST request to the Python FastAPI microservice (`ai-service:8001`).
-4. **Human-in-the-Loop Review:** The AI response is parsed into a `RecommendationResult` card on screen. If a duplicate order is detected or reorders are advised, the human buyer can review and either **Approve** or **Reject** the recommendation.
+### 🧒 Plain-English Explanation (Human-in-the-Loop Governance Flow)
+1. **User Request Initiation:** A human officer (Purchasing, Warehousing, Sales, or Accounting) triggers an inventory check, purchase order, or report compilation via `HumanReviewController`.
+2. **Advisory Evaluation:** `AIRecommendationService` analyzes the transaction using domain advisors (`ReorderAdvisor`, `DuplicateReviewAnalyzer`, `ReportAnalyticsAdvisor`).
+3. **Advisory Result Generation:** An immutable `RecommendationResult` card is produced, containing the recommendation flag, explanation, suggested quantities, and approval state.
+4. **Mandatory Human Verification:** The recommendation is delivered to `HumanReviewController`. The officer reviews the explanation and records a decision (**Approved** or **Rejected**).
+5. **Governed Business Execution:** The system executes `ApprovedBusinessTransaction` **only** if explicit human approval was granted; the AI can never finalize transactions autonomously.
 
 ```plantuml
 @startuml c4v5_level4
@@ -205,8 +206,8 @@ skinparam roundCorner 10
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam rankdir TB
-skinparam nodesep 50
-skinparam ranksep 40
+skinparam nodesep 45
+skinparam ranksep 35
 
 skinparam class {
     BackgroundColor White
@@ -216,69 +217,84 @@ skinparam class {
     FontColor #1A365D
 }
 
-title Level 4: Code Diagram - Inside the AI Assistant Connector (HITL)
+title C4 Level 4: Code Diagram - Human-in-the-Loop (HITL) AI Recommendation Architecture
 
-package "1. Event Trigger (Procurement Web Layer)" #EBF8FF {
-    class "POValidationHook" as Hook <<controller>> {
-        + on_validate(doc) : void
-        + on_submit(doc) : void
+package "1. User Governance and Controller Layer" #EBF8FF {
+    class "HumanReviewController" as Controller <<controller>> {
+        - current_user_role : String
+        - active_transaction_id : String
+        --
+        + initiate_request(transaction_data) : void
+        + display_recommendation(result: RecommendationResult) : void
+        + submit_human_decision(approved: Boolean) : void
+        + apply_approved_action() : void
     }
 }
 
-package "2. Decision & Analysis Engine (Advisory Core)" #E6FFFA {
-    class "AIAssistantConnector" as Connector <<service>> {
-        - client : AIServiceClient
-        - detector : DuplicatePODetector
-        - advisor : ReorderAdvisor
+package "2. AI Advisory Service Layer" #E6FFFA {
+    class "AIRecommendationService" as Service <<service>> {
+        - reorder_advisor : ReorderAdvisor
+        - duplicate_analyzer : DuplicateReviewAnalyzer
+        - report_analyzer : ReportAnalyticsAdvisor
         --
+        + evaluate_inventory_status(item_data) : RecommendationResult
         + evaluate_purchase_order(po_data) : RecommendationResult
-        + get_stock_restock_plan(stock_data) : list
+        + compile_report_analytics(report_data) : RecommendationResult
     }
 
-    class "DuplicatePODetector" as DuplicateDetector <<service>> {
-        - similarity_threshold : float = 0.85
-        - lookback_days : int = 14
+    class "ReorderAdvisor" as ReorderAdvisor <<analyzer>> {
         --
-        + check_duplicate(vendor, items) : bool
-        + calculate_similarity_score() : float
+        + evaluate_reorder_threshold(stock_level, threshold) : Boolean
+        + generate_suggested_quantity(usage_data) : Integer
     }
 
-    class "ReorderAdvisor" as ReorderAdvisor <<service>> {
+    class "DuplicateReviewAnalyzer" as DuplicateAnalyzer <<analyzer>> {
         --
-        + analyze_velocity(sales_history) : float
-        + calculate_suggested_qty() : int
+        + check_duplicate_orders(vendor, item_list) : Boolean
+        + flag_duplicate_records(data) : String
+    }
+
+    class "ReportAnalyticsAdvisor" as ReportAdvisor <<analyzer>> {
+        --
+        + compile_trend_analytics(report_data) : String
+        + flag_items_for_attention(stock_records) : List
     }
 }
 
-package "3. External Microservice Bridge" #FAF5FF {
-    class "AIServiceClient" as APIClient <<client>> {
-        - base_url : str = "http://ai-service:8001"
-        - timeout : int = 5
-        --
-        + post_detect_duplicate(payload) : dict
-        + post_predict_demand(payload) : dict
-    }
-}
-
-package "4. Human-in-the-Loop (HITL) Decision Card" #FFFAF0 {
+package "3. Advisory Result and Decision State" #FFFAF0 {
     class "RecommendationResult" as Result <<data>> {
-        + is_duplicate : bool
-        + duplicate_warning_message : str
-        + suggested_reorder_qty : int
-        + confidence_score : float
+        + recommendation_type : String
+        + reason_explanation : String
+        + suggested_quantity : Integer
+        + review_status : String
+        + human_reviewer : String
         --
-        + require_human_review() : bool
-        + apply_decision(approved: bool) : void
+        + requires_human_approval() : Boolean
+        + record_human_decision(approved: Boolean, reviewer: String) : void
+        + is_actionable() : Boolean
     }
 }
 
-' Clean Execution Flow
-Hook --> Connector : 1. User initiates PO / stock check
-Connector *-- DuplicateDetector : uses
-Connector *-- ReorderAdvisor : uses
-Connector --> APIClient : 2. Dispatches advisory request
-APIClient ..> Result : 3. Parses AI JSON response
-Connector --> Result : 4. Displays to human officer for approval
+package "4. Executed Business Action" #F0FFF4 {
+    class "ApprovedBusinessTransaction" as Action <<action>> {
+        + transaction_id : String
+        + execution_timestamp : DateTime
+        --
+        + finalize_purchase_order() : void
+        + update_inventory_thresholds() : void
+        + publish_report_summary() : void
+    }
+}
+
+' Execution Flow: Human-in-the-Loop Governance
+Controller --> Service : 1. Dispatches transaction data for advisory evaluation
+Service *-- ReorderAdvisor : uses
+Service *-- DuplicateAnalyzer : uses
+Service *-- ReportAdvisor : uses
+Service --> Result : 2. Generates advisory recommendation (flag / suggestion)
+Result ..> Controller : 3. Delivered for human verification
+Controller ..> Result : 4. Records human decision (approval/rejection)
+Controller --> Action : 5. Applies transaction ONLY upon human confirmation
 
 @enduml
 ```
