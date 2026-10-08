@@ -1,24 +1,25 @@
 # RVTI Inventory Management System
 ## C4 Architecture Diagrams — Presentation & Defense Script
 
-> **Diagram Version:** v4 (Current)
-> **Framework:** C4 Model by Simon Brown
-> **Reference Files:** `c4v4_level1.png` through `c4v4_level4.png`
+> **Diagram Version:** v5 (Current)  
+> **Framework:** C4 Model by Simon Brown (Context, Containers, Components, **Code**)  
+> **Reference Files:** `docs/MSYADD1/C4/CURRENT_c4v5_diagrams/c4v5_level1.png` through `c4v5_level4.png`  
+> **Diagram Format:** Graphviz Architecture-as-Code
 
 ---
 
 ## What is the C4 Model? *(Speaker Primer — say this before showing diagrams)*
 
-> *"Before we walk through our architecture, let us first explain the C4 Model we used to document it.*
+> *"Before we walk through our system architecture, let us first explain the C4 Model we used to document it.*
 >
-> *The **C4 Model**, created by Simon Brown, is a hierarchical framework for visualizing software architecture using four progressively detailed levels: **Context, Containers, Components, and Code**. Think of it like zooming into a map — you start at the country level, then the city, then the street, and finally the building floor plan.*
+> *The **C4 Model**, created by Simon Brown, is a hierarchical framework for visualizing software architecture using four progressively detailed levels: **Context, Containers, Components, and Code**. Think of it like zooming into Google Maps — you start at the country level, then zoom into the city, then the street, and finally inspect the building blueprint.*
 >
-> *For the RVTI Inventory Management System, we present four levels. Each level reveals greater technical depth while remaining aligned with our Use Case and Swimlane diagrams. We are currently on **version 4** of our C4 documentation, which introduced key refinements — most notably restoring all four internal actors across every level to precisely align with our Use Case Diagram."*
+> *For the RVTI Inventory Management System, we present all four levels. We are currently on **version 5** of our C4 documentation. Version 5 reflects our latest codebase commits — including our new dynamic role dashboard, custom Frappe DocTypes, and authentication controllers — and ensures that **Level 4 strictly presents the authentic C4 Code Diagram**, detailing our Document Object Model and class architecture."*
 
 ---
 
 ## Level 1 — System Context Diagram
-**Diagram Reference:** `c4v4_level1.png`
+**Diagram Reference:** `c4v5_level1.png`
 
 ### 🎙️ Presentation Script
 
@@ -26,224 +27,197 @@
 >
 > *"We begin at the highest level of abstraction — the **System Context Diagram**.*
 >
-> *This diagram answers one fundamental question: **Who interacts with the RVTI system, and how?** We intentionally do not show any internal technical details here. This is purely about people and systems.*
+> *This diagram answers one fundamental question: **Who interacts with the RVTI system, and how?** We intentionally do not show internal implementation details here; this is purely about people and systems.*
 >
-> **[Point to the four Actor boxes at the top]**
+> **[Point to the Actor boxes at the top]**
 >
-> *We have four internal human actors — all of whom are RVTI employees who access the system via a web browser over **HTTPS**:*
+> *We have five internal human actors — all RVTI employees accessing the system via standard web browsers over secure **HTTPS**:*
 >
-> - *The **Head of Purchasing** is our primary power user. They manage the full inventory lifecycle: creating purchase orders, recording goods received, and monitoring stock levels.*
-> - *The **Head of Sales** has a read-oriented role — they view current stock availability and review invoice-related data to support customer fulfillment.*
-> - *The **Head of Accounting** accesses inventory valuation reports and PAS 2 compliance reports for financial auditing purposes.*
-> - *The **Warehousing Officer** receives physical goods at the dock, reconciles them against purchase orders, and logs stock movement transactions.*
+> - *The **Head of Purchasing** manages the procurement lifecycle: drafting purchase orders, updating supplier catalog prices, and reviewing AI purchasing recommendations.*
+> - *The **Warehousing Officer** handles physical dock receiving, reconciles shipments against POs, acknowledges Goods Receipt Notes (GRN), and tracks real-time stock movements.*
+> - *The **Head of Sales** inspects stock availability in real time, coordinates orders, and generates Sales Invoices for customer fulfillment.*
+> - *The **Head of Accounting** accesses inventory valuation reports, audits stock ledgers, and ensures compliance with Philippine Accounting Standard 2 (**PAS 2**).*
+> - *And the **System Administrator** manages user accounts, configures role-based access control (RBAC), and handles credential provisioning.*
 >
 > **[Point to the central blue RVTI System box]**
 >
-> *At the center is the **RVTI Inventory Management System** itself — described here simply as a Frappe/ERPNext-based system with AI-assisted stock monitoring, duplicate purchase order detection, and human-in-the-loop purchasing recommendations. We intentionally do not detail what is inside it at this level.*
+> *At the center is the **RVTI Inventory Management System** itself — built as a custom application on Frappe Framework v15, featuring a dynamic role dashboard, automated stock tracking, duplicate purchase order detection, and Human-in-the-Loop AI recommendations.*
 >
-> **[Point to the Supplier box at the bottom]**
+> **[Point to the two External entities at the bottom]**
 >
-> *Finally, we have one external system: the **Supplier**. The RVTI system communicates outward to suppliers by sending purchase orders via Email. The Supplier has no direct login or access into our system — they are modeled as external to mark this boundary clearly.*
+> *We have two external parties interacting through standardized channels:*
+> - *The **Supplier**, who receives purchase orders via outbound Email/PDF.*
+> - *The **Customer**, who receives generated sales invoices upon order fulfillment.*
 >
-> **[Summarize]**
->
-> *In summary, Level 1 establishes the **operational boundary** of our system — who can enter it, from which direction, using which protocol, and which entities are outside that boundary."*
+> *Neither external party has direct login access into our internal system, enforcing clear operational and security boundaries."*
 
 ### 💡 Defense Highlights
-- All four actors are classified as **internal persons** — not external — because they are all RVTI employees with direct system access.
-- The Supplier is the **only external party** and only receives outbound email; they have no inbound access, enforcing clear security boundaries.
-- HTTPS is the uniform access protocol for all internal users, consistent with the deployment on Port 8000.
+- **100% Traceability to Swimlanes:** All five roles directly map to our 6 active Swimlane diagrams (Manage Users, Acknowledge GRN, Manage Inventory, Create PO, Generate Sales Invoice, Manage Reports).
+- **Security Boundary:** External entities (Suppliers and Customers) never access internal endpoints; they only receive outbound documents (Email/PDF).
+- **HTTPS Transport:** Uniform secure browser communication across all internal workstations on Port 8000.
 
 ---
 
 ## Level 2 — Container Diagram
-**Diagram Reference:** `c4v4_level2.png`
+**Diagram Reference:** `c4v5_level2.png`
 
 ### 🎙️ Presentation Script
 
 > **[Visual Cue: Display Level 2 — Container Diagram]**
 >
-> *"Now we zoom in one level deeper. The **Container Diagram** opens the black box of the RVTI system and shows the major **deployable units** — or containers — that make up the application. A 'container' in C4 terms is not necessarily a Docker container; it refers to any independently deployable unit such as a web application, database, or background service.*
+> *"Zooming in one level deeper, the **Container Diagram** opens the black box of the RVTI system and displays its major **deployable units**.*
 >
-> **[Trace the dashed boundary box labeled 'RVTI Inventory Management System (Docker / Cloud)']**
+> **[Trace the dashed boundary box labeled 'RVTI Inventory Management System Boundary']**
 >
-> *Everything enclosed in this dashed boundary represents what we own and deploy. All four internal actors — Purchasing, Sales, Accounting, and Warehousing — connect from outside this boundary via browser over HTTPS to the first container inside.*
+> *Everything inside this dashed boundary represents our containerized stack running in Docker on our Linux server. All internal users connect from outside through their web browser over HTTPS into the first container.*
 >
 > **[Point to Web Application]**
 >
-> *The **Web Application** — built on Frappe Framework v15 / ERPNext — is the entry point. It hosts the full user interface and core business logic for inventory management, purchasing, and reporting. This is what our users interact with in their browsers.*
+> *The **Web Application** — built on **Frappe Framework v15 / Python / JS** — is the entry point. It hosts our new dynamic role dashboard, collapsible sidebar navigation, REST/RPC endpoints, and custom business logic. This is the only container that exposes Port 8000 to end users.*
 >
-> **[Point to AI Service on the left]**
+> **[Point to AI Service]**
 >
-> *To its left is the **AI Service** — a standalone Python microservice. The Web Application calls this service via **REST/HTTP** whenever it needs AI-powered analysis: identifying slow-moving stock, detecting duplicate purchase orders, and generating human-in-the-loop purchasing recommendations. It operates as a separate container so that AI processing does not block the main application.*
+> *Operating alongside it is the **AI Service** — a standalone **Python FastAPI** microservice. The Web Application communicates with it over internal REST/HTTP calls to evaluate stock velocity, detect duplicate purchase orders, and generate reorder recommendations. It runs in its own container so compute-intensive AI operations never freeze the core web UI.*
 >
-> **[Point to Redis and Background Worker on the right]**
+> **[Point to Redis and Background Worker]**
 >
-> *On the right side, we have two supporting containers:*
-> - ***Redis** acts as a dual-purpose layer: it caches active user sessions for fast retrieval and manages the background task queue.*
-> - *The **Background Worker** — a Frappe Worker process — consumes tasks dispatched from Redis. This handles long-running operations like scheduled report generation and batch jobs, ensuring the Web Application remains responsive to users.*
+> *On the supporting side, we have an asynchronous queue and caching architecture:*
+> - ***Redis 7** provides high-speed in-memory caching for user sessions and CSRF tokens, while managing background task message queues.*
+> - *The **Background Worker** — a Frappe Worker process — pulls queued jobs from Redis over TCP to handle scheduled report compilation and email dispatches asynchronously.*
 >
-> **[Point to the Database at the bottom]**
+> **[Point to MariaDB Database at the bottom]**
 >
-> *At the foundation is the **Database** — running on **MariaDB**. Every container that needs persistent data reads from or writes to this single database store: the Web Application, Background Worker, and AI Service all communicate via SQL queries over the internal Docker network.*
+> *At the foundation is **MariaDB 10.6**, our relational database. All containers that require persistent data communicate with MariaDB over the internal Docker network. It stores our user accounts, role permissions, custom DocTypes, transaction entries, and audit logs with `utf8mb4` multilingual encoding.*
 >
-> **[Summarize]**
->
-> *Level 2 reveals our **containerized microservice architecture**. Each container has a clear responsibility, and all internal communication is isolated within the Docker network — only Port 8000 is exposed to end users."*
+> *In summary, Level 2 establishes our **loosely coupled, containerized microservice architecture**."*
 
 ### 💡 Defense Highlights
-- **Separation of Concerns:** The AI Service is completely decoupled from the Web Application — it can be updated, scaled, or replaced independently.
-- **Async Design:** The Redis + Background Worker pattern ensures heavy operations (report generation, AI batch analysis) never degrade the real-time user experience.
-- **Network Security:** All inter-container communication runs over the internal Docker network. Only the Web Application is reachable from the public browser.
+- **Decoupled AI Engine:** The AI Service is container-isolated; updates to machine learning models or heuristics require zero downtime for the main Frappe ERP application.
+- **Non-blocking Asynchronous Tasks:** Redis and Frappe Worker prevent heavy database aggregation (such as PAS 2 financial valuations) from degrading web response times.
+- **Internal Network Isolation:** Only Port 8000 is published; MariaDB (3306), Redis (6379), and AI Service (8001) are isolated within Docker.
 
 ---
 
 ## Level 3 — Component Diagram
-**Diagram Reference:** `c4v4_level3.png`
+**Diagram Reference:** `c4v5_level3.png`
 
 ### 🎙️ Presentation Script
 
 > **[Visual Cue: Display Level 3 — Component Diagram]**
 >
-> *"Level 3 is our most detailed architectural view. The **Component Diagram** opens the Web Application container and maps out the individual **modules — or components — inside it**, showing precisely which actor uses which component and how each component interacts with external containers like the Database and AI Service.*
+> *"Level 3 zooms inside the **Web Application container** to reveal its internal modular software components.*
 >
-> **[Point to the seven component boxes inside the Web Application boundary]**
+> **[Point to the Dynamic Role Dashboard & Sidebar Shell at the top of the container]**
 >
-> *There are seven functional components within the Web Application:*
+> *First, at the presentation layer, is the **Dynamic Role Dashboard & Sidebar Shell** (`role_manager.html`, `app.js`, `ui.js`). This implements our latest frontend enhancements: a collapsible sidebar drawer, a dynamic role switcher, and client-side view routing that loads the exact workspace needed for each user.*
 >
-> **[Point to User Account Module]**
+> **[Walk through the 7 backend modules]**
 >
-> *First — the **User Account Module**, built on Frappe Auth. This is the foundational security layer. Every single one of our four actors — Purchasing, Warehousing, Accounting, and Sales — must pass through this component to log in, manage their session, and receive their role-based access permissions. It validates credentials directly against the MariaDB database.*
+> *Beneath the UI shell sit seven specialized functional components:*
 >
-> **[Point to Inventory & Pricing Module]**
+> 1. *The **User & Access Control Module** (`auth.py`), which manages registration, authentication hooks (`on_login`/`on_logout`), user directory queries, and RBAC role assignments with CSRF validation.*
+> 2. *The **Inventory & Warehouse Module** (`RVTIItem`, `RVTIWarehouse`, `views-inventory.js`), which maintains the item catalog, standard rates, stock thresholds, and multi-bin warehouse balances.*
+> 3. *The **Procurement & PO Module** (`RVTISupplier`, `views-orders.js`), which handles purchase order authoring, supplier assignment, and automated duplicate PO checks.*
+> 4. *The **Receiving & GRN Module** (`RVTIStockEntry` - Material Receipt), which handles dock receiving, cross-checks items against POs, and records GRN acknowledgments to increment stock ledgers.*
+> 5. *The **Sales Invoicing Module** (`RVTICustomer`, `views-sales-reports.js`), which issues customer sales invoices, verifies real-time item availability, and decrements stock.*
+> 6. *The **Stock Analysis & Reporting Module** (`Frappe Reports`), which computes inventory valuation under **PAS 2 (Lower of Cost and Net Realizable Value)** and tracks slow-moving stock.*
+> 7. *And the **AI Assistant Connector (HITL)** (`Python REST Client`), which bridges our web app to the external AI Service container. It submits stock and PO data and receives recommendations, presenting them for human-in-the-loop review.*
 >
-> *Second — the **Inventory & Pricing Module**, implemented using Frappe Stock and Price Rules. This is exclusively accessed by the **Head of Purchasing**. It manages the item master catalog, including SKU assignments, product prices, standard stock levels, and reorder threshold configurations. It reads and writes directly to the database.*
->
-> **[Point to Procurement & Receiving Module]**
->
-> *Third — the **Procurement & Receiving Module**, built on Frappe Buying and Stock Entry. Again accessed by the **Head of Purchasing** for creating and managing purchase orders, and by the **Warehousing Officer** for Goods Receipt Note processing. This component also handles duplicate PO detection flags before a purchase order is committed.*
->
-> **[Point to Stock Monitoring Module]**
->
-> *Fourth — the **Stock Monitoring Module**, powered by the Frappe Stock Ledger. This is the **Warehousing Officer's** primary tool. It provides real-time visibility into stock levels across all warehouse locations, maintains a full movement history, and triggers threshold-based stock alerts when inventory falls below reorder points.*
->
-> **[Point to AI Assistant Connector (HITL)]**
->
-> *Fifth — the **AI Assistant Connector (HITL)**, implemented as a Python REST Client. This is the internal bridge between the Web Application and the external AI Service container. When the Head of Purchasing requests AI-powered recommendations, this component fetches relevant stock data from the database and submits it to the AI Service via REST/HTTP. The recommendations returned are then presented to the user for human review and approval — this is the essence of our **Human-in-the-Loop** design.*
->
-> **[Point to Inventory & Stock Availability Inquiry]**
->
-> *Sixth — the **Inventory & Stock Availability Inquiry** module, a read-only Frappe Stock Module view. This is specifically scoped to the **Head of Sales**, giving them access to current stock availability and the item catalog — but with no write permissions. This enforces strict role separation between purchasing operations and sales coordination.*
->
-> **[Point to Stock Analysis & Reporting]**
->
-> *And seventh — **Stock Analysis & Reporting**, built on Frappe Reports. The **Head of Accounting** uses this component to generate inventory status reports, identify non- and slow-moving items, and produce PAS 2 inventory valuation outputs for financial compliance. It queries the database and produces exportable report files.*
->
-> **[Step back and summarize the actor-to-module mapping]**
->
-> *To summarize who accesses what — here is the full actor-to-module mapping this diagram encodes:*
->
-> | Actor | Components Accessed |
-> |:---|:---|
-> | Head of Purchasing | User Account, Inventory & Pricing, Procurement & Receiving, AI Connector |
-> | Warehousing Officer | User Account, Stock Monitoring, Procurement & Receiving (GRN) |
-> | Head of Accounting | User Account, Stock Analysis & Reporting |
-> | Head of Sales | User Account, Inventory & Stock Availability Inquiry |
->
-> *This actor-module mapping is what makes RBAC enforceable — each role is explicitly wired to only the components they need."*
+> *Every user role is strictly wired to only the components they are authorized to access, embedding security and role separation directly into the architecture."*
 
 ### 💡 Defense Highlights
-- **HITL Architecture:** The AI Connector is deliberately a component *inside* the Web Application that calls an *external* AI Service container. This maintains the human review step as a required application workflow, not an optional bypass.
-- **Read-Only Sales Access:** The Head of Sales is wired only to the Inventory & Stock Availability Inquiry (read-only) — they cannot modify stock, pricing, or purchase orders by design.
-- **PAS 2 Compliance at Component Level:** Valuation logic is enforced in the Inventory & Pricing Module and surfaces in the Stock Analysis & Reporting component, creating an end-to-end audit-safe pipeline.
+- **Human-in-the-Loop (HITL) by Design:** The AI Connector does not automatically commit POs; it returns recommendation payloads to the UI for human validation by the Head of Purchasing.
+- **Strict Role Separation:** The Head of Sales accesses the Sales Invoicing and Stock Availability components, but has zero write access to purchasing or cost valuation modules.
+- **Auditable Stock Ledger:** All goods movements (receipts, issues, transfers) route through `RVTIStockEntry` to maintain an immutable audit trail.
 
 ---
 
-## Level 4 — Deployment Diagram
-**Diagram Reference:** `c4v4_level4.png`
+## Level 4 — Code Diagram (Class & Document Object Model)
+**Diagram Reference:** `c4v5_level4.png`
 
 ### 🎙️ Presentation Script
 
-> **[Visual Cue: Display Level 4 — Deployment Diagram]**
+> **[Visual Cue: Display Level 4 — Code Diagram]**
 >
-> *"Finally, Level 4 — the **Deployment Diagram** — maps our containers onto their real-world physical and virtual infrastructure. This answers the question: **where does everything actually run?***
+> *"Finally, Level 4 represents the authentic 4th 'C' of Simon Brown's C4 model: **the CODE layer**.*
 >
-> **[Point to the top box: Client Device]**
+> *To make our backend architecture crystal clear, we have organized our Python classes and Frappe DocTypes into **four simple, intuitive clusters** — just like running a real-world store:*
 >
-> *At the top, we have the **Client Device** — an office workstation running any standard browser: Chrome, Edge, or Firefox. This is where all four of our internal users sit. They open their browser and connect to the system. The only required configuration on their end is network access — there is no desktop application to install.*
+> **[Point to Cluster 1: The Building Block at the top]**
 >
-> **[Trace the HTTPS arrow downward to Port 8000]**
+> *1. **The Building Block (`frappe.model.document.Document`)**: This is the framework foundation. Every single record in our system inherits from this base class, giving it automatic ID codes, timestamps, and two vital safety rules: `validate()` to check for errors before saving, and `on_submit()` to lock receipts so no one can secretly alter historical data.*
 >
-> *Their browser connects via **HTTPS on Port 8000** — the single, controlled entry point into our system. All user traffic flows through this single port.*
+> **[Point to Cluster 2: The Master Cards on the middle left]**
 >
-> **[Point to the outer server boundary: Cloud / RVTI Office Server — Linux Server]**
+> *2. **The Master Cards (What We Keep Track Of)**: These represent our core business assets:*
+> - *The **Product Card (`RVTIItem`)** remembers item codes, costs, and selling prices. It also runs `check_reorder_level()` to warn us when stock is low, and `calculate_pas2_valuation()` to calculate legal accounting value under PAS 2.*
+> - *The **Supplier Profile (`RVTISupplier`)** tracks who we buy goods from.*
+> - *The **Customer Profile (`RVTICustomer`)** tracks who buys goods from us.*
+> - *And the **Warehouse Room (`RVTIWarehouse`)** keeps track of which shelves and rooms hold our physical products.*
 >
-> *That connection arrives at the **Cloud / RVTI Office Server**, running on a Linux operating system. This server hosts our entire application stack.*
+> **[Point to Cluster 3: The Activity Records on the middle right]**
 >
-> **[Point to the inner boundary: Docker Environment]**
+> *3. **The Activity Records (What Actually Happens)**: Whenever physical items move in or out, a digital paper trail is created:*
+> - *The **Stock Movement Slip (`RVTIStockEntry`)** is the master transaction document for Goods Received (GRN), items sold, or stock transfers. When dock shipments arrive, the warehouse officer runs `acknowledge_grn()` and `post_to_stock_ledger()`.*
+> - *Each slip contains **Slip Row Items (`RVTIStockEntryItem`)**, itemizing exactly which product moved, how many pieces, at what price, and to which shelf.*
 >
-> *Inside the server, all of our containers run within a **Docker Environment**. This means every service is isolated, portable, and reproducible. Let us walk through what is deployed inside Docker:*
+> **[Point to Cluster 4: The System Helpers at the bottom]**
 >
-> - *The **Web Application** — Frappe/ERPNext — receives browser traffic on Port 8000 and serves the UI and all business logic. This is the central hub of our deployment.*
-> - *The **AI Service** — a Python FastAPI microservice — is called by the Web Application via REST/HTTP over the internal Docker network. It is never directly reachable from the browser or external internet.*
-> - *The **Redis** container — version 7 — handles session caching and background task queuing via TCP on the internal Docker network.*
-> - *The **Background Worker** — a Frappe Worker process — consumes tasks from Redis over TCP and commits results and generated reports back to the database via SQL.*
-> - *At the base sits the **Database** — **MariaDB version 10.6** — which stores all persistent application data: inventory records, stock entries, purchase orders, GRNs, user accounts, audit logs, and generated reports.*
+> *4. **The System Helpers (Security & Smart Intelligence)**: Working behind the scenes:*
+> - *Our **Security Gatekeeper (`auth.py`)** verifies employee logins, manages user accounts, and assigns permissions.*
+> - *And our **AI Smart Assistant (`AIAssistantConnector`)** acts as a friendly co-pilot — running `detect_duplicate_po()` to stop duplicate orders before money is spent, and predicting when to restock.*
 >
-> **[Summarize networking]**
->
-> *From a networking perspective, note the clean separation:*
-> - *Only **Port 8000** is externally exposed for browser traffic.*
-> - *All container-to-container communication — AI Service, Redis, Background Worker, Database — runs strictly over the **internal Docker network**, never exposed to the outside world.*
->
-> **[Close Level 4]**
->
-> *This deployment architecture ensures our application is secure, containerized, and infrastructure-agnostic — it can run equally in a cloud environment or on a dedicated on-premises RVTI office server with minimal configuration changes."*
+> *As you can see, Level 4 translates our high-level architecture into clean, organized, object-oriented code that is easy to understand, easy to maintain, and completely audit-safe."*
 
 ### 💡 Defense Highlights
-- **Single Exposed Port:** Only Port 8000 is externally visible — all other inter-service communication is Docker-network-internal.
-- **Docker Portability:** The entire stack can be migrated from cloud to on-premises (or vice versa) by re-running the same Docker configuration, with no application code changes.
-- **MariaDB 10.6:** Selected for full Frappe/ERPNext compatibility and its strong support for `utf8mb4` encoding, required for Philippine multilingual inventory data.
+- **Compliance with C4 Model Standard:** Simon Brown explicitly defines Level 4 as **Code** (Class diagrams / interfaces / models). Presenting this demonstrates rigorous academic adherence over generic diagrams.
+- **Frappe Document Lifecycle:** Custom DocTypes use Frappe's transactional hooks (`validate` and `on_submit`), guaranteeing that stock ledgers and financial balances can never be corrupted by partial writes.
+- **PAS 2 Valuation Logic in Code:** The `RVTIItem` model directly includes `net_realizable_value` and `calculate_pas2_valuation()`, embedding Philippine accounting standards into code logic.
 
 ---
 
-## Full C4 Summary — Version 4 Key Changes
+## Full C4 Summary & Swimlane Traceability Matrix
 
-> *"Before we close, it is important to note that this is **version 4** of our C4 documentation. The key architectural change in v4 was restoring all four internal actors — Head of Purchasing, Head of Sales, Head of Accounting, and Warehousing Officer — as `«person»` actors with direct HTTPS access in both the Context and Container diagrams.*
->
-> *In previous versions, some actors were incorrectly classified as external. Version 4 corrects this to precisely match our Use Case Diagram and Swimlane Activity Diagrams, ensuring full traceability from business requirements down to deployment architecture."*
+| Swimlane Business Process | Level 1 Actor | Level 2 Container | Level 3 Component | Level 4 Code Entities |
+|:---|:---|:---|:---|:---|
+| **01. Manage Users** | System Administrator | Web App | User & Access Control Module | `RVTIAuthManager`, `User`, `Role` |
+| **02. Acknowledge GRN** | Warehousing Officer | Web App & MariaDB | Receiving & GRN Module | `RVTIStockEntry` (Receipt), `RVTIStockEntryItem`, `RVTIWarehouse` |
+| **03. Manage Inventory** | Head of Purchasing / Warehousing | Web App & MariaDB | Inventory & Warehouse Module | `RVTIItem`, `RVTIWarehouse` |
+| **04. Create Purchase Order** | Head of Purchasing | Web App & AI Service | Procurement & PO Module + AI Connector | `RVTIStockEntry`, `RVTISupplier`, `AIAssistantConnector` |
+| **05. Generate Sales Invoice** | Head of Sales | Web App & MariaDB | Sales Invoicing Module | `RVTIStockEntry`, `RVTICustomer`, `RVTIItem` |
+| **06. Manage Reports** | Head of Accounting | Web App & Background Worker | Stock Analysis & Reporting Module | `RVTIItem` (`calculate_pas2_valuation`), Stock Ledger |
 
 ---
 
 ## Anticipated Panel Questions & Defensible Answers
 
-**Q1: Why use Frappe/ERPNext instead of building a custom system from scratch?**
-> *"Frappe v15 provides a production-ready foundation that includes MariaDB ORM, role-based access control, a background worker infrastructure, built-in audit logging, and a REST API framework. This allowed our team to focus engineering effort on the RVTI-specific business logic — such as PAS 2 valuation enforcement, duplicate PO detection, and AI integration — rather than rebuilding infrastructure primitives. The `inventory_app` module extends Frappe cleanly as a custom application without modifying the core framework."*
+**Q1: Why does Level 4 show a Class Diagram instead of a Deployment Diagram?**
+> *"Simon Brown’s canonical C4 model specification defines the 4 Cs as: **Context, Containers, Components, and Code**. While some teams substitute a Deployment Diagram at Level 4, the official Level 4 view is Code — illustrating the actual classes, interfaces, and Document Object Models that implement the components from Level 3. Our Level 4 Code diagram shows the exact Frappe DocTypes (`RVTIStockEntry`, `RVTIItem`), `auth.py` controller functions, and AI client methods in our repository. Infrastructure deployment is preserved as a supplementary architectural view."*
 
-**Q2: Why is the AI modeled as a separate Container (Level 2) and not as a component inside the Web Application?**
-> *"The AI Service is a distinct deployable unit with its own Python runtime, library dependencies, and computational resource profile. Modeling it as a separate container at Level 2 reflects the reality that it can be independently scaled, updated, or replaced without redeploying the Web Application. At Level 3, we show the AI Assistant Connector component as the interface bridge — maintaining a clean boundary between the Frappe application logic and the Python AI service."*
+**Q2: How does your code architecture enforce PAS 2 compliance?**
+> *"Under PAS 2, inventories must be measured at the lower of cost and net realizable value (NRV). In our Level 4 Code model, the `RVTIItem` DocType maintains both `valuation_rate` (cost) and `net_realizable_value`. The method `calculate_pas2_valuation()` computes `min(valuation_rate, net_realizable_value) * stock_qty`. When NRV drops below cost, the system flags the write-down for the Head of Accounting, ensuring financial compliance."*
 
-**Q3: What is the purpose of Redis in your architecture? Isn't it redundant since MariaDB handles persistence?**
-> *"Redis and MariaDB serve complementary and non-overlapping purposes. MariaDB provides durable, relational, ACID-compliant persistence for business data. Redis provides ephemeral, high-speed, in-memory storage for two specific functions: session token caching — so every authenticated request does not require a full database query — and background task queuing — so the Web Application can dispatch asynchronous jobs without blocking the HTTP response cycle. Together, they make the system both fast and reliable."*
+**Q3: How is duplicate PO detection implemented across Levels 2, 3, and 4?**
+> *"At Level 2, the AI Service is a microservice running on FastAPI. At Level 3, the Procurement Module delegates validation to the AI Assistant Connector component. At Level 4, `RVTIStockEntry.detect_duplicate_po()` invokes `AIAssistantConnector.detect_duplicate_po()` passing the supplier, line items, and quantities. If matching orders were submitted within a threshold window, a warning flag is surfaced on the UI before the Head of Purchasing commits the document."*
 
-**Q4: How does the C4 model connect to your Swimlane diagrams?**
-> *"Each Swimlane diagram documents the business process workflow for a specific use case. The C4 diagrams document the technical architecture that implements those workflows. Specifically: the actors in Level 1 match the swimlane partitions in the activity diagrams; the components in Level 3 correspond to the RVTI System lane actions in each swimlane; and the containers in Level 2 show the infrastructure that executes those system-lane actions. Together, they provide a complete picture from business requirement to technical deployment."*
+**Q4: Why use Graphviz (DOT) to generate the C4 diagrams?**
+> *"Graphviz provides true **Diagrams-as-Code**. Unlike manual drawing tools (like Visio or Canva), Graphviz source files (`.dot`) are version-controlled alongside our code in Git. Any change to our data models, components, or actors is documented in code, peer-reviewed, and deterministically rendered, ensuring our documentation never drifts from our actual codebase."*
 
-**Q5: Why is only Port 8000 exposed in your Level 4 deployment, and is that secure?**
-> *"Port 8000 is the standard Frappe development and production port. In a production deployment, this would sit behind an **Nginx reverse proxy** handling SSL/TLS termination. For our academic deployment context, the DevContainer environment forwards and publishes Port 8000 directly. All internal container communication — AI Service, Redis, Background Worker, Database — is isolated to the Docker internal network and is not reachable from any external interface, which satisfies standard container security practice."*
+**Q5: How does your architecture handle user role changes dynamically?**
+> *"In our recent commits, `auth.py` exposes `update_user_role()`, which modifies role bindings directly in MariaDB. On the frontend, `role_manager.html` provides a dynamic role switcher and collapsible sidebar navigation. When a role changes, Frappe refreshes permissions on the next request, instantly altering sidebar views and accessible endpoints without requiring a full system restart."*
 
 ---
 
 ## Speaker Closing Statement
 
-> *"To summarize our C4 architecture: we designed the RVTI Inventory Management System with four clearly defined architectural layers.*
+> *"To conclude our architecture presentation: the RVTI Inventory Management System is structured across four rigorous, traceable layers.*
 >
-> *At the **context level**, four RVTI departments interface with a single unified system that communicates outward only to external suppliers.*
+> *At the **Context level**, five departmental actors interact with a unified system with strict operational boundaries protecting against unauthorized external access.*
 >
-> *At the **container level**, we have a clean microservice split: a Frappe Web Application as the core, a Python AI Service for intelligent stock analysis, Redis for performance and async processing, a Background Worker for non-blocking operations, and MariaDB as the single persistent data store.*
+> *At the **Container level**, we maintain a modular microservice architecture combining a Frappe Web Application, an independent Python AI Service, Redis caching, an asynchronous worker, and MariaDB.*
 >
-> *At the **component level**, seven business modules are precisely mapped to user roles, enforcing RBAC at the architectural design level — not just at runtime.*
+> *At the **Component level**, seven modular business components map directly to our 6 Swimlane workflows and dynamic dashboard UI.*
 >
-> *And at the **deployment level**, everything runs within a portable Docker environment on a Linux server with a single, controlled HTTPS entry point.*
+> *And at the **Code level**, our custom Frappe DocTypes and Python controllers translate these architectural decisions into robust, maintainable, object-oriented software.*
 >
-> *This architecture is secure, scalable, maintainable, and directly traceable to every business requirement we documented in our Use Case and Swimlane diagrams. Thank you — we are ready for your questions."*
+> *Thank you, and we welcome your questions."*

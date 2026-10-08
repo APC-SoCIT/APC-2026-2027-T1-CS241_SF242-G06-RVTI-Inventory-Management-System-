@@ -1,0 +1,98 @@
+digraph C4_Container {
+    graph [rankdir=TB, splines=spline, bgcolor="#FFFFFF", fontname="Arial", fontsize=14, compound=true];
+    node [shape=box, style="filled,rounded", fontname="Arial", fontsize=11, margin="0.25,0.18"];
+    edge [fontname="Arial", fontsize=9, color="#555555", fontcolor="#333333", arrowsize=0.8];
+
+    labelloc="t";
+    label=<<table border="0" cellborder="0">
+        <tr><td><font point-size="18"><b>Container Diagram - RVTI Inventory Management System (v5)</b></font></td></tr>
+        <tr><td><font point-size="12" color="#666666">[C4 Model: Level 2 - Containers]</font></td></tr>
+    </table>>;
+
+    // Users
+    subgraph cluster_actors {
+        label="";
+        style=invis;
+        rank=same;
+
+        users [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><b>RVTI Internal Users</b></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Persons: Purchasing, Warehouse, Sales, Accounting, Admin]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Access role-specific workspaces, dynamic dashboard,<br/>and inventory workflows via desktop web browsers</font></td></tr>
+        </table>>, fillcolor="#08427B", fontcolor="#FFFFFF"];
+    }
+
+    // System Boundary
+    subgraph cluster_system {
+        label="RVTI Inventory Management System Boundary [Docker Environment / Linux Host]";
+        fontname="Arial";
+        fontsize=12;
+        fontcolor="#2A4B7C";
+        style="dashed,rounded";
+        color="#1168BD";
+        bgcolor="#F4F8FC";
+
+        web [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><font point-size="13"><b>Web Application</b></font></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Container: Frappe Framework v15 / Python / JS / Jinja2]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Serves dynamic role dashboard, sidebar navigation,<br/>custom DocTypes (Item, Stock Entry, PO), auth endpoints,<br/>and core business logic. Listens on Port 8000.</font></td></tr>
+        </table>>, fillcolor="#1168BD", fontcolor="#FFFFFF", margin="0.3,0.2"];
+
+        ai [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><font point-size="13"><b>AI Service</b></font></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Container: Python FastAPI Microservice]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Analyzes stock trends, detects duplicate POs,<br/>identifies slow-moving items, and generates<br/>HITL purchasing suggestions.</font></td></tr>
+        </table>>, fillcolor="#1168BD", fontcolor="#FFFFFF", margin="0.3,0.2"];
+
+        redis [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><font point-size="13"><b>Redis Cache &amp; Queue</b></font></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Container: Redis 7 In-Memory Store]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Caches authenticated user sessions, CSRF tokens,<br/>and manages background job message queues.</font></td></tr>
+        </table>>, fillcolor="#2B78E4", fontcolor="#FFFFFF", shape=cylinder, margin="0.25,0.2"];
+
+        worker [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><font point-size="13"><b>Background Worker</b></font></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Container: Frappe Worker Python Process]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Consumes asynchronous tasks from Redis:<br/>scheduled PAS 2 reports, email dispatches,<br/>and periodic stock audit calculations.</font></td></tr>
+        </table>>, fillcolor="#1168BD", fontcolor="#FFFFFF", margin="0.3,0.2"];
+
+        db [label=<<table border="0" cellborder="0" cellspacing="0">
+            <tr><td><font point-size="13"><b>Database</b></font></td></tr>
+            <tr><td><font point-size="9" color="#E0E0E0">[Container: MariaDB 10.6 Relational DB]</font></td></tr>
+            <hr/>
+            <tr><td><font point-size="9">Persists users, roles, RVTIItems, Stock Entries,<br/>Suppliers, Customers, audit logs, and reports.<br/>Configured with utf8mb4 encoding.</font></td></tr>
+        </table>>, fillcolor="#2B78E4", fontcolor="#FFFFFF", shape=cylinder, margin="0.3,0.25"];
+    }
+
+    // External Parties
+    supplier [label=<<table border="0" cellborder="0" cellspacing="0">
+        <tr><td><b>Supplier</b></td></tr>
+        <tr><td><font point-size="9" color="#444444">[External Vendor]</font></td></tr>
+        <hr/>
+        <tr><td><font point-size="9">Receives purchase orders</font></td></tr>
+    </table>>, fillcolor="#999999", fontcolor="#FFFFFF"];
+
+    customer [label=<<table border="0" cellborder="0" cellspacing="0">
+        <tr><td><b>Customer</b></td></tr>
+        <tr><td><font point-size="9" color="#444444">[External Client]</font></td></tr>
+        <hr/>
+        <tr><td><font point-size="9">Receives sales invoices</font></td></tr>
+    </table>>, fillcolor="#999999", fontcolor="#FFFFFF"];
+
+    // Relationships
+    users -> web [label="Interacts with role dashboard\n[HTTPS on Port 8000]"];
+    web -> db [label="Reads & writes persistent DocTypes\n[SQL / Internal Docker Network: 3306]"];
+    web -> ai [label="Requests duplicate check & suggestions\n[REST / HTTP: 8001]"];
+    web -> redis [label="Caches sessions, enqueues jobs\n[TCP / Redis Protocol: 6379]"];
+    redis -> worker [label="Dispatches queued background tasks\n[TCP: 6379]"];
+    worker -> db [label="Persists report outputs & status\n[SQL: 3306]"];
+    ai -> db [label="Queries historical item records\n[SQL (Read-only): 3306]"];
+
+    web -> supplier [label="Sends approved Purchase Orders\n[Email / SMTP]"];
+    web -> customer [label="Sends Sales Invoices\n[Email / SMTP]"];
+}
