@@ -1,0 +1,32 @@
+@startuml c4v5_level2
+!include <C4/C4_Container>
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram - RVTI Inventory Management System (v5)
+
+Person_Ext(users, "RVTI Internal Users", "Purchasing, Warehouse, Sales, Accounting, System Admin accessing system via browser.")
+
+System_Boundary(c1, "RVTI Inventory Management System (Docker / Cloud)") {
+    Container(web, "Web Application", "Frappe Framework v15 / Python / JS", "Serves dynamic role dashboard, sidebar navigation, custom DocTypes (Item, Stock Entry, PO), auth endpoints, and business logic. Port 8000.")
+    Container(ai, "AI Service", "Python FastAPI Microservice", "Analyzes stock trends, detects duplicate POs, identifies slow-moving items, and generates HITL purchasing suggestions. Port 8001.")
+    ContainerDb(redis, "Redis Cache & Queue", "Redis 7", "Caches authenticated user sessions, CSRF tokens, and queues background jobs. Port 6379.")
+    Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous tasks: scheduled PAS 2 reports, email dispatches, periodic stock audit calculations.")
+    ContainerDb(db, "Database", "MariaDB 10.6", "Stores users, roles, RVTIItems, Stock Entries, Suppliers, Customers, audit logs, and reports (utf8mb4). Port 3306.")
+}
+
+System_Ext(supplier, "Supplier", "External vendor receiving purchase orders.")
+System_Ext(customer, "Customer", "External client receiving sales invoices.")
+
+Rel(users, web, "Interacts with role dashboard", "HTTPS / Port 8000")
+Rel(web, db, "Reads & writes persistent DocTypes", "SQL / Port 3306")
+Rel(web, ai, "Requests duplicate check & suggestions", "REST / HTTP: 8001")
+Rel(web, redis, "Caches sessions, enqueues jobs", "TCP / Port 6379")
+Rel(redis, worker, "Dispatches queued background tasks", "TCP / Port 6379")
+Rel(worker, db, "Persists report outputs & status", "SQL / Port 3306")
+Rel(ai, db, "Queries historical item records", "SQL / Read-only")
+
+Rel(web, supplier, "Sends approved Purchase Orders", "Email / SMTP")
+Rel(web, customer, "Sends Sales Invoices", "Email / SMTP")
+
+@enduml

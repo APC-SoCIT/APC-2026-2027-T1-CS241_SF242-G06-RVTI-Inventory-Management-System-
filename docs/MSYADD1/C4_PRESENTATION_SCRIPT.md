@@ -3,8 +3,8 @@
 
 > **Diagram Version:** v5 (Current)  
 > **Framework:** C4 Model by Simon Brown (Context, Containers, Components, **Code**)  
-> **Reference Files:** `docs/MSYADD1/C4/CURRENT_c4v5_diagrams/c4v5_level1.png` through `c4v5_level4.png`  
-> **Diagram Format:** Graphviz Architecture-as-Code
+> **Reference Files:** `docs/MSYADD1/C4/CURRENT_c4v5_diagrams/c4v5_level1.puml` through `c4v5_level4.puml`  
+> **Diagram Format:** PlantUML Architecture-as-Code (draw.io compatible)
 
 ---
 
@@ -19,7 +19,7 @@
 ---
 
 ## Level 1 — System Context Diagram
-**Diagram Reference:** `c4v5_level1.png`
+**Diagram Reference:** `c4v5_level1.puml`
 
 ### 🎙️ Presentation Script
 
@@ -59,7 +59,7 @@
 ---
 
 ## Level 2 — Container Diagram
-**Diagram Reference:** `c4v5_level2.png`
+**Diagram Reference:** `c4v5_level2.puml`
 
 ### 🎙️ Presentation Script
 
@@ -99,7 +99,7 @@
 ---
 
 ## Level 3 — Component Diagram
-**Diagram Reference:** `c4v5_level3.png`
+**Diagram Reference:** `c4v5_level3.puml`
 
 ### 🎙️ Presentation Script
 
@@ -133,7 +133,7 @@
 ---
 
 ## Level 4 — Code Diagram (Class & Document Object Model)
-**Diagram Reference:** `c4v5_level4.png`
+**Diagram Reference:** `c4v5_level4.puml`
 
 ### 🎙️ Presentation Script
 

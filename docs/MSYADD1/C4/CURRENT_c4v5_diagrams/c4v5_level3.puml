@@ -1,0 +1,53 @@
+@startuml c4v5_level3
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Component Diagram - Inside Web Application Container (v5)
+
+Person(admin, "System Admin", "Manages user accounts & roles")
+Person(purchasing, "Head of Purchasing", "Manages purchasing & inventory")
+Person(warehouse, "Warehousing Officer", "Receives shipments & tracks stock")
+Person(sales, "Head of Sales", "Generates sales invoices")
+Person(accounting, "Head of Accounting", "Reviews valuation & compliance")
+
+Container_Boundary(web, "Web Application Container (Frappe Framework / inventory_app)") {
+    Component(ui_shell, "Dynamic Role Dashboard & Sidebar Shell", "role_manager.html, app.js, ui.js", "Collapsible sidebar drawer, view switcher, dynamic role switcher, and responsive UI shell.")
+    Component(auth_mod, "User & Access Control Module", "auth.py / Frappe Auth / CSRF", "Handles registration, login/logout hooks, user retrieval, and role assignments.")
+    Component(inv_mod, "Inventory & Warehouse Module", "RVTIItem, RVTIWarehouse, views-inventory.js", "Item master, standard rates, stock thresholds, and warehouse bin availability tracking.")
+    Component(proc_mod, "Procurement & PO Module", "RVTISupplier, views-orders.js", "PO drafting, supplier assignment, duplicate PO pre-validation, and submission workflow.")
+    Component(grn_mod, "Receiving & GRN Module", "RVTIStockEntry (Receipt), Stock Ledger", "Goods receipt verification against PO, discrepancy checking, and GRN acknowledgment.")
+    Component(sales_mod, "Sales Invoicing Module", "RVTICustomer, views-sales-reports.js", "Sales invoice generation, customer order matching, and real-time stock deduction verification.")
+    Component(rep_mod, "Stock Analysis & Reporting Module", "Frappe Reports, PAS 2 Engine", "PAS 2 valuation (Lower of Cost and NRV), slow/non-moving stock alerts, and audit logs.")
+    Component(ai_conn, "AI Assistant Connector (HITL)", "Python REST Client / Adapter", "Bridge to AI Service; dispatches stock data and receives recommendations for human review.")
+}
+
+ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Stores users, inventory, POs, GRNs, and reports.")
+Container(ai_svc, "AI Service Container", "Python FastAPI", "AI analysis, duplicate PO matching, and stock predictions.")
+
+Rel(admin, ui_shell, "Logs in / manages roles")
+Rel(purchasing, ui_shell, "Navigates Purchasing & Inventory")
+Rel(warehouse, ui_shell, "Navigates Dock Receiving & Stock")
+Rel(sales, ui_shell, "Navigates Sales Invoicing")
+Rel(accounting, ui_shell, "Navigates PAS 2 Reports")
+
+Rel(ui_shell, auth_mod, "Invokes auth endpoints")
+Rel(ui_shell, inv_mod, "Switches to Inventory View")
+Rel(ui_shell, proc_mod, "Switches to Orders View")
+Rel(ui_shell, grn_mod, "Switches to GRN View")
+Rel(ui_shell, sales_mod, "Switches to Sales View")
+Rel(ui_shell, rep_mod, "Switches to Reports View")
+
+Rel(proc_mod, ai_conn, "Requests duplicate check")
+Rel(inv_mod, ai_conn, "Requests reorder suggestions")
+
+Rel(auth_mod, db, "Validates sessions & roles", "SQL")
+Rel(inv_mod, db, "Reads/writes RVTIItem", "SQL")
+Rel(proc_mod, db, "Stores PO records", "SQL")
+Rel(grn_mod, db, "Commits RVTIStockEntry", "SQL")
+Rel(sales_mod, db, "Updates stock & orders", "SQL")
+Rel(rep_mod, db, "Queries stock ledger", "SQL")
+
+Rel(ai_conn, ai_svc, "Sends stock/PO payloads", "REST / HTTP")
+
+@enduml

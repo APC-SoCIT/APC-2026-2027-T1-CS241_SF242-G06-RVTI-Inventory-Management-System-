@@ -1,0 +1,28 @@
+@startuml c4v5_level1
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+
+title System Context Diagram - RVTI Inventory Management System (v5)
+
+Person(purchasing, "Head of Purchasing", "Manages inventory, creates POs, reviews AI purchasing suggestions.")
+Person(warehouse, "Warehousing Officer", "Receives dock shipments, acknowledges GRNs, tracks stock movement.")
+Person(sales, "Head of Sales", "Checks stock availability, generates Sales Invoices, coordinates orders.")
+Person(accounting, "Head of Accounting", "Reviews valuation reports, audits movements, ensures PAS 2 compliance.")
+Person(admin, "System Administrator", "Manages user accounts, assigns roles, and configures system RBAC.")
+
+System(ims, "RVTI Inventory Management System", "Frappe v15 / custom app with dynamic role dashboard, automated GRN & Sales Invoicing, duplicate PO detection, PAS 2 inventory valuation, and HITL AI assistant.")
+
+System_Ext(supplier, "Supplier", "Fulfills purchase orders and delivers stock with shipping documents.")
+System_Ext(customer, "Customer", "Receives sales invoices and goods fulfillment from RVTI sales orders.")
+
+Rel(purchasing, ims, "Creates POs, reviews AI alerts, updates prices", "HTTPS / Browser")
+Rel(warehouse, ims, "Acknowledges GRNs, tracks stock movement", "HTTPS / Browser")
+Rel(sales, ims, "Views stock availability, generates Sales Invoices", "HTTPS / Browser")
+Rel(accounting, ims, "Accesses PAS 2 valuation & compliance reports", "HTTPS / Browser")
+Rel(admin, ims, "Manages accounts & assigns role permissions", "HTTPS / Browser")
+
+Rel(ims, supplier, "Sends Purchase Orders", "Email / PDF")
+Rel(ims, customer, "Issues Sales Invoices", "Email / PDF")
+
+@enduml
