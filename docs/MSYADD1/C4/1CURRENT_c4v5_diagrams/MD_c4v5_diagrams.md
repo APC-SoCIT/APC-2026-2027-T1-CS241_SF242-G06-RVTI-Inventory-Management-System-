@@ -172,21 +172,13 @@ Rel(ai_conn, ai_svc, "Sends stock/PO payloads", "REST / HTTP")
 ## Level 4 — Code Diagram (Class & Document Object Model)
 **PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml)
 
-Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by providing the **UML Class Diagram and Document Object Model** implemented in Python and Frappe Framework.
+Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by zooming into **one specific component from Level 3** — the **AI Assistant Connector (HITL)** — to reveal the concrete software classes, controllers, and microservice execution flow that implement it.
 
-### 🧒 Plain-English Explanation (The "Store Analogy")
-1. **🏛️ The Building Block (`frappe.model.document.Document`):** The master rulebook. Every record gets automatic ID codes, timestamps, and safety rules (`validate()` to catch mistakes, and `on_submit()` to lock receipts so no one can tamper with them).
-2. **📦 The Master Cards (What We Keep Track Of):**
-   * **Product Card (`RVTIItem`):** Remembers item codes, costs, and selling prices. Warns when stock is low (`check_reorder_level()`) and calculates PAS 2 accounting value (`calculate_pas2_valuation()`).
-   * **Supplier Profile (`RVTISupplier`):** Who we buy goods from.
-   * **Customer Profile (`RVTICustomer`):** Who buys goods from us.
-   * **Warehouse Room (`RVTIWarehouse`):** Which room and shelf holds our stock.
-3. **📋 The Activity Records (When Goods Move In or Out):**
-   * **Stock Movement Slip (`RVTIStockEntry`):** The official receipt created whenever shipments arrive at the dock (GRN), items are sold, or goods move between shelves.
-   * **Slip Row Items (`RVTIStockEntryItem`):** Itemized rows on the receipt (*e.g. 50 bearings at ₱120 each = ₱6,000*).
-4. **🛡️ The System Helpers (Security & Smart Intelligence):**
-   * **Security Gatekeeper (`auth.py`):** Checks logins and manages user roles.
-   * **AI Smart Assistant (`AIAssistantConnector`):** Friendly robot co-pilot that catches duplicate purchase orders and recommends when to restock.
+### 🧒 Plain-English Explanation (Execution Flow)
+1. **User Action (Event Trigger):** When an employee drafts a purchase order in the Web App, the `POValidationHook` controller intercepts the form submission.
+2. **Analysis Engine:** The `AIAssistantConnector` receives the order. It uses the `DuplicatePODetector` to calculate similarity against recent orders and `ReorderAdvisor` to check sales velocity.
+3. **Microservice Call:** The `AIServiceClient` sends a fast HTTP POST request to the Python FastAPI microservice (`ai-service:8001`).
+4. **Human-in-the-Loop Review:** The AI response is parsed into a `RecommendationResult` card on screen. If a duplicate order is detected or reorders are advised, the human buyer can review and either **Approve** or **Reject** the recommendation.
 
 ```plantuml
 @startuml c4v5_level4
@@ -194,11 +186,10 @@ skinparam classAttributeIconSize 0
 skinparam roundCorner 10
 skinparam shadowing false
 skinparam defaultFontName "Arial"
-skinparam package {
-    BorderColor #2B6CB0
-    FontColor #1A365D
-    FontStyle bold
-}
+skinparam rankdir TB
+skinparam nodesep 50
+skinparam ranksep 40
+
 skinparam class {
     BackgroundColor White
     ArrowColor #2B6CB0
@@ -207,138 +198,69 @@ skinparam class {
     FontColor #1A365D
 }
 
-title Level 4: Code Architecture - Core Inventory, Procurement & Auth (v5)
+title Level 4: Code Diagram - Inside the AI Assistant Connector (HITL)
 
-package "1. The Building Block (Framework Base)" #EBF8FF {
-    abstract class "frappe.model.document.Document" as Document #E8F1FC {
-        + name : str (Unique ID)
-        + docstatus : int (0=Draft, 1=Submitted, 2=Cancelled)
-        + owner : str
-        + creation : datetime
-        + modified : datetime
-        --
-        + validate() : void [Checks for mistakes]
-        + before_save() : void
-        + on_submit() : void [Locks record with digital seal]
-        + on_cancel() : void
+package "1. Event Trigger (Web Application)" #EBF8FF {
+    class "POValidationHook" as Hook <<controller>> {
+        + on_validate(doc) : void
+        + on_submit(doc) : void
     }
 }
 
-package "2. The Master Cards (The Things We Track)" #E6FFFA {
-    class "RVTIItem" as Item #FFFFFF {
-        + item_code : str [Primary Key]
-        + item_name : str
-        + standard_rate : float [Selling Price]
-        + valuation_rate : float [Cost Price]
-        + net_realizable_value : float [NRV]
-        + reorder_level : float [Low Stock Alert Level]
-        + reorder_qty : float
-        + is_slow_moving : bool
+package "2. Decision & Analysis Engine" #E6FFFA {
+    class "AIAssistantConnector" as Connector <<service>> {
+        - client : AIServiceClient
+        - detector : DuplicatePODetector
+        - advisor : ReorderAdvisor
         --
-        + check_reorder_level(current_qty) : bool
-        + calculate_pas2_valuation() : float [Lower of Cost & NRV]
-        + get_active_stock(warehouse) : float
+        + evaluate_purchase_order(po_data) : RecommendationResult
+        + get_stock_restock_plan(stock_data) : list
     }
 
-    class "RVTISupplier" as Supplier #FFFFFF {
-        + supplier_name : str
-        + email_id : str
-        + contact_no : str
-        + payment_terms : str
+    class "DuplicatePODetector" as DuplicateDetector <<service>> {
+        - similarity_threshold : float = 0.85
+        - lookback_days : int = 14
         --
-        + get_pending_pos() : list
+        + check_duplicate(vendor, items) : bool
+        + calculate_similarity_score() : float
     }
 
-    class "RVTICustomer" as Customer #FFFFFF {
-        + customer_name : str
-        + email_id : str
-        + contact_no : str
+    class "ReorderAdvisor" as ReorderAdvisor <<service>> {
         --
-        + get_sales_history() : list
-    }
-
-    class "RVTIWarehouse" as Warehouse #FFFFFF {
-        + warehouse_name : str
-        + location : str
-        --
-        + get_bin_balance(item_code) : float
+        + analyze_velocity(sales_history) : float
+        + calculate_suggested_qty() : int
     }
 }
 
-package "3. The Activity Records (When Goods Move In or Out)" #FFFAF0 {
-    class "RVTIStockEntry" as StockEntry #FFFFFF {
-        + entry_type : str ["Material Receipt", "Issue", "Transfer"]
-        + posting_date : date
-        + posting_time : time
-        + supplier : str [Link to RVTISupplier]
-        + customer : str [Link to RVTICustomer]
-        + purchase_order : str
-        + total_qty : float
-        + total_amount : float
-        + is_grn_acknowledged : bool [Checked by Warehouse Officer]
-        + duplicate_po_flag : bool
+package "3. External Microservice Bridge" #FAF5FF {
+    class "AIServiceClient" as APIClient <<client>> {
+        - base_url : str = "http://ai-service:8001"
+        - timeout : int = 5
         --
-        + validate() : void
-        + on_submit() : void
-        + acknowledge_grn(officer) : void
-        + detect_duplicate_po() : bool
-        + post_to_stock_ledger() : void
-    }
-
-    class "RVTIStockEntryItem" as StockEntryItem #FFFFFF {
-        + item_code : str [Link to RVTIItem]
-        + item_name : str
-        + qty : float [How many pieces]
-        + basic_rate : float [Price per piece]
-        + amount : float [qty * rate]
-        + s_warehouse : str [Source Room]
-        + t_warehouse : str [Target Room]
-        --
-        + calculate_amount() : float
-        + validate_warehouse() : void
+        + post_detect_duplicate(payload) : dict
+        + post_predict_demand(payload) : dict
     }
 }
 
-package "4. The System Helpers (Security & Smart Intelligence)" #FAF5FF {
-    class "RVTIAuthManager (auth.py)" as AuthManager #FFFBEB {
+package "4. Human-in-the-Loop (HITL) Decision Card" #FFFAF0 {
+    class "RecommendationResult" as Result <<data>> {
+        + is_duplicate : bool
+        + duplicate_warning_message : str
+        + suggested_reorder_qty : int
+        + confidence_score : float
         --
-        + on_login(login_manager) : void
-        + on_logout() : void
-        + register_user(full_name, email, password, role) : dict
-        + get_rvti_users() : list
-        + update_user_role(user_email, new_role) : dict
-        + verify_csrf_token(token) : bool
-    }
-
-    class "AIAssistantConnector" as AIAssistant #F3E8FF {
-        + base_url : str = "http://ai-service:8001"
-        + timeout : int = 10
-        --
-        + detect_duplicate_po(po_payload) : dict
-        + get_reorder_recommendations(stock_levels) : list
-        + evaluate_slow_moving_stock(history_data) : dict
+        + require_human_review() : bool
+        + apply_decision(approved: bool) : void
     }
 }
 
-' Inheritance
-Document <|-- Item
-Document <|-- Supplier
-Document <|-- Customer
-Document <|-- Warehouse
-Document <|-- StockEntry
-Document <|-- StockEntryItem
-
-' Composition & Associations
-StockEntry "1" *-- "1..*" StockEntryItem : contains item rows >
-StockEntryItem ..> Item : says which product >
-StockEntryItem ..> Warehouse : targets room >
-StockEntry ..> Supplier : linked vendor >
-StockEntry ..> Customer : linked client >
-
-' Helpers
-StockEntry ..> AIAssistant : asks "Is this duplicate?" >
-Item ..> AIAssistant : provides velocity data >
-AuthManager ..> Document : manages User & Role >
+' Execution Flow
+Hook --> Connector : 1. User drafts PO -> triggers AI check
+Connector *-- DuplicateDetector : uses
+Connector *-- ReorderAdvisor : uses
+Connector --> APIClient : 2. Calls Python AI microservice
+APIClient ..> Result : 3. Parses AI JSON response
+Connector --> Result : 4. Displays recommendation to human user
 
 @enduml
 ```

@@ -3,7 +3,7 @@
 
 > **Diagram Version:** v5 (Current)  
 > **Framework:** C4 Model by Simon Brown (Context, Containers, Components, **Code**)  
-> **Reference Files:** `docs/MSYADD1/C4/CURRENT_c4v5_diagrams/c4v5_level1.puml` through `c4v5_level4.puml`  
+> **Reference Files:** `docs/MSYADD1/C4/1CURRENT_c4v5_diagrams/c4v5_level1.puml` through `c4v5_level4.puml`  
 > **Diagram Format:** PlantUML Architecture-as-Code (draw.io compatible)
 
 ---
@@ -141,38 +141,34 @@
 >
 > *"Finally, Level 4 represents the authentic 4th 'C' of Simon Brown's C4 model: **the CODE layer**.*
 >
-> *To make our backend architecture crystal clear, we have organized our Python classes and Frappe DocTypes into **four simple, intuitive clusters** — just like running a real-world store:*
+> *In strict adherence to the C4 specification, Level 4 zooms into **one specific component from Level 3** — our **AI Assistant Connector (HITL)** — to reveal the actual software classes and execution flow that make it work.*
 >
-> **[Point to Cluster 1: The Building Block at the top]**
+> *We have structured this code flow into **four crystal-clear steps** that anyone can follow:*
 >
-> *1. **The Building Block (`frappe.model.document.Document`)**: This is the framework foundation. Every single record in our system inherits from this base class, giving it automatic ID codes, timestamps, and two vital safety rules: `validate()` to check for errors before saving, and `on_submit()` to lock receipts so no one can secretly alter historical data.*
+> **[Point to Box 1: POValidationHook at the top]**
 >
-> **[Point to Cluster 2: The Master Cards on the middle left]**
+> *1. **The Event Trigger (`POValidationHook`)**: When the Head of Purchasing drafts a purchase order in the web app, this controller intercepts the event.*
 >
-> *2. **The Master Cards (What We Keep Track Of)**: These represent our core business assets:*
-> - *The **Product Card (`RVTIItem`)** remembers item codes, costs, and selling prices. It also runs `check_reorder_level()` to warn us when stock is low, and `calculate_pas2_valuation()` to calculate legal accounting value under PAS 2.*
-> - *The **Supplier Profile (`RVTISupplier`)** tracks who we buy goods from.*
-> - *The **Customer Profile (`RVTICustomer`)** tracks who buys goods from us.*
-> - *And the **Warehouse Room (`RVTIWarehouse`)** keeps track of which shelves and rooms hold our physical products.*
+> **[Point to Box 2: AIAssistantConnector in the center]**
 >
-> **[Point to Cluster 3: The Activity Records on the middle right]**
+> *2. **The Analysis Engine (`AIAssistantConnector`)**: The connector receives the draft order data and coordinates two internal services:*
+> - *The **`DuplicatePODetector`**, which checks whether a matching order with the same supplier, items, or quantities was recently submitted.*
+> - *And the **`ReorderAdvisor`**, which analyzes stock sales velocity to suggest optimal reorder quantities.*
 >
-> *3. **The Activity Records (What Actually Happens)**: Whenever physical items move in or out, a digital paper trail is created:*
-> - *The **Stock Movement Slip (`RVTIStockEntry`)** is the master transaction document for Goods Received (GRN), items sold, or stock transfers. When dock shipments arrive, the warehouse officer runs `acknowledge_grn()` and `post_to_stock_ledger()`.*
-> - *Each slip contains **Slip Row Items (`RVTIStockEntryItem`)**, itemizing exactly which product moved, how many pieces, at what price, and to which shelf.*
+> **[Point to Box 3: AIServiceClient on the right]**
 >
-> **[Point to Cluster 4: The System Helpers at the bottom]**
+> *3. **The Microservice Bridge (`AIServiceClient`)**: The connector delegates heavy machine learning processing to our Python FastAPI container via clean HTTP POST requests.*
 >
-> *4. **The System Helpers (Security & Smart Intelligence)**: Working behind the scenes:*
-> - *Our **Security Gatekeeper (`auth.py`)** verifies employee logins, manages user accounts, and assigns permissions.*
-> - *And our **AI Smart Assistant (`AIAssistantConnector`)** acts as a friendly co-pilot — running `detect_duplicate_po()` to stop duplicate orders before money is spent, and predicting when to restock.*
+> **[Point to Box 4: RecommendationResult at the bottom]**
 >
-> *As you can see, Level 4 translates our high-level architecture into clean, organized, object-oriented code that is easy to understand, easy to maintain, and completely audit-safe."*
+> *4. **The Human-in-the-Loop Decision Card (`RecommendationResult`)**: The AI response is packaged into a clean recommendation card on screen. If a duplicate order is detected, the system displays a clear warning flag with confidence scores — allowing the human purchasing officer to make the final decision to **Approve** or **Reject** the recommendation.*
+>
+> *This Level 4 Code diagram demonstrates that our AI is not a mystery black box, but a clean, modular, object-oriented pipeline with Human-in-the-Loop validation at its heart."*
 
 ### 💡 Defense Highlights
-- **Compliance with C4 Model Standard:** Simon Brown explicitly defines Level 4 as **Code** (Class diagrams / interfaces / models). Presenting this demonstrates rigorous academic adherence over generic diagrams.
-- **Frappe Document Lifecycle:** Custom DocTypes use Frappe's transactional hooks (`validate` and `on_submit`), guaranteeing that stock ledgers and financial balances can never be corrupted by partial writes.
-- **PAS 2 Valuation Logic in Code:** The `RVTIItem` model directly includes `net_realizable_value` and `calculate_pas2_valuation()`, embedding Philippine accounting standards into code logic.
+- **Compliance with C4 Model Standard:** Simon Brown explicitly defines Level 4 as zooming into a single component to inspect its classes, interfaces, and execution flow — completely distinct from an ERD.
+- **Human-in-the-Loop (HITL) Guarantees:** The `RecommendationResult` card proves that AI suggestions cannot bypass human authorization.
+- **Microservice Separation:** `AIServiceClient` keeps the core web application decoupled from the FastAPI machine learning container.
 
 ---
 
