@@ -28,7 +28,7 @@
 ---
 
 ## Level 1 — System Context Diagram
-**PlantUML File:** [`c4v5_level1.puml`](c4v5_level1.puml) | **Rendered Image:** [`c4v5_level1.png`](c4v5_level1.png)
+**Rendered Image:** [`c4v5_level1.png`](c4v5_level1.png)
 
 ![Level 1 — System Context Diagram](c4v5_level1.png)
 
@@ -65,7 +65,7 @@ Rel(ai, ims, "Provides advisory recommendations and analytics")
 ---
 
 ## Level 2 — Container Diagram
-**PlantUML File:** [`c4v5_level2.puml`](c4v5_level2.puml) | **Rendered Image:** [`c4v5_level2.png`](c4v5_level2.png)
+**Rendered Image:** [`c4v5_level2.png`](c4v5_level2.png)
 
 ![Level 2 — Container Diagram](c4v5_level2.png)
 
@@ -112,7 +112,7 @@ Rel(ai, db, "Reads historical data (Read-only)", "SQL: 3306")
 ---
 
 ## Level 3 — Component Diagram
-**PlantUML File:** [`c4v5_level3.puml`](c4v5_level3.puml) | **Rendered Image:** [`c4v5_level3.png`](c4v5_level3.png)
+**Rendered Image:** [`c4v5_level3.png`](c4v5_level3.png)
 
 ![Level 3 — Component Diagram](c4v5_level3.png)
 
@@ -184,7 +184,7 @@ Rel(report_mod, db, "SQL: Ledgers & reports")
 ---
 
 ## Level 4 — Deployment Diagram (Infrastructure & Runtime Topology)
-**PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml) | **Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
+**Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
 
 ![Level 4 — Deployment Diagram](c4v5_level4.png)
 
@@ -267,10 +267,11 @@ Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
 
 | File | Type | Description |
 |:---|:---|:---|
-| [`c4v5_level1.puml`](c4v5_level1.puml) | PlantUML | Level 1: System Context Diagram Source |
-| [`c4v5_level2.puml`](c4v5_level2.puml) | PlantUML | Level 2: Container Diagram Source |
-| [`c4v5_level3.puml`](c4v5_level3.puml) | PlantUML | Level 3: Component Diagram Source |
-| [`c4v5_level4.puml`](c4v5_level4.puml) | PlantUML | Level 4: Deployment Diagram Source (Infrastructure & Topology) |
+| [`MD_c4v5_diagrams.md`](MD_c4v5_diagrams.md) | Markdown | Architecture specification with embedded PlantUML sources |
+| [`c4v5_level1.png`](c4v5_level1.png) | PNG Image | Level 1: System Context Diagram |
+| [`c4v5_level2.png`](c4v5_level2.png) | PNG Image | Level 2: Container Diagram |
+| [`c4v5_level3.png`](c4v5_level3.png) | PNG Image | Level 3: Component Diagram |
+| [`c4v5_level4.png`](c4v5_level4.png) | PNG Image | Level 4: Deployment Diagram |
 
 ---
 
