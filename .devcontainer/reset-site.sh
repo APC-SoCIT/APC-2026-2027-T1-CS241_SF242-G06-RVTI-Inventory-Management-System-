@@ -17,23 +17,39 @@ sudo service redis-server start
 sudo mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'root'; FLUSH PRIVILEGES;" 2>/dev/null || true
 sudo mariadb -u root -proot -e "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY 'root'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'localhost' WITH GRANT OPTION; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;" 2>/dev/null || true
 
-echo "==> [3/4] Rebuilding site mysite.localhost with --force..."
+echo "==> [3/4] Purging old site database & user credentials..."
 cd "$BENCH_DIR"
 
-# Drop old db if it exists
+# Identify and drop any old site DB and DB user
 if [ -f "sites/mysite.localhost/site_config.json" ]; then
-  db_name="$(python3 -c "import json; print(json.load(open('sites/mysite.localhost/site_config.json')).get('db_name', ''))" 2>/dev/null || true)"
-  if [ -n "$db_name" ]; then
-    sudo mariadb -u root -proot -e "DROP DATABASE IF EXISTS \`$db_name\`;" 2>/dev/null || true
+  old_db="$(python3 -c "import json; print(json.load(open('sites/mysite.localhost/site_config.json')).get('db_name', ''))" 2>/dev/null || true)"
+  if [ -n "$old_db" ]; then
+    sudo mariadb -u root -proot -e "
+      DROP DATABASE IF EXISTS \`$old_db\`;
+      DROP USER IF EXISTS '$old_db'@'localhost';
+      DROP USER IF EXISTS '$old_db'@'127.0.0.1';
+      DROP USER IF EXISTS '$old_db'@'%';
+      FLUSH PRIVILEGES;
+    " 2>/dev/null || true
   fi
 fi
+
+# Explicitly drop default hash user as well
+sudo mariadb -u root -proot -e "
+  DROP DATABASE IF EXISTS \`_c86550f18ffb5bd0\`;
+  DROP USER IF EXISTS '_c86550f18ffb5bd0'@'localhost';
+  DROP USER IF EXISTS '_c86550f18ffb5bd0'@'127.0.0.1';
+  DROP USER IF EXISTS '_c86550f18ffb5bd0'@'%';
+  FLUSH PRIVILEGES;
+" 2>/dev/null || true
+
 rm -rf sites/mysite.localhost
 
+echo "==> [4/4] Creating clean new site mysite.localhost..."
 bench new-site mysite.localhost \
   --force \
   --mariadb-root-password root \
-  --admin-password admin \
-  --mariadb-user-host-login-scope='%'
+  --admin-password admin
 
 bench --site mysite.localhost set-config developer_mode 1
 bench --site mysite.localhost install-app inventory_app
@@ -41,7 +57,7 @@ bench --site mysite.localhost migrate
 bench --site mysite.localhost clear-cache
 bench build --app inventory_app || true
 
-echo "==> [4/4] Starting Frappe Bench in background..."
+echo "==> Starting Frappe Bench in background..."
 nohup bench start > /tmp/frappe-bench.log 2>&1 </dev/null &
 disown
 

@@ -88,17 +88,33 @@ elif [ -f "sites/mysite.localhost/site_config.json" ]; then
   db_name="$(python3 -c "import json; print(json.load(open('sites/mysite.localhost/site_config.json')).get('db_name', ''))" 2>/dev/null || true)"
   if [ -z "$db_name" ] || ! mariadb -u root -proot -e "SELECT 1 FROM \`$db_name\`.tabSingles LIMIT 1;" >/dev/null 2>&1; then
     echo "Site folder exists but MariaDB tables are missing (container rebuilt). Recreating site..."
+    if [ -n "$db_name" ]; then
+      sudo mariadb -u root -proot -e "
+        DROP DATABASE IF EXISTS \`$db_name\`;
+        DROP USER IF EXISTS '$db_name'@'localhost';
+        DROP USER IF EXISTS '$db_name'@'127.0.0.1';
+        DROP USER IF EXISTS '$db_name'@'%';
+        FLUSH PRIVILEGES;
+      " 2>/dev/null || true
+    fi
     rm -rf "sites/mysite.localhost"
     need_new_site=1
   fi
 fi
 
 if [ "$need_new_site" -eq 1 ]; then
+  sudo mariadb -u root -proot -e "
+    DROP DATABASE IF EXISTS \`_c86550f18ffb5bd0\`;
+    DROP USER IF EXISTS '_c86550f18ffb5bd0'@'localhost';
+    DROP USER IF EXISTS '_c86550f18ffb5bd0'@'127.0.0.1';
+    DROP USER IF EXISTS '_c86550f18ffb5bd0'@'%';
+    FLUSH PRIVILEGES;
+  " 2>/dev/null || true
+
   bench new-site mysite.localhost \
     --force \
     --mariadb-root-password root \
-    --admin-password admin \
-    --mariadb-user-host-login-scope='%'
+    --admin-password admin
 fi
 
 bench --site mysite.localhost set-config developer_mode 1
