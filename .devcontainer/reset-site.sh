@@ -53,9 +53,30 @@ bench new-site mysite.localhost \
 
 bench --site mysite.localhost set-config developer_mode 1
 bench --site mysite.localhost install-app inventory_app
+# Temporarily start Frappe redis services for migration
+mkdir -p config/pids
+redis_cache_temp=0
+redis_queue_temp=0
+if ! redis-cli -p 13000 ping >/dev/null 2>&1; then
+  redis-server config/redis_cache.conf --daemonize yes
+  redis_cache_temp=1
+fi
+if ! redis-cli -p 11000 ping >/dev/null 2>&1; then
+  redis-server config/redis_queue.conf --daemonize yes
+  redis_queue_temp=1
+fi
+
 bench --site mysite.localhost migrate
 bench --site mysite.localhost clear-cache
 bench build --app inventory_app || true
+
+# Stop temporary redis so bench start can manage its own instances via Procfile
+if [ "$redis_cache_temp" -eq 1 ]; then
+  redis-cli -p 13000 shutdown >/dev/null 2>&1 || true
+fi
+if [ "$redis_queue_temp" -eq 1 ]; then
+  redis-cli -p 11000 shutdown >/dev/null 2>&1 || true
+fi
 
 echo "==> Starting Frappe Bench in background..."
 nohup bench start > /tmp/frappe-bench.log 2>&1 </dev/null &
