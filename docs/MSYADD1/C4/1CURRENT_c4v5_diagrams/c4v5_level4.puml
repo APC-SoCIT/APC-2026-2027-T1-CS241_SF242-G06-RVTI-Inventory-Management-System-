@@ -1,98 +1,35 @@
 @startuml c4v5_level4
-skinparam classAttributeIconSize 0
-skinparam roundCorner 10
-skinparam shadowing false
-skinparam defaultFontName "Arial"
-skinparam rankdir TB
-skinparam nodesep 45
-skinparam ranksep 35
+!include <C4/C4_Deployment>
 
-skinparam class {
-    BackgroundColor White
-    ArrowColor #2B6CB0
-    BorderColor #2B6CB0
-    HeaderBackgroundColor #2B6CB0
-    FontColor #1A365D
-}
+LAYOUT_WITH_LEGEND()
 
-title C4 Level 4: Code Diagram - Human-in-the-Loop (HITL) AI Recommendation Architecture
+title Deployment Diagram - RVTI Inventory Management System
 
-package "1. User Governance and Controller Layer" #EBF8FF {
-    class "HumanReviewController" as Controller <<controller>> {
-        - current_user_role : String
-        - active_transaction_id : String
-        --
-        + initiate_request(transaction_data) : void
-        + display_recommendation(result: RecommendationResult) : void
-        + submit_human_decision(approved: Boolean) : void
-        + apply_approved_action() : void
+Deployment_Node(office, "RVTI Head Office & Workstations", "Enterprise LAN") {
+    Deployment_Node(client_pc, "Client Workstation", "Windows 10 / 11") {
+        Container(browser, "Web Browser", "Chrome / Edge / Firefox", "User interface for Head of Purchasing, Warehousing Officer, Head of Sales, and Head of Accounting.")
     }
 }
 
-package "2. AI Advisory Service Layer" #E6FFFA {
-    class "AIRecommendationService" as Service <<service>> {
-        - reorder_advisor : ReorderAdvisor
-        - duplicate_analyzer : DuplicateReviewAnalyzer
-        - report_analyzer : ReportAnalyticsAdvisor
-        --
-        + evaluate_inventory_status(item_data) : RecommendationResult
-        + evaluate_purchase_order(po_data) : RecommendationResult
-        + compile_report_analytics(report_data) : RecommendationResult
-    }
-
-    class "ReorderAdvisor" as ReorderAdvisor <<analyzer>> {
-        --
-        + evaluate_reorder_threshold(stock_level, threshold) : Boolean
-        + generate_suggested_quantity(usage_data) : Integer
-    }
-
-    class "DuplicateReviewAnalyzer" as DuplicateAnalyzer <<analyzer>> {
-        --
-        + check_duplicate_orders(vendor, item_list) : Boolean
-        + flag_duplicate_records(data) : String
-    }
-
-    class "ReportAnalyticsAdvisor" as ReportAdvisor <<analyzer>> {
-        --
-        + compile_trend_analytics(report_data) : String
-        + flag_items_for_attention(stock_records) : List
+Deployment_Node(server_host, "RVTI Server Infrastructure", "Ubuntu Linux 22.04 LTS") {
+    Deployment_Node(docker, "Docker Runtime Environment", "Docker Compose v2.x") {
+        Container(web, "Web Application Container", "Frappe Framework v15 / Python / JS", "Delivers dynamic role workspaces, procurement workflows, and REST endpoints. Exposed Port 8000.")
+        Container(ai_svc, "AI Service Container", "Python FastAPI / Uvicorn", "Advisory microservice executing duplicate PO matching and restock forecasting. Internal Port 8001.")
+        ContainerDb(redis, "Cache & Task Queue", "Redis 7", "In-memory session storage and asynchronous job message queue. Internal Port 6379.")
+        Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous jobs from Redis queue for scheduled report compilation and alerts.")
+        ContainerDb(db, "Relational Database", "MariaDB 10.6", "Centralized persistence for items, purchase orders, invoices, users, and audit logs. Internal Port 3306.")
     }
 }
 
-package "3. Advisory Result and Decision State" #FFFAF0 {
-    class "RecommendationResult" as Result <<data>> {
-        + recommendation_type : String
-        + reason_explanation : String
-        + suggested_quantity : Integer
-        + review_status : String
-        + human_reviewer : String
-        --
-        + requires_human_approval() : Boolean
-        + record_human_decision(approved: Boolean, reviewer: String) : void
-        + is_actionable() : Boolean
-    }
-}
+' External User Access
+Rel(browser, web, "Accesses system dashboards and APIs", "HTTPS: 8000")
 
-package "4. Executed Business Action" #F0FFF4 {
-    class "ApprovedBusinessTransaction" as Action <<action>> {
-        + transaction_id : String
-        + execution_timestamp : DateTime
-        --
-        + finalize_purchase_order() : void
-        + update_inventory_thresholds() : void
-        + publish_report_summary() : void
-    }
-}
-
-' Execution Flow: Human-in-the-Loop Governance
-Controller --> Service : 1. Dispatches transaction data for advisory evaluation
-Service *-- ReorderAdvisor : uses
-Service *-- DuplicateAnalyzer : uses
-Service *-- ReportAdvisor : uses
-Service --> Result : 2. Generates advisory recommendation (flag / suggestion)
-Result ..> Controller : 3. Delivered for human verification
-Controller ..> Result : 4. Records human decision (approval/rejection)
-Controller --> Action : 5. Applies transaction ONLY upon human confirmation
+' Internal Container Communication
+Rel(web, ai_svc, "Requests advisory recommendations", "REST / HTTP: 8001")
+Rel(web, redis, "Caches sessions and enqueues jobs", "TCP: 6379")
+Rel(redis, worker, "Dispatches background tasks", "TCP: 6379")
+Rel(worker, db, "Stores compiled reports", "SQL: 3306")
+Rel(web, db, "Reads and writes transactional records", "SQL: 3306")
+Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
 
 @enduml
-

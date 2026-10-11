@@ -3,61 +3,58 @@
 
 LAYOUT_WITH_LEGEND()
 
-title Component Diagram - Web Application Container
+title Component Diagram - Web Application Container (RVTI Architecture)
 
-' 4 Approved Internal Actors
-Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
-Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
-Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
-Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
+' Actors arranged cleanly to match their functional domains
+Person(purchasing, "Head of Purchasing\n(Primary User)", "Primary operator overseeing procurement, purchase orders, goods receipt, and AI restock advice.")
+Person(sales, "Head of Sales", "Processes customer orders and generates sales invoices.")
+Person(accounting, "Head of Accounting", "Audits sales invoices and inspects PAS 2 inventory valuations.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, bin transfers, and stock adjustments.")
 
 Container_Boundary(web, "Web Application Container (Frappe Framework / inventory_app)") {
-    Component(ui_shell, "Dynamic Role Dashboard & Sidebar Shell", "role_manager.html, app.js", "Collapsible navigation drawer and role-based view switcher.")
 
-    Component(auth_mod, "Authentication & Session Module", "auth.py / Frappe Auth", "Handles user login, logout, session lifetime, and role-based access control.")
-    Component(grn_mod, "Goods Receipt Note (GRN) Module", "RVTIStockEntry (Receipt)", "Verifies delivered shipments against POs, records timestamps, and flags discrepancies.")
-    Component(inv_mod, "Inventory Management Module", "RVTIItem, RVTIWarehouse", "Manages tire item catalog, stock levels, warehouse transfers, and adjustments.")
-    Component(po_mod, "Procurement & Purchase Order Module", "RVTISupplier, views-orders.js", "Creates purchase orders, evaluates restock triggers, and manages supplier terms.")
-    Component(sales_mod, "Sales Invoicing Module", "RVTICustomer, views-sales-reports.js", "Processes customer orders, validates available stock, and generates sales invoices.")
-    Component(report_mod, "Reporting & PAS 2 Valuation Module", "Frappe Reports, PAS 2 Engine", "Computes inventory valuation (FIFO/Weighted Avg), audit logs, and exports PDF/Excel.")
+    ' Functional Modules matching UCD & Swimlanes
+    Component(po_mod, "Purchase Order Module", "RVTIPurchaseOrder / views-orders.js", "[Create Purchase Order] Authorizes POs and evaluates supplier terms.")
+    Component(grn_mod, "Goods Receipt Note (GRN) Module", "RVTIStockEntry (Receipt)", "[Acknowledge GRN] Reconciles incoming shipments against POs.")
+    Component(sales_mod, "Sales Invoicing Module", "RVTISalesInvoice, RVTICustomer", "[Generate Sales Invoice] Processes orders, verifies stock, and generates invoices.")
+    Component(report_mod, "Reporting & Valuation Module", "Frappe Reports, PAS 2 Engine", "[Manage Reports] Generates operational reports and PAS 2 stock valuation.")
+    Component(auth_mod, "User Management & Auth Module", "auth.py / Frappe User", "[Manage User] Authentication, session security, and role-based permissions.")
 
-    Component(ai_conn, "AI Advisory Connector (HITL)", "Python REST Client", "Human-in-the-Loop gateway requesting restock suggestions and duplicate PO warnings.")
+    Component(inv_mod, "Inventory Management Module", "RVTIItem, RVTIWarehouse", "[Manage Inventory] Tire catalog, warehouse bins, stock transfers, and balances.")
+    Component(ai_conn, "AI Advisory Connector (HITL)", "Python REST Client", "Human-in-the-Loop bridge for duplicate PO warnings and restock suggestions.")
 }
 
 ' External Backends
-ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Centralized relational persistence for inventory records, orders, invoices, and audit logs.")
-Container(ai_svc, "AI Service Container", "Python FastAPI", "Advisory machine learning microservice for duplicate PO matching and restock analytics.")
+Container(ai_svc, "AI Service Container", "Python FastAPI", "Advisory microservice for duplicate PO matching and restock forecasting.")
+ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Centralized persistence for inventory, orders, invoices, and audit logs.")
 
-' Actor to UI Gateway
-Rel(purchasing, ui_shell, "Manages procurement views")
-Rel(warehouse, ui_shell, "Manages warehouse views")
-Rel(sales, ui_shell, "Manages sales views")
-Rel(accounting, ui_shell, "Manages audit & report views")
+' --- Direct Role Connections ---
+' Head of Purchasing (Primary) -> Procurement & Receiving
+Rel(purchasing, po_mod, "Creates & approves POs (w/ AI advice)", "HTTPS")
+Rel(purchasing, grn_mod, "Acknowledges GRN receipts", "HTTPS")
 
-' UI Gateway routes to Functional Modules
-Rel(ui_shell, auth_mod, "Loads")
-Rel(ui_shell, grn_mod, "Loads")
-Rel(ui_shell, inv_mod, "Loads")
-Rel(ui_shell, po_mod, "Loads")
-Rel(ui_shell, sales_mod, "Loads")
-Rel(ui_shell, report_mod, "Loads")
+' Head of Sales & Accounting -> Sales & Reports
+Rel(sales, sales_mod, "Generates customer invoices", "HTTPS")
+Rel(accounting, sales_mod, "Audits sales invoices", "HTTPS")
+Rel(accounting, report_mod, "Inspects PAS 2 inventory valuation", "HTTPS")
 
-' Inter-Module Dependencies
-Rel(inv_mod, grn_mod, "Updates stock from receipts")
-Rel(po_mod, inv_mod, "Triggers PO on low stock threshold")
+' Warehousing Officer -> Inventory
+Rel(warehouse, inv_mod, "Manages inventory & stock levels", "HTTPS")
 
-' Advisory AI Support (Human-in-the-Loop)
-Rel(inv_mod, ai_conn, "Queries stock insights")
-Rel(po_mod, ai_conn, "Checks duplicate POs & reorder advice")
-Rel(report_mod, ai_conn, "Requests trend analytics")
+' --- Inter-Module Flow ---
+Rel(grn_mod, inv_mod, "Increments stock upon receipt")
+Rel(sales_mod, inv_mod, "Validates availability & decrements stock")
+Rel(po_mod, inv_mod, "Monitors low-stock reorder thresholds")
+
+' --- AI Advisory Flow (HITL) ---
+Rel(po_mod, ai_conn, "Submits draft PO for duplicate checks")
+Rel(inv_mod, ai_conn, "Sends stock velocity data")
 Rel(ai_conn, ai_svc, "REST / HTTP: 8001")
 
-' Centralized Database Persistence
-Rel(auth_mod, db, "SQL")
-Rel(grn_mod, db, "SQL")
-Rel(inv_mod, db, "SQL")
-Rel(po_mod, db, "SQL")
-Rel(sales_mod, db, "SQL")
-Rel(report_mod, db, "SQL")
+' --- Persistence (Cleanly routed to MariaDB) ---
+Rel(inv_mod, db, "SQL: Stocks & items")
+Rel(po_mod, db, "SQL: Purchase orders")
+Rel(sales_mod, db, "SQL: Invoices")
+Rel(report_mod, db, "SQL: Ledgers & reports")
 
 @enduml

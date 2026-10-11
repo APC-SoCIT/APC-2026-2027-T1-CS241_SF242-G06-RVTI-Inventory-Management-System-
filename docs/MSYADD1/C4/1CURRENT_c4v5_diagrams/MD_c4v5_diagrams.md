@@ -9,9 +9,10 @@
 
 ## What Changed in Version 5 (Key Architectural Refinements)
 
-1. **Level 4 is Officially CODE:**
-   - In strict accordance with Simon Brown's C4 model specification, **Level 4 represents Code** (Class Diagram / Document Object Model), zooming directly into custom Frappe DocTypes (`RVTIStockEntry`, `RVTIStockEntryItem`, `RVTIItem`, `RVTISupplier`, `RVTICustomer`, `RVTIWarehouse`), authentication controllers (`auth.py`), and the AI service connector (`AIAssistantConnector`).
-   - Organized into **4 intuitive clusters** (The Building Block, Master Cards, Activity Records, and System Helpers) so that anyone can immediately grasp how the system functions.
+1. **Level 4 is Harmonized (C4-Deployment Standard):**
+   - Standardized using `!include <C4/C4_Deployment>` to ensure **100% visual and syntactic harmony** across all four levels (Context, Container, Component, Deployment).
+   - Maps the physical and containerized deployment topology: Client Workstations, Ubuntu Linux Host, Docker Compose environment, internal container network, and port mappings (`8000`, `8001`, `6379`, `3306`).
+   - Completely avoids looking like an Entity Relationship Diagram (ERD) while preserving the identical C4 color palette, typography, and legend.
 
 2. **Full PlantUML (`.puml`) Standardization:**
    - All diagrams are written in clean **PlantUML** format. You can copy/paste any diagram block directly into **draw.io** (*Arrange → Insert → Advanced → PlantUML...*) to view or visually edit!
@@ -115,7 +116,7 @@ Rel(ai, db, "Reads historical data (Read-only)", "SQL: 3306")
 
 ![Level 3 — Component Diagram](c4v5_level3.png)
 
-The Component diagram inspects the Web Application container, detailing its internal software modules, UI routing layers, and how each user role maps to specific operational components.
+The Component diagram inspects the Web Application container, detailing its internal software modules, UI routing layers, and how each user role maps directly to specific operational components in accordance with the Use Case Diagram (UCD) and 6 Swimlanes.
 
 ```plantuml
 @startuml c4v5_level3
@@ -123,178 +124,116 @@ The Component diagram inspects the Web Application container, detailing its inte
 
 LAYOUT_WITH_LEGEND()
 
-title Component Diagram - Web Application Container
+title Component Diagram - Web Application Container (RVTI Architecture)
 
-' 4 Approved Internal Actors
-Person(purchasing, "Head of Purchasing", "Oversees procurement workflows, purchase orders, goods receiving reconciliation, user management, and operational reports.")
-Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, inventory movements, user management, and stock reports.")
-Person(sales, "Head of Sales", "Processes sales transactions, generates customer sales invoices, manages user accounts, and views sales reports.")
-Person(accounting, "Head of Accounting", "Reviews and audits sales invoices, manages user accounts, and inspects inventory valuation reports.")
+' Actors arranged cleanly to match their functional domains
+Person(purchasing, "Head of Purchasing\n(Primary User)", "Primary operator overseeing procurement, purchase orders, goods receipt, and AI restock advice.")
+Person(sales, "Head of Sales", "Processes customer orders and generates sales invoices.")
+Person(accounting, "Head of Accounting", "Audits sales invoices and inspects PAS 2 inventory valuations.")
+Person(warehouse, "Warehousing Officer", "Manages warehouse stock levels, bin transfers, and stock adjustments.")
 
 Container_Boundary(web, "Web Application Container (Frappe Framework / inventory_app)") {
-    Component(ui_shell, "Dynamic Role Dashboard & Sidebar Shell", "role_manager.html, app.js", "Collapsible navigation drawer and role-based view switcher.")
 
-    Component(auth_mod, "Authentication & Session Module", "auth.py / Frappe Auth", "Handles user login, logout, session lifetime, and role-based access control.")
-    Component(grn_mod, "Goods Receipt Note (GRN) Module", "RVTIStockEntry (Receipt)", "Verifies delivered shipments against POs, records timestamps, and flags discrepancies.")
-    Component(inv_mod, "Inventory Management Module", "RVTIItem, RVTIWarehouse", "Manages tire item catalog, stock levels, warehouse transfers, and adjustments.")
-    Component(po_mod, "Procurement & Purchase Order Module", "RVTISupplier, views-orders.js", "Creates purchase orders, evaluates restock triggers, and manages supplier terms.")
-    Component(sales_mod, "Sales Invoicing Module", "RVTICustomer, views-sales-reports.js", "Processes customer orders, validates available stock, and generates sales invoices.")
-    Component(report_mod, "Reporting & PAS 2 Valuation Module", "Frappe Reports, PAS 2 Engine", "Computes inventory valuation (FIFO/Weighted Avg), audit logs, and exports PDF/Excel.")
+    ' Functional Modules matching UCD & Swimlanes
+    Component(po_mod, "Purchase Order Module", "RVTIPurchaseOrder / views-orders.js", "[Create Purchase Order] Authorizes POs and evaluates supplier terms.")
+    Component(grn_mod, "Goods Receipt Note (GRN) Module", "RVTIStockEntry (Receipt)", "[Acknowledge GRN] Reconciles incoming shipments against POs.")
+    Component(sales_mod, "Sales Invoicing Module", "RVTISalesInvoice, RVTICustomer", "[Generate Sales Invoice] Processes orders, verifies stock, and generates invoices.")
+    Component(report_mod, "Reporting & Valuation Module", "Frappe Reports, PAS 2 Engine", "[Manage Reports] Generates operational reports and PAS 2 stock valuation.")
+    Component(auth_mod, "User Management & Auth Module", "auth.py / Frappe User", "[Manage User] Authentication, session security, and role-based permissions.")
 
-    Component(ai_conn, "AI Advisory Connector (HITL)", "Python REST Client", "Human-in-the-Loop gateway requesting restock suggestions and duplicate PO warnings.")
+    Component(inv_mod, "Inventory Management Module", "RVTIItem, RVTIWarehouse", "[Manage Inventory] Tire catalog, warehouse bins, stock transfers, and balances.")
+    Component(ai_conn, "AI Advisory Connector (HITL)", "Python REST Client", "Human-in-the-Loop bridge for duplicate PO warnings and restock suggestions.")
 }
 
 ' External Backends
-ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Centralized relational persistence for inventory records, orders, invoices, and audit logs.")
-Container(ai_svc, "AI Service Container", "Python FastAPI", "Advisory machine learning microservice for duplicate PO matching and restock analytics.")
+Container(ai_svc, "AI Service Container", "Python FastAPI", "Advisory microservice for duplicate PO matching and restock forecasting.")
+ContainerDb(db, "MariaDB Database", "MariaDB 10.6", "Centralized persistence for inventory, orders, invoices, and audit logs.")
 
-' Actor to UI Gateway
-Rel(purchasing, ui_shell, "Manages procurement views")
-Rel(warehouse, ui_shell, "Manages warehouse views")
-Rel(sales, ui_shell, "Manages sales views")
-Rel(accounting, ui_shell, "Manages audit & report views")
+' --- Direct Role Connections ---
+' Head of Purchasing (Primary) -> Procurement & Receiving
+Rel(purchasing, po_mod, "Creates & approves POs (w/ AI advice)", "HTTPS")
+Rel(purchasing, grn_mod, "Acknowledges GRN receipts", "HTTPS")
 
-' UI Gateway routes to Functional Modules
-Rel(ui_shell, auth_mod, "Loads")
-Rel(ui_shell, grn_mod, "Loads")
-Rel(ui_shell, inv_mod, "Loads")
-Rel(ui_shell, po_mod, "Loads")
-Rel(ui_shell, sales_mod, "Loads")
-Rel(ui_shell, report_mod, "Loads")
+' Head of Sales & Accounting -> Sales & Reports
+Rel(sales, sales_mod, "Generates customer invoices", "HTTPS")
+Rel(accounting, sales_mod, "Audits sales invoices", "HTTPS")
+Rel(accounting, report_mod, "Inspects PAS 2 inventory valuation", "HTTPS")
 
-' Inter-Module Dependencies
-Rel(inv_mod, grn_mod, "Updates stock from receipts")
-Rel(po_mod, inv_mod, "Triggers PO on low stock threshold")
+' Warehousing Officer -> Inventory
+Rel(warehouse, inv_mod, "Manages inventory & stock levels", "HTTPS")
 
-' Advisory AI Support (Human-in-the-Loop)
-Rel(inv_mod, ai_conn, "Queries stock insights")
-Rel(po_mod, ai_conn, "Checks duplicate POs & reorder advice")
-Rel(report_mod, ai_conn, "Requests trend analytics")
+' --- Inter-Module Flow ---
+Rel(grn_mod, inv_mod, "Increments stock upon receipt")
+Rel(sales_mod, inv_mod, "Validates availability & decrements stock")
+Rel(po_mod, inv_mod, "Monitors low-stock reorder thresholds")
+
+' --- AI Advisory Flow (HITL) ---
+Rel(po_mod, ai_conn, "Submits draft PO for duplicate checks")
+Rel(inv_mod, ai_conn, "Sends stock velocity data")
 Rel(ai_conn, ai_svc, "REST / HTTP: 8001")
 
-' Centralized Database Persistence
-Rel(auth_mod, db, "SQL")
-Rel(grn_mod, db, "SQL")
-Rel(inv_mod, db, "SQL")
-Rel(po_mod, db, "SQL")
-Rel(sales_mod, db, "SQL")
-Rel(report_mod, db, "SQL")
+' --- Persistence (Cleanly routed to MariaDB) ---
+Rel(inv_mod, db, "SQL: Stocks & items")
+Rel(po_mod, db, "SQL: Purchase orders")
+Rel(sales_mod, db, "SQL: Invoices")
+Rel(report_mod, db, "SQL: Ledgers & reports")
 
 @enduml
 ```
 
 ---
 
-## Level 4 — Code Diagram (Class Architecture & Human-in-the-Loop Governance)
+## Level 4 — Deployment Diagram (Infrastructure & Runtime Topology)
 **PlantUML File:** [`c4v5_level4.puml`](c4v5_level4.puml) | **Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
 
-![Level 4 — Code Diagram](c4v5_level4.png)
+![Level 4 — Deployment Diagram](c4v5_level4.png)
 
-Level 4 fulfills the authentic 4th "C" of Simon Brown's C4 model by zooming into **the AI Assistant / Human-in-the-Loop component from Level 3** to reveal the concrete software classes, attributes, methods, and governance flow that enforce human approval before any transaction applies.
+Level 4 illustrates the concrete physical and virtual deployment topology of the RVTI system, adhering to standard C4 deployment syntax (`!include <C4/C4_Deployment>`). It maintains the exact same visual design language, color scheme, and typography as Levels 1, 2, and 3, eliminating any outlier formatting or confusion with database Entity Relationship Diagrams (ERDs).
 
-### 🧒 Plain-English Explanation (Human-in-the-Loop Governance Flow)
-1. **User Request Initiation:** A human officer (Purchasing, Warehousing, Sales, or Accounting) triggers an inventory check, purchase order, or report compilation via `HumanReviewController`.
-2. **Advisory Evaluation:** `AIRecommendationService` analyzes the transaction using domain advisors (`ReorderAdvisor`, `DuplicateReviewAnalyzer`, `ReportAnalyticsAdvisor`).
-3. **Advisory Result Generation:** An immutable `RecommendationResult` card is produced, containing the recommendation flag, explanation, suggested quantities, and approval state.
-4. **Mandatory Human Verification:** The recommendation is delivered to `HumanReviewController`. The officer reviews the explanation and records a decision (**Approved** or **Rejected**).
-5. **Governed Business Execution:** The system executes `ApprovedBusinessTransaction` **only** if explicit human approval was granted; the AI can never finalize transactions autonomously.
+### 🧒 Plain-English Explanation (Infrastructure & Deployment Architecture)
+1. **Client Tier:** Corporate workstations running Google Chrome, Microsoft Edge, or Mozilla Firefox connect securely via HTTPS on Port 8000.
+2. **Server Host:** An on-premise or cloud Linux host (Ubuntu Linux 22.04 LTS) running the Docker Compose container engine.
+3. **Containerized Services:** 
+   - **Web Application Container:** Hosts Frappe Framework v15, REST endpoints, and UI views (Port 8000 exposed).
+   - **AI Service Container:** Isolated Python FastAPI microservice (Port 8001 internal).
+   - **Cache & Task Queue:** Redis 7 managing user sessions and asynchronous task dispatching (Port 6379 internal).
+   - **Background Worker:** Frappe Worker consumer executing background report generation.
+   - **Relational Database:** MariaDB 10.6 persisting all transactional tables and audit records (Port 3306 internal).
 
 ```plantuml
 @startuml c4v5_level4
-skinparam classAttributeIconSize 0
-skinparam roundCorner 10
-skinparam shadowing false
-skinparam defaultFontName "Arial"
-skinparam rankdir TB
-skinparam nodesep 45
-skinparam ranksep 35
+!include <C4/C4_Deployment>
 
-skinparam class {
-    BackgroundColor White
-    ArrowColor #2B6CB0
-    BorderColor #2B6CB0
-    HeaderBackgroundColor #2B6CB0
-    FontColor #1A365D
-}
+LAYOUT_WITH_LEGEND()
 
-title C4 Level 4: Code Diagram - Human-in-the-Loop (HITL) AI Recommendation Architecture
+title Deployment Diagram - RVTI Inventory Management System
 
-package "1. User Governance and Controller Layer" #EBF8FF {
-    class "HumanReviewController" as Controller <<controller>> {
-        - current_user_role : String
-        - active_transaction_id : String
-        --
-        + initiate_request(transaction_data) : void
-        + display_recommendation(result: RecommendationResult) : void
-        + submit_human_decision(approved: Boolean) : void
-        + apply_approved_action() : void
+Deployment_Node(office, "RVTI Head Office & Workstations", "Enterprise LAN") {
+    Deployment_Node(client_pc, "Client Workstation", "Windows 10 / 11") {
+        Container(browser, "Web Browser", "Chrome / Edge / Firefox", "User interface for Head of Purchasing, Warehousing Officer, Head of Sales, and Head of Accounting.")
     }
 }
 
-package "2. AI Advisory Service Layer" #E6FFFA {
-    class "AIRecommendationService" as Service <<service>> {
-        - reorder_advisor : ReorderAdvisor
-        - duplicate_analyzer : DuplicateReviewAnalyzer
-        - report_analyzer : ReportAnalyticsAdvisor
-        --
-        + evaluate_inventory_status(item_data) : RecommendationResult
-        + evaluate_purchase_order(po_data) : RecommendationResult
-        + compile_report_analytics(report_data) : RecommendationResult
-    }
-
-    class "ReorderAdvisor" as ReorderAdvisor <<analyzer>> {
-        --
-        + evaluate_reorder_threshold(stock_level, threshold) : Boolean
-        + generate_suggested_quantity(usage_data) : Integer
-    }
-
-    class "DuplicateReviewAnalyzer" as DuplicateAnalyzer <<analyzer>> {
-        --
-        + check_duplicate_orders(vendor, item_list) : Boolean
-        + flag_duplicate_records(data) : String
-    }
-
-    class "ReportAnalyticsAdvisor" as ReportAdvisor <<analyzer>> {
-        --
-        + compile_trend_analytics(report_data) : String
-        + flag_items_for_attention(stock_records) : List
+Deployment_Node(server_host, "RVTI Server Infrastructure", "Ubuntu Linux 22.04 LTS") {
+    Deployment_Node(docker, "Docker Runtime Environment", "Docker Compose v2.x") {
+        Container(web, "Web Application Container", "Frappe Framework v15 / Python / JS", "Delivers dynamic role workspaces, procurement workflows, and REST endpoints. Exposed Port 8000.")
+        Container(ai_svc, "AI Service Container", "Python FastAPI / Uvicorn", "Advisory microservice executing duplicate PO matching and restock forecasting. Internal Port 8001.")
+        ContainerDb(redis, "Cache & Task Queue", "Redis 7", "In-memory session storage and asynchronous job message queue. Internal Port 6379.")
+        Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous jobs from Redis queue for scheduled report compilation and alerts.")
+        ContainerDb(db, "Relational Database", "MariaDB 10.6", "Centralized persistence for items, purchase orders, invoices, users, and audit logs. Internal Port 3306.")
     }
 }
 
-package "3. Advisory Result and Decision State" #FFFAF0 {
-    class "RecommendationResult" as Result <<data>> {
-        + recommendation_type : String
-        + reason_explanation : String
-        + suggested_quantity : Integer
-        + review_status : String
-        + human_reviewer : String
-        --
-        + requires_human_approval() : Boolean
-        + record_human_decision(approved: Boolean, reviewer: String) : void
-        + is_actionable() : Boolean
-    }
-}
+' External User Access
+Rel(browser, web, "Accesses system dashboards and APIs", "HTTPS: 8000")
 
-package "4. Executed Business Action" #F0FFF4 {
-    class "ApprovedBusinessTransaction" as Action <<action>> {
-        + transaction_id : String
-        + execution_timestamp : DateTime
-        --
-        + finalize_purchase_order() : void
-        + update_inventory_thresholds() : void
-        + publish_report_summary() : void
-    }
-}
-
-' Execution Flow: Human-in-the-Loop Governance
-Controller --> Service : 1. Dispatches transaction data for advisory evaluation
-Service *-- ReorderAdvisor : uses
-Service *-- DuplicateAnalyzer : uses
-Service *-- ReportAdvisor : uses
-Service --> Result : 2. Generates advisory recommendation (flag / suggestion)
-Result ..> Controller : 3. Delivered for human verification
-Controller ..> Result : 4. Records human decision (approval/rejection)
-Controller --> Action : 5. Applies transaction ONLY upon human confirmation
+' Internal Container Communication
+Rel(web, ai_svc, "Requests advisory recommendations", "REST / HTTP: 8001")
+Rel(web, redis, "Caches sessions and enqueues jobs", "TCP: 6379")
+Rel(redis, worker, "Dispatches background tasks", "TCP: 6379")
+Rel(worker, db, "Stores compiled reports", "SQL: 3306")
+Rel(web, db, "Reads and writes transactional records", "SQL: 3306")
+Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
 
 @enduml
 ```
@@ -303,14 +242,14 @@ Controller --> Action : 5. Applies transaction ONLY upon human confirmation
 
 ## Actor–Module & Swimlane Traceability Matrix
 
-| Swimlane ID & Process | Primary Actor | C4 Level 3 Component | C4 Level 4 Code Entities |
+| Swimlane ID & Process | Primary Actor | C4 Level 3 Component | C4 Level 4 Deployment Target |
 |:---|:---|:---|:---|
-| **01. Manage Users** | System Administrator | User & Access Control Module | `RVTIAuthManager`, `User`, `Role` |
-| **02. Acknowledge GRN** | Warehousing Officer | Receiving & GRN Module | `RVTIStockEntry`, `RVTIStockEntryItem`, `RVTIWarehouse` |
-| **03. Manage Inventory** | Head of Purchasing / Warehousing | Inventory & Warehouse Module | `RVTIItem`, `RVTIWarehouse` |
-| **04. Create Purchase Order** | Head of Purchasing | Procurement & PO Module + AI Connector | `RVTIStockEntry`, `RVTISupplier`, `AIAssistantConnector` |
-| **05. Generate Sales Invoice** | Head of Sales | Sales Invoicing Module | `RVTIStockEntry`, `RVTICustomer`, `RVTIItem` |
-| **06. Manage Reports** | Head of Accounting | Stock Analysis & Reporting Module | `RVTIItem` (`calculate_pas2_valuation`), Stock Ledger |
+| **01. Manage Users** | System Administrator | User & Access Control Module | `Web App Container` (Port 8000) & `MariaDB` (Port 3306) |
+| **02. Acknowledge GRN** | Warehousing Officer | Receiving & GRN Module | `Web App Container` & `MariaDB` |
+| **03. Manage Inventory** | Head of Purchasing / Warehousing | Inventory & Warehouse Module | `Web App Container` & `MariaDB` |
+| **04. Create Purchase Order** | Head of Purchasing | Procurement & PO Module + AI Connector | `Web App Container` & `AI Service Container` (Port 8001) |
+| **05. Generate Sales Invoice** | Head of Sales | Sales Invoicing Module | `Web App Container` & `MariaDB` |
+| **06. Manage Reports** | Head of Accounting | Stock Analysis & Reporting Module | `Web App Container`, `Redis` (Port 6379), `Background Worker`, & `MariaDB` |
 
 ---
 
@@ -331,4 +270,56 @@ Controller --> Action : 5. Applies transaction ONLY upon human confirmation
 | [`c4v5_level1.puml`](c4v5_level1.puml) | PlantUML | Level 1: System Context Diagram Source |
 | [`c4v5_level2.puml`](c4v5_level2.puml) | PlantUML | Level 2: Container Diagram Source |
 | [`c4v5_level3.puml`](c4v5_level3.puml) | PlantUML | Level 3: Component Diagram Source |
-| [`c4v5_level4.puml`](c4v5_level4.puml) | PlantUML | Level 4: Code Diagram Source (Class & Document Model) |
+| [`c4v5_level4.puml`](c4v5_level4.puml) | PlantUML | Level 4: Deployment Diagram Source (Infrastructure & Topology) |
+
+---
+
+## Detailed Level 4 Deployment & Defense Breakdown
+
+### 1. Two Main Physical Environments (Nodes)
+
+#### A. Client Environment: **RVTI Head Office & Workstations** *(Enterprise LAN)*
+* **Hardware/OS:** Client Workstations running **Windows 10 / 11**.
+* **Software:** Modern Web Browsers (**Chrome / Edge / Firefox**).
+* **Who uses it:** All 4 internal roles (*Head of Purchasing, Warehousing Officer, Head of Sales, Head of Accounting*).
+* **Connection:** Reaches the server over the office LAN using secure **`HTTPS` on Port 8000**.
+
+#### B. Server Environment: **RVTI Server Infrastructure** *(Ubuntu Linux 22.04 LTS)*
+Runs a **Docker Runtime Environment (Docker Compose v2.x)** managing **5 isolated containers**:
+
+1. **Web Application Container** *(Frappe Framework v15 / Python / JS)*
+   * Hosts dynamic role workspaces, procurement forms, and REST endpoints.
+   * **The only container exposed to users** (Published on **Port 8000**).
+2. **AI Service Container** *(Python FastAPI / Uvicorn)*
+   * Isolated microservice running duplicate PO matching and restock forecasting.
+   * Runs internally on **Port 8001**.
+3. **Cache & Task Queue** *(Redis 7)*
+   * In-memory storage for user login sessions and message queues for async tasks.
+   * Runs internally on **Port 6379**.
+4. **Background Worker** *(Frappe Worker Process)*
+   * Pulls heavy background jobs from Redis (e.g., compiling large PAS 2 valuation reports without freezing the web UI).
+5. **Relational Database** *(MariaDB 10.6)*
+   * Central database persisting tire items, purchase orders, sales invoices, users, and immutable audit logs.
+   * Runs internally on **Port 3306**.
+
+---
+
+### 2. Network Protocols & Port Connections
+
+| Source | Target | Protocol & Port | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Client Browsers** | **Web Application** | `HTTPS : 8000` | End users accessing screens & forms |
+| **Web Application** | **AI Service** | `REST / HTTP : 8001` | Sending draft orders for duplicate & restock checks |
+| **Web Application** | **Redis** | `TCP : 6379` | Storing session keys and queuing background tasks |
+| **Redis** | **Background Worker** | `TCP : 6379` | Dispatching scheduled jobs to the worker |
+| **Background Worker** | **MariaDB** | `SQL : 3306` | Saving completed report batches into the database |
+| **Web Application** | **MariaDB** | `SQL : 3306` | Reading and writing all live ERP transactions |
+| **AI Service** | **MariaDB** | `SQL : 3306` | Read-only access to historical sales & order data |
+
+---
+
+### 3. Key Points to Highlight in Your Defense
+* **Network Security / Isolation:** Only Port 8000 is open to users. MariaDB (3306), Redis (6379), and AI Service (8001) are sealed inside the internal Docker network.
+* **Non-blocking Performance:** Redis and Background Worker ensure heavy reporting calculations never slow down the live cashier or purchasing screens.
+* **100% C4 Visual Harmony:** It uses the official C4 Deployment standard (`!include <C4/C4_Deployment>`), so it has the **exact same color palette, borders, fonts, and legend** as Levels 1, 2, and 3.
+
