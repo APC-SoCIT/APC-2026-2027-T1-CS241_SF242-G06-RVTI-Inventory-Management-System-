@@ -111,7 +111,9 @@
     </div>`;
 
     $('#nav').innerHTML = NAV.filter(n => R.can(user, n.perm)).map(n => `<a href="#/${n.id}" data-nav="${n.id}">${esc(n.label)}</a>`).join('');
-    $('#out')?.addEventListener('click', () => logout());
+    $('#out')?.addEventListener('click', () => {
+      if (confirm('Are you sure you want to log out?')) logout();
+    });
     $('#railToggleBtn')?.addEventListener('click', () => {
       document.querySelector('.shell')?.classList.toggle('rail-collapsed');
     });

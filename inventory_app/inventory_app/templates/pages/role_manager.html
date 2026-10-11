@@ -177,13 +177,13 @@
       overflow: hidden;
     }
     .table-head {
-      display: grid; grid-template-columns: 2fr 1.8fr 2.5fr 2.2fr;
+      display: grid; grid-template-columns: 2fr 1.8fr 3fr 110px;
       padding: 13px 22px; border-bottom: 1px solid rgba(255,255,255,0.07);
       font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
       color: var(--text-dim); text-transform: uppercase; background: rgba(10, 18, 30, 0.45);
     }
     .user-row {
-      display: grid; grid-template-columns: 2fr 1.8fr 2.5fr 2.2fr;
+      display: grid; grid-template-columns: 2fr 1.8fr 3fr 110px;
       padding: 14px 22px; align-items: center;
       border-bottom: 1px solid rgba(255,255,255,0.04);
       transition: background 0.18s;
@@ -313,6 +313,29 @@
       font-weight: 700; cursor: pointer; transition: all 0.2s;
     }
     .btn-confirm:hover { box-shadow: 0 0 14px rgba(245,158,11,0.3); }
+
+    .btn-modal-danger {
+      padding: 8px 14px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(239,68,68,0.35);
+      background: rgba(239,68,68,0.1); color: #f87171;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-modal-danger:hover {
+      background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.6);
+      color: #fca5a5; box-shadow: 0 0 10px rgba(239,68,68,0.2);
+    }
+    .btn-modal-clear {
+      padding: 8px 14px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(245,158,11,0.35);
+      background: rgba(245,158,11,0.08); color: #fbbf24;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-modal-clear:hover {
+      background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.6);
+      color: #fff;
+    }
 
     /* Toast */
     .toast-container { position: fixed; top: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
@@ -881,9 +904,9 @@
 
   <!-- Manage All Roles Modal (Checkboxes for every role) -->
   <div class="modal-overlay" id="rolesModal">
-    <div class="modal">
-      <div class="modal-title">⚙️ Manage User Roles</div>
-      <div class="modal-subtitle" id="modalSubtitle">Assign or unassign any Frappe role for this user.</div>
+    <div class="modal" style="max-width: 500px;">
+      <div class="modal-title">⚙️ Manage User & Roles</div>
+      <div class="modal-subtitle" id="modalSubtitle">Assign or unassign roles for this user.</div>
       
       <input type="text" id="roleModalSearch" class="search-input" style="height:36px;margin-bottom:12px;font-size:12.5px;"
              placeholder="Filter available roles…" oninput="filterModalRoles()" />
@@ -892,9 +915,30 @@
         <!-- Rendered dynamically -->
       </div>
 
-      <div class="modal-actions">
-        <button class="btn-cancel" onclick="closeRolesModal()">Cancel</button>
-        <button class="btn-confirm" onclick="saveUserRoles()">Save Role Assignments</button>
+      <div class="modal-actions" style="justify-content: space-between; align-items: center; border-top: 1px solid var(--input-border); padding-top: 14px;">
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" class="btn-modal-clear" onclick="clearRolesInModal()" title="Remove all assigned roles">✕ Clear</button>
+          <button type="button" class="btn-modal-danger" onclick="deleteUserFromModal()" title="Permanently delete user">🗑️ Delete</button>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" class="btn-cancel" onclick="closeRolesModal()">Cancel</button>
+          <button type="button" class="btn-confirm" onclick="saveUserRoles()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logout Confirmation Modal -->
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal" style="max-width: 380px; text-align: center;">
+      <div style="font-size: 34px; margin-bottom: 10px;">🚪</div>
+      <div class="modal-title" style="font-size: 18px; margin-bottom: 6px;">Sign Out</div>
+      <div class="modal-subtitle" style="margin-bottom: 22px; font-size: 13.5px; color: var(--text-muted);">
+        Are you sure you want to log out?
+      </div>
+      <div class="modal-actions" style="justify-content: center; gap: 12px; border-top: none; padding-top: 0;">
+        <button type="button" class="btn-cancel" onclick="closeLogoutModal()" style="min-width: 90px; padding: 9px 18px;">No</button>
+        <button type="button" class="btn-confirm" onclick="confirmLogout()" style="min-width: 90px; padding: 9px 18px; background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: #ef4444;">Yes</button>
       </div>
     </div>
   </div>
@@ -975,7 +1019,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="sidebar-nav-btn logout" onclick="handleLogout()" title="Sign out of RVTI Portal">
+        <button type="button" class="sidebar-nav-btn logout" onclick="openLogoutModal()" title="Sign out of RVTI Portal">
           <span class="nav-icon">🚪</span>
           <span class="nav-text">Sign Out</span>
         </button>
@@ -1085,7 +1129,7 @@
               <div>User</div>
               <div>Email</div>
               <div>Assigned Roles</div>
-              <div>Switch / Assign Any Role</div>
+              <div>Manage</div>
             </div>
             <div id="userList">
               <div class="state-msg">
@@ -1201,28 +1245,11 @@
           }).join('');
         }
 
-        // Dropdown options with grouped RVTI Custom Roles and Frappe System Roles
+        // Only the Manage button is shown in the row
         let dropdownHtml = '';
         if (!isSelf && isViewerAdmin) {
-          const rvtiRoles = ['RVTI Admin', 'RVTI Employee'];
-          const frappeRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
-          const isMultiRole = roles.length > 1;
-          const currentPrimary = roles.length === 1 ? roles[0] : (isMultiRole ? '__multiple__' : '');
-
           dropdownHtml = `
-            <select class="role-dropdown" onchange="handleDropdownAssign('${escHtml(u.name)}', this.value, '${escHtml(displayName)}')" title="Switch role (saved directly to Frappe)">
-              ${isMultiRole ? `<option value="__multiple__" selected disabled>Multi-Role (${roles.length}) ⚙️</option>` : ''}
-              ${!roles.length ? `<option value="" selected disabled>⚪ No Role Assigned</option>` : ''}
-              <optgroup label="RVTI Custom Roles">
-                ${rvtiRoles.map(r => `<option value="${escHtml(r)}" ${(!isMultiRole && currentPrimary === r) ? 'selected' : ''}>${r === 'RVTI Admin' ? '👑' : '👷'} ${escHtml(r)}</option>`).join('')}
-              </optgroup>
-              <optgroup label="Frappe Default Roles">
-                ${frappeRoles.map(r => `<option value="${escHtml(r)}" ${(!isMultiRole && currentPrimary === r) ? 'selected' : ''}>🛡️ ${escHtml(r)}</option>`).join('')}
-              </optgroup>
-            </select>
             <button class="btn-action manage" onclick="openRolesModal('${escHtml(u.name)}')">⚙️ Manage</button>
-            ${roles.length ? `<button class="btn-action clear-all" onclick="clearAllRoles('${escHtml(u.name)}', '${escHtml(displayName)}')">✕ Clear</button>` : ''}
-            <button class="btn-action delete-user" onclick="deleteUser('${escHtml(u.name)}', '${escHtml(displayName)}')">🗑️ Delete</button>
           `;
         } else if (isSelf) {
           dropdownHtml = `<span style="font-size:11.5px;color:var(--text-dim);font-style:italic;">(Your account)</span>`;
@@ -1543,12 +1570,43 @@
       }
     }
 
+    async function clearRolesInModal() {
+      if (!activeModalUserEmail) return;
+      const u = allUsers.find(x => x.name.toLowerCase() === activeModalUserEmail.toLowerCase());
+      const displayName = u ? (u.full_name || u.name) : activeModalUserEmail;
+      if (!confirm(`Are you sure you want to clear all roles for "${displayName}"?`)) return;
+
+      document.querySelectorAll('#modalRolesGrid input[type="checkbox"]').forEach(cb => cb.checked = false);
+      await saveUserRoles();
+    }
+
+    async function deleteUserFromModal() {
+      if (!activeModalUserEmail) return;
+      const u = allUsers.find(x => x.name.toLowerCase() === activeModalUserEmail.toLowerCase());
+      const displayName = u ? (u.full_name || u.name) : activeModalUserEmail;
+      const email = activeModalUserEmail;
+      closeRolesModal();
+      await deleteUser(email, displayName);
+    }
+
     // ── Sign Out ──────────────────────────────────────────────────
-    async function handleLogout() {
+    function openLogoutModal() {
+      document.getElementById('logoutModal').classList.add('open');
+    }
+
+    function closeLogoutModal() {
+      document.getElementById('logoutModal').classList.remove('open');
+    }
+
+    async function confirmLogout() {
       try {
         await fetch('/api/method/logout', { method: 'POST' });
       } catch {}
       window.location.href = '/rvti-login';
+    }
+
+    async function handleLogout() {
+      openLogoutModal();
     }
 
     // ── Toast Notification ────────────────────────────────────────
