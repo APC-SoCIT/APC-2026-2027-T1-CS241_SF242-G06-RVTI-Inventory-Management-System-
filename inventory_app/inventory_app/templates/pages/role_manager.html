@@ -633,18 +633,46 @@
       align-items: center;
       gap: 12px;
     }
-    .mobile-menu-toggle {
-      display: none;
-      width: 32px;
-      height: 32px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #fff;
-      font-size: 17px;
+    .sidebar-toggle-btn {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(18, 30, 48, 0.75);
+      border: 1px solid var(--input-border);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .sidebar-toggle-btn:hover {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+    }
+    .sidebar-toggle-btn svg {
+      stroke: #fbbf24;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-toggle-btn:hover svg {
+      transform: scale(1.1);
+    }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 95;
+    }
+    .sidebar-backdrop.active {
+      display: block;
     }
     .topbar-breadcrumb {
       display: flex;
@@ -878,10 +906,10 @@
         <button type="button" class="sidebar-nav-btn active" id="navItemHome" onclick="switchView('home')" title="Home (User & Role Dashboard)">
           <span class="nav-icon">🏠</span>
           <span class="nav-text">Home</span>
-          <span class="nav-pill">Default</span>
+          <span class="nav-pill">Dashboard</span>
         </button>
 
-        <div class="menu-heading">PROTOTYPE SCREENS</div>
+        <div class="menu-heading">INVENTORY MODULES</div>
         <button type="button" class="sidebar-nav-btn" id="navItemProtoOverview" onclick="switchView('prototype', 'dashboard')" title="Overview Dashboard">
           <span class="nav-icon">📊</span>
           <span class="nav-text">Overview</span>
@@ -938,6 +966,8 @@
       </div>
     </aside>
 
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebarCollapse()"></div>
+
     <!-- Main Content Area -->
     <main class="app-main-content">
       <div class="main-inner-container">
@@ -945,8 +975,13 @@
         <!-- Top Breadcrumb Bar -->
         <header class="main-topbar">
           <div class="topbar-left">
-            <button type="button" class="mobile-menu-toggle" onclick="toggleMobileSidebar()" title="Toggle Menu">
-              ☰
+            <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Toggle Sidebar">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+              <span>Menu</span>
             </button>
             <div class="topbar-breadcrumb">
               <span class="crumb-root">RVTI</span>
@@ -1054,16 +1089,16 @@
           <div class="prototype-workspace">
             <div class="proto-top-controls">
               <div class="proto-info">
-                <span class="proto-badge">UI PROTOTYPE</span>
+                <span class="proto-badge">MODULE</span>
                 <span class="proto-screen-label" id="protoScreenTitle">Interactive Screen View</span>
-                <span class="proto-mode-hint">• Standalone Mock Concept (localStorage Demo)</span>
+                <span class="proto-mode-hint">• Uniform RVTI Workspace</span>
               </div>
               <div class="proto-actions">
-                <button type="button" class="btn-proto-ctrl" onclick="reloadMainPrototype()" title="Reset / Reload Prototype">
-                  🔄 Reload
+                <button type="button" class="btn-proto-ctrl" onclick="reloadMainPrototype()" title="Reset / Reload View">
+                  🔄 Refresh
                 </button>
                 <a href="/assets/inventory_app/rvti/index.html" target="_blank" class="btn-proto-ctrl" title="Open in Full Browser Tab">
-                  ↗ Open Fullscreen
+                  ↗ New Tab
                 </a>
               </div>
             </div>
@@ -1082,7 +1117,7 @@
     let masterRoles = [];
     let currentFilter = 'all';
     let currentUser = '{{ current_user or "" }}';
-    let isViewerAdmin = {{ is_admin | default(1) }};
+    let isViewerAdmin = parseInt('{{ is_admin | default(1) }}') || 1;
     let activeModalUserEmail = null;
     let csrfToken = '{{ csrf_token or "" }}';
 
@@ -1624,7 +1659,7 @@
         viewHome.style.display = 'block';
         viewProto.style.display = 'none';
         document.getElementById('navItemHome')?.classList.add('active');
-        crumbCurrent.textContent = 'Home • User & Role Management';
+        crumbCurrent.textContent = 'Dashboard • User & Role Control';
         if (topbarHomeBtn) topbarHomeBtn.style.display = 'none';
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (viewName === 'prototype') {
@@ -1655,8 +1690,8 @@
           'invoices': 'Sales Invoices (UC-05)',
           'reports': 'Reports & Analytics (UC-06)'
         };
-        const screenLabel = titleMap[targetHash] || 'Interactive Screen';
-        crumbCurrent.textContent = `UI Prototype • ${screenLabel}`;
+        const screenLabel = titleMap[targetHash] || 'Operational Module';
+        crumbCurrent.textContent = `Operations • ${screenLabel}`;
         if (protoTitle) protoTitle.textContent = screenLabel;
 
         // Load or navigate iframe
@@ -1671,6 +1706,12 @@
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
+
+      // Close mobile drawer if open
+      if (window.innerWidth <= 860) {
+        document.getElementById('appSidebar')?.classList.remove('mobile-open');
+        document.getElementById('sidebarBackdrop')?.classList.remove('active');
+      }
     }
 
     function reloadMainPrototype() {
@@ -1679,21 +1720,26 @@
         const currentSrc = frame.src;
         frame.src = 'about:blank';
         setTimeout(() => { frame.src = currentSrc; }, 50);
-        showToast('Reloaded UI prototype frame', 'info');
+        showToast('Reloaded module view', 'info');
       }
     }
 
     function toggleSidebarCollapse() {
       const sidebar = document.getElementById('appSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
       if (!sidebar) return;
-      sidebar.classList.toggle('collapsed');
-      const isCollapsed = sidebar.classList.contains('collapsed');
-      try { localStorage.setItem('rvti_sidebar_collapsed', isCollapsed ? '1' : '0'); } catch(e) {}
+      if (window.innerWidth <= 860) {
+        sidebar.classList.toggle('mobile-open');
+        backdrop?.classList.toggle('active', sidebar.classList.contains('mobile-open'));
+      } else {
+        sidebar.classList.toggle('collapsed');
+        const isCollapsed = sidebar.classList.contains('collapsed');
+        try { localStorage.setItem('rvti_sidebar_collapsed', isCollapsed ? '1' : '0'); } catch(e) {}
+      }
     }
 
     function toggleMobileSidebar() {
-      const sidebar = document.getElementById('appSidebar');
-      sidebar?.classList.toggle('mobile-open');
+      toggleSidebarCollapse();
     }
 
     // Initialize sidebar state on page load

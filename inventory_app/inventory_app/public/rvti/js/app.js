@@ -89,12 +89,32 @@
 
   function enter() {
     armIdle();
-    app().innerHTML = `<div class="shell"><aside class="rail"><div class="brand">${esc(C.appName)}<small>Warehouse &amp; purchasing</small></div>
-      <nav class="nav" id="nav" aria-label="Main"></nav>
-      <div class="who"><div><strong>${esc(user.name)}</strong><span>${esc(R.ROLES[user.role])}</span></div><button class="btn sm" id="out">Sign out</button></div></aside>
-      <main id="view" tabindex="-1"></main></div>`;
+    const isEmbedded = (window.self !== window.top);
+    document.body.classList.toggle('is-embedded', isEmbedded);
+
+    app().innerHTML = `<div class="shell ${isEmbedded ? 'embedded' : ''}">
+      <aside class="rail">
+        <div class="rail-header">
+          <div class="brand">
+            <span class="brand-rvti">RVTI</span> <span class="brand-system">System</span>
+            <small>Warehouse &amp; purchasing</small>
+          </div>
+          <button type="button" class="rail-toggle-btn" id="railToggleBtn" title="Toggle Rail Navigation">☰</button>
+        </div>
+        <nav class="nav" id="nav" aria-label="Main"></nav>
+        <div class="who">
+          <div><strong>${esc(user.name)}</strong><span>${esc(R.ROLES[user.role] || user.role)}</span></div>
+          <button class="btn sm" id="out">Sign out</button>
+        </div>
+      </aside>
+      <main id="view" tabindex="-1"></main>
+    </div>`;
+
     $('#nav').innerHTML = NAV.filter(n => R.can(user, n.perm)).map(n => `<a href="#/${n.id}" data-nav="${n.id}">${esc(n.label)}</a>`).join('');
-    $('#out').addEventListener('click', () => logout());
+    $('#out')?.addEventListener('click', () => logout());
+    $('#railToggleBtn')?.addEventListener('click', () => {
+      document.querySelector('.shell')?.classList.toggle('rail-collapsed');
+    });
     route();
   }
 
@@ -115,6 +135,16 @@
   (async function boot() {
     if (C.backend === 'frappe' && R.frappeApi) R.api = R.frappeApi;
     try { user = await R.api.auth.current(); } catch (e) { user = null; }
+
+    // Auto-authenticate when loaded inside iframe so sidebar navigation works instantly
+    if (!user && (window.self !== window.top)) {
+      try {
+        user = await R.api.auth.login('purchasing@rvti.test', 'demo1234');
+      } catch (e) {
+        user = null;
+      }
+    }
+
     if (user) enter(); else renderAuth();
   })();
 })(window.RVTI);

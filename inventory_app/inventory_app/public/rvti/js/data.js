@@ -12,12 +12,16 @@
   };
   // Role-based access control (UC-01). Edit here to change who sees what.
   R.PERMS = {
-    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'reports'],
+    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'reports'],
     warehouse: ['dashboard', 'inventory', 'inventory.edit', 'reports'],
     sales: ['dashboard', 'invoice', 'reports'],
     accounting: ['dashboard', 'invoice', 'reports']
   };
-  R.can = (user, perm) => !!user && (R.PERMS[user.role] || []).includes(perm);
+  R.can = (user, perm) => {
+    if (!user) return false;
+    if (user.role === 'admin' || user.role === 'RVTI Admin' || user.is_admin) return true;
+    return (R.PERMS[user.role] || []).includes(perm);
+  };
 
   const today = () => new Date().toISOString().slice(0, 10);
   const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
