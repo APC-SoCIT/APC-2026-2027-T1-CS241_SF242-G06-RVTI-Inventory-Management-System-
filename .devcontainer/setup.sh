@@ -95,9 +95,10 @@ fi
 
 if [ "$need_new_site" -eq 1 ]; then
   bench new-site mysite.localhost \
+    --force \
     --mariadb-root-password root \
     --admin-password admin \
-    --no-mariadb-socket
+    --mariadb-user-host-login-scope='%'
 fi
 
 bench --site mysite.localhost set-config developer_mode 1
