@@ -24,6 +24,7 @@ if [ -d "$BENCH_DIR" ]; then
   if ! pgrep -f '[f]rappe.utils.bench_helper' >/dev/null; then
     cd "$BENCH_DIR"
     nohup bench start > /tmp/frappe-bench.log 2>&1 </dev/null &
+    disown
     echo "Frappe bench started in background (log: /tmp/frappe-bench.log)."
   else
     echo "Frappe bench is already running."

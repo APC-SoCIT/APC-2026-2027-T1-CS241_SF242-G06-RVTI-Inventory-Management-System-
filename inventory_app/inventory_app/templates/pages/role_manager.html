@@ -633,6 +633,46 @@
       align-items: center;
       gap: 12px;
     }
+    .sidebar-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(18, 30, 48, 0.75);
+      border: 1px solid var(--input-border);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .sidebar-toggle-btn:hover {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+    }
+    .sidebar-toggle-btn svg {
+      stroke: #fbbf24;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-toggle-btn:hover svg {
+      transform: scale(1.1);
+    }
+
+    /* On desktop (>1024px), hide in topbar if sidebar is already expanded; show if sidebar is collapsed */
+    @media (min-width: 1025px) {
+      .sidebar-toggle-btn {
+        display: none;
+      }
+      .app-sidebar.collapsed ~ .app-main-content .sidebar-toggle-btn {
+        display: inline-flex;
+      }
+    }
 
     .sidebar-backdrop {
       display: none;
@@ -756,8 +796,8 @@
       background: #080e18;
     }
 
-    @media (max-width: 860px) {
-      .mobile-menu-toggle { display: inline-flex; }
+    @media (max-width: 1024px) {
+      .sidebar-toggle-btn { display: inline-flex !important; }
       .app-sidebar {
         position: fixed;
         left: 0;
@@ -765,6 +805,7 @@
         bottom: 0;
         transform: translateX(-100%);
         box-shadow: 10px 0 30px rgba(0, 0, 0, 0.7);
+        z-index: 100;
       }
       .app-sidebar.mobile-open {
         transform: translateX(0);
@@ -946,7 +987,14 @@
         <!-- Top Breadcrumb Bar -->
         <header class="main-topbar">
           <div class="topbar-left">
-
+            <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Navigation">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+              <span>Menu</span>
+            </button>
             <div class="topbar-breadcrumb">
               <span class="crumb-root">RVTI</span>
               <span class="crumb-sep">/</span>
@@ -1672,7 +1720,7 @@
       }
 
       // Close mobile drawer if open
-      if (window.innerWidth <= 860) {
+      if (window.innerWidth <= 1024) {
         document.getElementById('appSidebar')?.classList.remove('mobile-open');
         document.getElementById('sidebarBackdrop')?.classList.remove('active');
       }
@@ -1692,7 +1740,7 @@
       const sidebar = document.getElementById('appSidebar');
       const backdrop = document.getElementById('sidebarBackdrop');
       if (!sidebar) return;
-      if (window.innerWidth <= 860) {
+      if (window.innerWidth <= 1024) {
         sidebar.classList.toggle('mobile-open');
         backdrop?.classList.toggle('active', sidebar.classList.contains('mobile-open'));
       } else {
