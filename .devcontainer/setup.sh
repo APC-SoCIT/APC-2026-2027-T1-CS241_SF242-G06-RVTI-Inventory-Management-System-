@@ -81,7 +81,19 @@ if ! redis-cli -p 11000 ping >/dev/null 2>&1; then
   redis_queue_started=1
 fi
 
+need_new_site=0
 if [ ! -d "sites/mysite.localhost" ]; then
+  need_new_site=1
+elif [ -f "sites/mysite.localhost/site_config.json" ]; then
+  db_name="$(python3 -c "import json; print(json.load(open('sites/mysite.localhost/site_config.json')).get('db_name', ''))" 2>/dev/null || true)"
+  if [ -z "$db_name" ] || ! mariadb -u root -proot -e "SELECT 1 FROM \`$db_name\`.tabSingles LIMIT 1;" >/dev/null 2>&1; then
+    echo "Site folder exists but MariaDB tables are missing (container rebuilt). Recreating site..."
+    rm -rf "sites/mysite.localhost"
+    need_new_site=1
+  fi
+fi
+
+if [ "$need_new_site" -eq 1 ]; then
   bench new-site mysite.localhost \
     --mariadb-root-password root \
     --admin-password admin \
