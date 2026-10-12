@@ -714,6 +714,54 @@
   </div>
 
   <script>
+    // Initialize CSRF Token from Jinja context
+    window.csrf_token = "{{ csrf_token or '' }}";
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]+)'));
+      return match ? decodeURIComponent(match[2]) : '';
+    }
+
+    async function getCsrfToken() {
+      if (window.csrf_token) return window.csrf_token;
+      if (window.frappe && window.frappe.csrf_token) return window.frappe.csrf_token;
+      const cookieVal = getCookie('csrf_token');
+      if (cookieVal) return cookieVal;
+
+      try {
+        const resp = await fetch('/api/method/inventory_app.auth.get_csrf');
+        const data = await resp.json();
+        if (data && data.message) {
+          window.csrf_token = data.message;
+          return data.message;
+        }
+      } catch (e) {}
+
+      return '';
+    }
+
+    function parseFrappeError(result, defaultMsg = "An error occurred.") {
+      if (!result) return defaultMsg;
+      if (result._server_messages) {
+        try {
+          const msgs = JSON.parse(result._server_messages);
+          const inner = JSON.parse(msgs[0]);
+          if (inner && inner.message) return inner.message;
+        } catch (e) {
+          try {
+            const msgs = JSON.parse(result._server_messages);
+            if (typeof msgs[0] === 'string') return msgs[0];
+          } catch (e2) {}
+        }
+      }
+      if (result.message) {
+        if (typeof result.message === 'string') return result.message;
+        if (result.message.message) return result.message.message;
+      }
+      if (result.exc_type) return result.exc_type;
+      return defaultMsg;
+    }
+
     // Tab Switching Logic
     function switchTab(tab) {
       const loginTab = document.getElementById('tabLogin');
@@ -835,13 +883,16 @@
         const isFrappeEnvironment = window.frappe || window.location.origin.includes('8000') || window.location.origin.includes('github.dev');
         
         if (isFrappeEnvironment && window.location.protocol.startsWith('http')) {
+          const token = await getCsrfToken();
+          const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          };
+          if (token) headers['X-Frappe-CSRF-Token'] = token;
+
           const response = await fetch('/api/method/login', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'X-Frappe-CSRF-Token': window.frappe ? window.frappe.csrf_token : ''
-            },
+            headers: headers,
             body: JSON.stringify({ usr: user, pwd: pwd })
           });
 
@@ -853,7 +904,8 @@
             }, 800);
             return;
           } else {
-            showToast(data.message || "Invalid credentials. Please verify your email and password.", "error");
+            const errorMsg = parseFrappeError(data, "Invalid credentials. Please verify your email and password.");
+            showToast(errorMsg, "error");
           }
         } else {
           // Offline / Standalone Demo Simulation
@@ -896,18 +948,24 @@
         const isFrappeEnvironment = window.frappe || window.location.origin.includes('8000') || window.location.origin.includes('github.dev');
         
         if (isFrappeEnvironment && window.location.protocol.startsWith('http')) {
+          const token = await getCsrfToken();
+          const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          };
+          if (token) headers['X-Frappe-CSRF-Token'] = token;
+
+          const payload = {
+            full_name: fullName,
+            email: email,
+            password: pwd
+          };
+          if (token) payload.csrf_token = token;
+
           const response = await fetch('/api/method/inventory_app.auth.register_user', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'X-Frappe-CSRF-Token': window.frappe ? window.frappe.csrf_token : ''
-            },
-            body: JSON.stringify({
-              full_name: fullName,
-              email: email,
-              password: pwd
-            })
+            headers: headers,
+            body: JSON.stringify(payload)
           });
 
           const result = await response.json();
@@ -920,8 +978,8 @@
             }, 1400);
             return;
           } else {
-            const errorMsg = (result._server_messages ? JSON.parse(result._server_messages)[0] : result.message) || "Registration failed.";
-            showToast(typeof errorMsg === 'string' ? errorMsg : "Registration failed.", "error");
+            const errorMsg = parseFrappeError(result, "Registration failed.");
+            showToast(errorMsg, "error");
           }
         } else {
           // Offline / Standalone Demo Simulation

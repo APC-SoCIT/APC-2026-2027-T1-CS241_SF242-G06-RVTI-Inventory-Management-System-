@@ -24,7 +24,25 @@ def on_logout():
 
 
 @frappe.whitelist(allow_guest=True)
-def register_user(full_name, email, password, role="RVTI Employee"):
+def get_csrf():
+    """
+    Returns a valid CSRF token for the current session.
+    Callable by guests or authenticated users via GET/POST.
+    """
+    try:
+        from frappe.sessions import get_csrf_token
+        csrf = get_csrf_token()
+        frappe.db.commit()
+        return csrf
+    except Exception:
+        try:
+            return frappe.session.data.csrf_token or ""
+        except Exception:
+            return ""
+
+
+@frappe.whitelist(allow_guest=True)
+def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
     """
     Registers a new user in RVTI Inventory App.
     Assigns initial role (defaults to RVTI Employee).
@@ -41,10 +59,10 @@ def register_user(full_name, email, password, role="RVTI Employee"):
     if frappe.db.exists("User", email):
         frappe.throw(f"An account with email '{email}' already exists. Please log in.")
 
-    # Temporarily execute with system/admin privileges so Guest can register and assign roles
+    # Temporarily execute with system/admin privileges so Guest or non-Admin can register and assign roles
     original_user = frappe.session.user
     try:
-        if frappe.session.user == "Guest":
+        if frappe.session.user != "Administrator":
             frappe.set_user("Administrator")
 
         # Ensure role exists in database before user creation
