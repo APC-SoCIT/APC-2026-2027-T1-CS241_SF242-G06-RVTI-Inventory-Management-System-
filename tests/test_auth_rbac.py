@@ -116,6 +116,9 @@ class MockFrappe:
         return None
 
     def get_roles(self, user=None):
+        target = user or getattr(self.session, "user", None)
+        if target == "employee@rvti.com":
+            return ["RVTI Employee"]
         return ["Administrator", "RVTI Admin"]
 
     def log_error(self, title, message):
@@ -304,6 +307,53 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         re_user = mock_frappe.db.users["carlos.mendoza@rvti.com"]
         self.assertIn("RVTI Admin", [getattr(r, "role", r) for r in re_user.roles])
         print("  -> Exact same email re-registered successfully with role 'RVTI Admin' [PASS]")
+
+    # ── Test 9: RVTI Employee CANNOT Add Users ──
+    def test_09_employee_cannot_add_user(self):
+        print("\n[TEST 9] Testing that RVTI Employee cannot add users...")
+        mock_frappe.session.user = "employee@rvti.com"
+        with self.assertRaises(ValueError) as ctx:
+            register_user("New Person", "newperson@rvti.com", "Password123!", role="RVTI Employee")
+        self.assertIn("Only Admins can add new users", str(ctx.exception))
+        mock_frappe.session.user = "Administrator"
+        print("  -> Logged-in RVTI Employee correctly blocked from adding users [PASS]")
+
+    # ── Test 10: Guest Self-Registration Defaults to RVTI Employee ──
+    def test_10_guest_self_registration_always_defaults_to_employee(self):
+        print("\n[TEST 10] Testing guest self-registration defaults strictly to RVTI Employee...")
+        mock_frappe.session.user = "Guest"
+        # Guest attempts to self-register with role="RVTI Admin"
+        res = register_user("Guest Hacker", "hacker@rvti.com", "SecretPass123!", role="RVTI Admin")
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(res["role"], "RVTI Employee")
+        user = mock_frappe.db.users["hacker@rvti.com"]
+        user_roles = [getattr(r, "role", r) for r in user.roles]
+        self.assertIn("RVTI Employee", user_roles)
+        self.assertNotIn("RVTI Admin", user_roles)
+        mock_frappe.session.user = "Administrator"
+        print("  -> Guest self-registration strictly enforced role 'RVTI Employee' [PASS]")
+
+    # ── Test 11: RVTI Admin Automatically Granted System Manager (Default Administrator) ──
+    def test_11_rvti_admin_gets_system_manager_abilities(self):
+        print("\n[TEST 11] Testing that RVTI Admin receives System Manager (default Administrator abilities)...")
+        mock_frappe.session.user = "Administrator"
+        # 1. Register with RVTI Admin
+        res = register_user("Manager User", "manager@rvti.com", "ManagerPass123!", role="RVTI Admin")
+        self.assertEqual(res["status"], "success")
+        mgr_user = mock_frappe.db.users["manager@rvti.com"]
+        mgr_roles = [getattr(r, "role", r) for r in mgr_user.roles]
+        self.assertIn("RVTI Admin", mgr_roles)
+        self.assertIn("System Manager", mgr_roles)
+        print("  -> User with RVTI Admin automatically received 'System Manager' [PASS]")
+
+        # 2. Switch role via set_user_role to RVTI Admin
+        register_user("Juan Dela Cruz", "juan.delacruz@rvti.com", "Password123!", role="RVTI Employee")
+        set_user_role("juan.delacruz@rvti.com", "RVTI Admin")
+        juan = mock_frappe.db.users["juan.delacruz@rvti.com"]
+        juan_roles = [getattr(r, "role", r) for r in juan.roles]
+        self.assertIn("RVTI Admin", juan_roles)
+        self.assertIn("System Manager", juan_roles)
+        print("  -> Promoted RVTI Admin also received 'System Manager' via set_user_role [PASS]")
 
 
 if __name__ == '__main__':

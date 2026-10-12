@@ -1116,13 +1116,15 @@
           <!-- Table Card -->
           <main class="table-card">
             <div class="table-top-actions">
-              <button class="btn-add-user" onclick="openAddUserModal()">
+              {% if is_admin %}
+              <button class="btn-add-user" id="btnAddUserMain" onclick="openAddUserModal()">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
                 Add User
               </button>
+              {% endif %}
               <span class="user-list-caption">System Users Directory</span>
             </div>
             <div class="table-head">
@@ -1177,7 +1179,7 @@
     let masterRoles = [];
     let currentFilter = 'all';
     let currentUser = '{{ current_user or "" }}';
-    let isViewerAdmin = parseInt('{{ is_admin | default(1) }}') || 1;
+    let isViewerAdmin = {{ 1 if is_admin else 0 }};
     let activeModalUserEmail = null;
     let csrfToken = '{{ csrf_token or "" }}';
 
@@ -1333,7 +1335,13 @@
             allUsers = data.message.users;
             if (data.message.all_roles) masterRoles = data.message.all_roles;
             if (data.message.current_user) currentUser = data.message.current_user;
-            if (typeof data.message.is_admin === 'boolean') isViewerAdmin = data.message.is_admin;
+            if (typeof data.message.is_admin === 'boolean') {
+              isViewerAdmin = data.message.is_admin ? 1 : 0;
+            } else if (typeof data.message.is_admin === 'number') {
+              isViewerAdmin = data.message.is_admin;
+            }
+            const addBtn = document.getElementById('btnAddUserMain');
+            if (addBtn) addBtn.style.display = isViewerAdmin ? '' : 'none';
             if (data.message.csrf_token) {
               csrfToken = data.message.csrf_token;
               window.frappe = window.frappe || {};
@@ -1624,6 +1632,10 @@
 
     // ── Add User Modal Logic ─────────────────────────────────────
     function openAddUserModal() {
+      if (!isViewerAdmin) {
+        showToast('Permission denied. Only RVTI Admins can add new users.', 'error');
+        return;
+      }
       document.getElementById('addUserForm').reset();
       const select = document.getElementById('newUserRole');
       

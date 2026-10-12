@@ -44,8 +44,11 @@ def get_csrf():
 @frappe.whitelist(allow_guest=True)
 def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
     """
-    Registers a new user in RVTI Inventory App.
-    Assigns initial role (defaults to RVTI Employee).
+    Registers a new user in RVTI Inventory App:
+    - Public / guest self-registration: strictly defaults to role 'RVTI Employee'.
+    - Authenticated user adding another user: Only Admins can add new users (RVTI Employee cannot).
+    - When role is 'RVTI Admin', automatically grants 'System Manager' so the user has the
+      abilities of the default administrator in Frappe.
     """
     from frappe.utils.password import update_password
 
@@ -54,12 +57,22 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
 
     email = email.strip().lower()
     full_name = full_name.strip()
-    role = role.strip() if (role and str(role).strip()) else "RVTI Employee"
+
+    # Permission check based on caller
+    caller = frappe.session.user
+    if caller and caller not in ("Guest", ""):
+        # Logged-in user is attempting to add a user:
+        if not is_rvti_admin(caller):
+            frappe.throw("Not permitted. Only Admins can add new users.", frappe.PermissionError)
+        role = role.strip() if (role and str(role).strip()) else "RVTI Employee"
+    else:
+        # Public self-registration (guest): strictly enforce default role 'RVTI Employee'
+        role = "RVTI Employee"
 
     if frappe.db.exists("User", email):
         frappe.throw(f"An account with email '{email}' already exists. Please log in.")
 
-    # Temporarily execute with system/admin privileges so Guest or non-Admin can register and assign roles
+    # Temporarily execute with system/admin privileges so User and Roles can be inserted
     original_user = frappe.session.user
     try:
         if frappe.session.user != "Administrator":
@@ -83,6 +96,12 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
         user.enabled = 1
         user.user_type = "System User"
         user.append("roles", {"doctype": "Has Role", "role": role})
+
+        # Give RVTI Admin the abilities of default Administrator (System Manager)
+        if role == "RVTI Admin":
+            if not any(getattr(r, "role", r) == "System Manager" for r in user.roles):
+                user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
+
         user.insert(ignore_permissions=True)
 
         # Set password securely
@@ -103,10 +122,10 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
 def is_rvti_admin(user=None):
     if not user:
         user = frappe.session.user
-    if user == "Administrator":
+    if user in ("Administrator",):
         return True
     roles = frappe.get_roles(user)
-    return "RVTI Admin" in roles or "System Manager" in roles
+    return "RVTI Admin" in roles or "System Manager" in roles or "Administrator" in roles
 
 
 @frappe.whitelist()
@@ -208,6 +227,11 @@ def set_user_role(email, role):
     # Switch/replace the user's role with the selected role (preserving base 'All' role)
     user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
     user.append("roles", {"doctype": "Has Role", "role": role})
+
+    # Give RVTI Admin the abilities of default Administrator (System Manager)
+    if role == "RVTI Admin":
+        user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
+
     user.save(ignore_permissions=True)
     frappe.db.commit()
 
@@ -239,12 +263,16 @@ def remove_user_role(email, role):
         frappe.throw("You cannot remove your own role.")
 
     user = frappe.get_doc("User", email)
-    user.roles = [r for r in user.roles if r.role != role]
+    roles_to_remove = [role]
+    if role == "RVTI Admin":
+        roles_to_remove.append("System Manager")
+
+    user.roles = [r for r in user.roles if getattr(r, "role", r) not in roles_to_remove]
     user.save(ignore_permissions=True)
     frappe.db.commit()
 
     user.reload()
-    current_roles = [r.role for r in user.roles if r.role not in ["All", "Guest"]]
+    current_roles = [getattr(r, "role", r) for r in user.roles if getattr(r, "role", r) not in ["All", "Guest"]]
 
     return {
         "status": "success",
@@ -279,8 +307,14 @@ def update_user_roles(email, roles):
     valid_roles = frappe.get_all("Role", filters={"disabled": 0}, pluck="name")
     filtered_roles = [r for r in roles if r in valid_roles and r not in ["All", "Guest"]]
 
+    # Give RVTI Admin the abilities of default Administrator (System Manager)
+    if "RVTI Admin" in filtered_roles and "System Manager" not in filtered_roles:
+        filtered_roles.append("System Manager")
+    elif "RVTI Admin" not in filtered_roles and "System Manager" in filtered_roles:
+        filtered_roles = [r for r in filtered_roles if r != "System Manager"]
+
     user = frappe.get_doc("User", email)
-    user.roles = [r for r in user.roles if r.role == "All"]
+    user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
     for r in filtered_roles:
         user.append("roles", {"doctype": "Has Role", "role": r})
     user.save(ignore_permissions=True)
