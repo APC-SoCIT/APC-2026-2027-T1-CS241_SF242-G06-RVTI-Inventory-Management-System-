@@ -880,40 +880,32 @@
       btn.disabled = true;
 
       try {
-        const isFrappeEnvironment = window.frappe || window.location.origin.includes('8000') || window.location.origin.includes('github.dev');
-        
-        if (isFrappeEnvironment && window.location.protocol.startsWith('http')) {
-          const token = await getCsrfToken();
-          const headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          };
-          if (token) headers['X-Frappe-CSRF-Token'] = token;
+        const token = await getCsrfToken();
+        const headers = {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        if (token) headers['X-Frappe-CSRF-Token'] = token;
 
-          const response = await fetch('/api/method/login', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({ usr: user, pwd: pwd })
-          });
+        const response = await fetch('/api/method/login', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({ usr: user, pwd: pwd })
+        });
 
-          const data = await response.json();
-          if (response.ok && data.message === "Logged In") {
-            showToast("Authenticated successfully! Redirecting to RVTI Desk...", "success");
-            setTimeout(() => {
-              window.location.href = '/app';
-            }, 1000);
-            return;
-          } else {
-            const errorMsg = parseFrappeError(data, "Invalid credentials. Please verify your email and password.");
-            showToast(errorMsg, "error");
-          }
+        const data = await response.json();
+        if (response.ok && data.message === "Logged In") {
+          showToast("Authenticated successfully! Loading RVTI Dashboard...", "success");
+          setTimeout(() => {
+            window.location.href = '/rvti-roles';
+          }, 800);
+          return;
         } else {
-          // Offline / Standalone Demo Simulation
-          await new Promise(r => setTimeout(r, 1200));
-          showToast(`Demo sign-in verified for '${user}'. Connecting to Desk...`, "success");
+          const errorMsg = parseFrappeError(data, "Invalid credentials. Please verify your email and password.");
+          showToast(errorMsg, "error");
         }
       } catch (err) {
-        showToast("Sign-in simulated (Running in standalone demo mode).", "info");
+        showToast("Unable to connect to server. Please check your connection.", "error");
       } finally {
         btn.classList.remove('loading');
         btn.disabled = false;
@@ -943,55 +935,41 @@
       btn.disabled = true;
 
       try {
-        const isFrappeEnvironment = window.frappe || window.location.origin.includes('8000') || window.location.origin.includes('github.dev');
-        
-        if (isFrappeEnvironment && window.location.protocol.startsWith('http')) {
-          const token = await getCsrfToken();
-          const headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          };
-          if (token) headers['X-Frappe-CSRF-Token'] = token;
+        const token = await getCsrfToken();
+        const headers = {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        if (token) headers['X-Frappe-CSRF-Token'] = token;
 
-          const payload = {
-            full_name: fullName,
-            email: email,
-            password: pwd
-          };
-          if (token) payload.csrf_token = token;
+        const payload = {
+          full_name: fullName,
+          email: email,
+          password: pwd
+        };
+        if (token) payload.csrf_token = token;
 
-          const response = await fetch('/api/method/inventory_app.auth.register_user', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify(payload)
-          });
+        const response = await fetch('/api/method/inventory_app.auth.register_user', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
 
-          const result = await response.json();
-          if (response.ok && result.message && result.message.status === 'success') {
-            showToast("Account created successfully! Switching to sign-in...", "success");
-            document.getElementById('registerForm').reset();
-            setTimeout(() => {
-              switchTab('login');
-              document.getElementById('loginUser').value = email;
-            }, 1400);
-            return;
-          } else {
-            const errorMsg = parseFrappeError(result, "Registration failed.");
-            showToast(errorMsg, "error");
-          }
-        } else {
-          // Offline / Standalone Demo Simulation
-          await new Promise(r => setTimeout(r, 1400));
-          showToast(`Account for ${fullName} created successfully! You can now sign in.`, "success");
+        const result = await response.json();
+        if (response.ok && result.message && result.message.status === 'success') {
+          showToast("Account created successfully! Switching to sign-in...", "success");
           document.getElementById('registerForm').reset();
           setTimeout(() => {
             switchTab('login');
             document.getElementById('loginUser').value = email;
-          }, 1200);
+          }, 1400);
+          return;
+        } else {
+          const errorMsg = parseFrappeError(result, "Registration failed.");
+          showToast(errorMsg, "error");
         }
       } catch (err) {
-        showToast("Registration simulated! (Demo mode active)", "info");
-        setTimeout(() => switchTab('login'), 1200);
+        showToast("Unable to connect to server. Please check your connection.", "error");
       } finally {
         btn.classList.remove('loading');
         btn.disabled = false;
