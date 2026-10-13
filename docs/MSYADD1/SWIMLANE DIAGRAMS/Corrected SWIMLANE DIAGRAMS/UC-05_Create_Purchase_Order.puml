@@ -1,0 +1,63 @@
+@startuml UC-05_Create_Purchase_Order
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-05: Create Purchase Order
+
+|Head of Purchasing|
+start
+:Initiate Purchase Order\n(or triggered when stock below threshold);
+
+|RVTI Inventory Management System|
+:Detect items at or below minimum stock;
+
+|AI Assistant|
+:Analyze inventory and client needs;
+:Suggest required items, quantities, and supplier;
+
+if (Supplier available?) then (No)
+  :Mark supplier as missing;
+  |Head of Purchasing|
+  :Choose a supplier;
+  |AI Assistant|
+  :Prepare purchase order suggestion;
+else (Yes)
+  :Prepare purchase order suggestion;
+endif
+
+|RVTI Inventory Management System|
+:Display AI purchase order suggestion;
+
+|Head of Purchasing|
+repeat
+  :Review purchase order details;
+  if (Changes needed?) then (Yes)
+    :Edit purchase order\n(items, quantities, supplier);
+    |RVTI Inventory Management System|
+    :Display revised purchase order;
+    |Head of Purchasing|
+  else (No)
+  endif
+backward :Re-evaluate modifications;
+repeat while (Approve order?) is (No / Re-edit) not (Yes)
+
+|RVTI Inventory Management System|
+:Record purchase order as ordered;
+stop
+
+@enduml

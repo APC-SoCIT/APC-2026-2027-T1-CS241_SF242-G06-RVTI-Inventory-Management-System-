@@ -1,0 +1,50 @@
+@startuml UC-06_Generate_Sales_Invoice
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-06: Generate Sales Invoice (Finalized Sale)
+
+|Head of Sales / Head of Accounting|
+start
+:Select Generate Sales Invoice\nfor a finalized sale;
+
+repeat
+  :Select or confirm items sold\nand sale details;
+
+  |RVTI Inventory Management System|
+  :Check required inventory information;
+
+  if (Stock sufficient?) then (No)
+    :Block invoice generation\n(Signal insufficient stock);
+    |Head of Sales / Head of Accounting|
+    :Correct sale details;
+  else (Yes)
+    |Head of Sales / Head of Accounting|
+    :Confirm invoice details;
+  endif
+backward :Re-verify sale entries;
+repeat while (Stock sufficient?) is (No) not (Yes)
+
+|RVTI Inventory Management System|
+:Generate invoice using\ninvoice-numbering convention;
+:Record invoice;
+:Adjust inventory for outgoing stock;
+:Display invoice\n(Available to save or print);
+stop
+
+@enduml

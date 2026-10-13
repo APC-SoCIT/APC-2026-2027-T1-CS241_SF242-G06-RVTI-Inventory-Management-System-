@@ -1,0 +1,58 @@
+@startuml UC-01_Generate_Sales_Invoice
+
+' ── Compact yet spacious styling ──
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-01: Generate Sales Invoice
+
+|Head of Sales|
+start
+
+repeat :Select client order\nto invoice;
+  |RVTI Inventory Management System|
+  :Find client order;
+backward :Signal error;
+repeat while (Order\nfound?) is (No) not (Yes)
+
+:Display items, quantities,\nand prices;
+
+|Head of Sales|
+repeat :Review and confirm\ndetails;
+backward :Correct the order;
+repeat while (Are details\ncorrect?) is (No) not (Yes)
+
+|RVTI Inventory Management System|
+:Generate invoice with\nunique invoice number;
+
+if (Is item out\nof stock?) then (Yes)
+  :Warn Head of Sales;
+  |Head of Sales|
+  :Adjust invoice items\nor quantities;
+  note right
+    Loop back to
+    "Review and confirm details"
+  end note
+  detach
+else (No)
+  :Record invoice;
+  :Update inventory;
+  :Display invoice;
+  stop
+endif
+
+@enduml
