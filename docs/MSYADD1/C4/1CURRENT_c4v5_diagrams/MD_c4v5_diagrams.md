@@ -9,10 +9,11 @@
 
 ## What Changed in Version 5 (Key Architectural Refinements)
 
-1. **Level 4 is Harmonized (C4-Deployment Standard):**
-   - Standardized using `!include <C4/C4_Deployment>` to ensure **100% visual and syntactic harmony** across all four levels (Context, Container, Component, Deployment).
-   - Maps the physical and containerized deployment topology: Client Workstations, Ubuntu Linux Host, Docker Compose environment, internal container network, and port mappings (`8000`, `8001`, `6379`, `3306`).
-   - Completely avoids looking like an Entity Relationship Diagram (ERD) while preserving the identical C4 color palette, typography, and legend.
+1. **Level 4 is Now the Correct C4 Code Diagram:**
+   - Level 4 now uses **PlantUML Class Diagram** syntax (`@startuml` + `class` / `abstract class`) to display the actual Python code structure inside the Web Application Container.
+   - Shows all RVTI DocType classes (`RVTIItem`, `RVTIWarehouse`, `RVTISupplier`, `RVTICustomer`, `RVTIStockEntry`, `RVTIStockEntryItem`), their fields, and the `AuthModule` with all API functions.
+   - Inheritance from `frappe.model.document.Document` is explicitly shown, as is the composition (`RVTIStockEntry` ➜ `RVTIStockEntryItem`) and foreign-key associations.
+   - **Corrects the previous version** which incorrectly used `!include <C4/C4_Deployment>` for a Deployment View instead of the required Code-level class diagram.
 
 2. **Full PlantUML (`.puml`) Standardization:**
    - All diagrams are written in clean **PlantUML** format. You can copy/paste any diagram block directly into **draw.io** (*Arrange → Insert → Advanced → PlantUML...*) to view or visually edit!
@@ -183,57 +184,160 @@ Rel(report_mod, db, "SQL: Ledgers & reports")
 
 ---
 
-## Level 4 — Deployment Diagram (Infrastructure & Runtime Topology)
+## Level 4 — Code Diagram (Class-Level Design)
 **Rendered Image:** [`c4v5_level4.png`](c4v5_level4.png)
 
-![Level 4 — Deployment Diagram](c4v5_level4.png)
+![Level 4 — Code Diagram](c4v5_level4.png)
 
-Level 4 illustrates the concrete physical and virtual deployment topology of the RVTI system, adhering to standard C4 deployment syntax (`!include <C4/C4_Deployment>`). It maintains the exact same visual design language, color scheme, and typography as Levels 1, 2, and 3, eliminating any outlier formatting or confusion with database Entity Relationship Diagrams (ERDs).
+Level 4 is the **Code Diagram** — it zooms into the internal Python classes and functions of the **Web Application Container**, showing the actual class definitions, attributes, methods, and relationships that implement the RVTI Inventory Management System. All classes are sourced directly from the live codebase under `inventory_app/inventory_app/`.
 
-### 🧒 Plain-English Explanation (Infrastructure & Deployment Architecture)
-1. **Client Tier:** Corporate workstations running Google Chrome, Microsoft Edge, or Mozilla Firefox connect securely via HTTPS on Port 8000.
-2. **Server Host:** An on-premise or cloud Linux host (Ubuntu Linux 22.04 LTS) running the Docker Compose container engine.
-3. **Containerized Services:** 
-   - **Web Application Container:** Hosts Frappe Framework v15, REST endpoints, and UI views (Port 8000 exposed).
-   - **AI Service Container:** Isolated Python FastAPI microservice (Port 8001 internal).
-   - **Cache & Task Queue:** Redis 7 managing user sessions and asynchronous task dispatching (Port 6379 internal).
-   - **Background Worker:** Frappe Worker consumer executing background report generation.
-   - **Relational Database:** MariaDB 10.6 persisting all transactional tables and audit records (Port 3306 internal).
+### 📐 Plain-English Explanation (Code-Level Architecture)
+1. **`Document` (Frappe Base Class):** All RVTI DocType classes inherit from `frappe.model.document.Document`, which provides ORM capabilities (`insert()`, `save()`, `delete()`, `reload()`) and DB access (`frappe.db`).
+2. **`RVTIItem`:** Represents a tire/material in the catalog. Holds `item_code`, `item_name`, `category`, `sku`, `unit`, `unit_price`, `current_stock`, `reorder_level`, `status`, and a foreign-key link to `RVTIWarehouse`.
+3. **`RVTIWarehouse`:** Represents a physical storage location. Holds `warehouse_name`, `location`, `capacity`, and `capacity_unit`.
+4. **`RVTISupplier`:** Represents a vendor. Holds `supplier_name`, `contact_person`, `email`, `phone`, `address`, `payment_terms`, and `tax_id`.
+5. **`RVTICustomer`:** Represents a buyer. Holds `customer_name`, `contact_person`, `email`, `phone`, `billing_address`, `shipping_address`, and `notes`.
+6. **`RVTIStockEntry`:** Represents an inventory movement (Receipt / Dispatch / Transfer / Adjustment). Links to `RVTISupplier` and `RVTICustomer` conditionally, and holds a child table of `RVTIStockEntryItem` rows.
+7. **`RVTIStockEntryItem`:** Child table row inside `RVTIStockEntry`. Links to `RVTIItem` and `RVTIWarehouse` (from/to), carrying `qty`, `unit_price`, and `total_value`.
+8. **`AuthModule` (auth.py):** A module-level service (not a class) containing whitelisted API functions: `register_user()`, `get_rvti_users()`, `set_user_role()`, `update_user_roles()`, `remove_user_role()`, `delete_user()`, `is_rvti_admin()`, `on_login()`, `on_logout()`, and `get_csrf()`.
 
 ```plantuml
 @startuml c4v5_level4
-!include <C4/C4_Deployment>
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam classFontSize 13
+skinparam classFontStyle bold
+skinparam classBackgroundColor #dae8fc
+skinparam classBorderColor #6c8ebf
+skinparam classHeaderBackgroundColor #6c8ebf
+skinparam classHeaderFontColor #ffffff
+skinparam arrowColor #444444
+skinparam ArrowFontSize 11
+skinparam linetype ortho
 
-LAYOUT_WITH_LEGEND()
+title C4 Level 4 — Code Diagram\nWeb Application Container (inventory_app / Python)
 
-title Deployment Diagram - RVTI Inventory Management System
-
-Deployment_Node(office, "RVTI Head Office & Workstations", "Enterprise LAN") {
-    Deployment_Node(client_pc, "Client Workstation", "Windows 10 / 11") {
-        Container(browser, "Web Browser", "Chrome / Edge / Firefox", "User interface for Head of Purchasing, Warehousing Officer, Head of Sales, and Head of Accounting.")
+package "frappe.model" <<Framework>> {
+    abstract class Document {
+        +name : str
+        +owner : str
+        +creation : datetime
+        +modified : datetime
+        +modified_by : str
+        --
+        +insert(ignore_permissions) : void
+        +save(ignore_permissions) : void
+        +delete() : void
+        +reload() : void
+        +append(field, row) : void
+        +get_doc(doctype, name) : Document
     }
 }
 
-Deployment_Node(server_host, "RVTI Server Infrastructure", "Ubuntu Linux 22.04 LTS") {
-    Deployment_Node(docker, "Docker Runtime Environment", "Docker Compose v2.x") {
-        Container(web, "Web Application Container", "Frappe Framework v15 / Python / JS", "Delivers dynamic role workspaces, procurement workflows, and REST endpoints. Exposed Port 8000.")
-        Container(ai_svc, "AI Service Container", "Python FastAPI / Uvicorn", "Advisory microservice executing duplicate PO matching and restock forecasting. Internal Port 8001.")
-        ContainerDb(redis, "Cache & Task Queue", "Redis 7", "In-memory session storage and asynchronous job message queue. Internal Port 6379.")
-        Container(worker, "Background Worker", "Frappe Worker Process", "Consumes asynchronous jobs from Redis queue for scheduled report compilation and alerts.")
-        ContainerDb(db, "Relational Database", "MariaDB 10.6", "Centralized persistence for items, purchase orders, invoices, users, and audit logs. Internal Port 3306.")
+package "rvti_inventory_app.doctype" <<Module>> {
+
+    class RVTIItem {
+        +item_code : str  <<PK, unique>>
+        +item_name : str
+        +category : str  <<Aggregates|Fluids|Synthetic|Other>>
+        +sku : str
+        +unit : str  <<kg|m³|L|pcs|bags|tons>>
+        +unit_price : float  <<Currency>>
+        +current_stock : float
+        +reorder_level : float
+        +status : str  <<In Stock|Low Stock|Out of Stock|In Transit>>
+        +description : str
+        +warehouse : str  <<FK → RVTIWarehouse>>
+    }
+
+    class RVTIWarehouse {
+        +warehouse_name : str  <<PK>>
+        +location : str
+        +capacity : float
+        +capacity_unit : str  <<m³|tons|pcs|bags>>
+    }
+
+    class RVTISupplier {
+        +supplier_name : str  <<PK>>
+        +contact_person : str
+        +email : str
+        +phone : str
+        +address : str
+        +payment_terms : str  <<COD|15|30|45|60 Days>>
+        +tax_id : str
+    }
+
+    class RVTICustomer {
+        +customer_name : str  <<PK>>
+        +contact_person : str
+        +email : str
+        +phone : str
+        +billing_address : str
+        +shipping_address : str
+        +notes : str
+    }
+
+    class RVTIStockEntry {
+        +naming_series : str
+        +entry_type : str  <<Receipt|Dispatch|Transfer|Adjustment>>
+        +posting_date : date
+        +supplier : str  <<FK → RVTISupplier, shown on Receipt>>
+        +customer : str  <<FK → RVTICustomer, shown on Dispatch>>
+        +reference_doc : str
+        +total_qty : float  <<read-only>>
+        +total_value : float  <<read-only>>
+        +status : str  <<Draft|Submitted|Cancelled>>
+        +remarks : str
+        +items : list  <<Table: RVTIStockEntryItem>>
+    }
+
+    class RVTIStockEntryItem {
+        +item : str  <<FK → RVTIItem>>
+        +item_name : str  <<fetched from RVTIItem>>
+        +qty : float
+        +unit : str  <<fetched from RVTIItem>>
+        +from_warehouse : str  <<FK → RVTIWarehouse>>
+        +to_warehouse : str  <<FK → RVTIWarehouse>>
+        +unit_price : float  <<fetched from RVTIItem>>
+        +total_value : float  <<read-only>>
     }
 }
 
-' External User Access
-Rel(browser, web, "Accesses system dashboards and APIs", "HTTPS: 8000")
+package "inventory_app" <<Module>> {
+    class AuthModule <<module: auth.py>> {
+        --
+        +on_login(login_manager) : void
+        +on_logout() : void
+        +get_csrf() : str  <<whitelist, allow_guest>>
+        +register_user(full_name, email, password, role) : dict  <<whitelist, allow_guest>>
+        +is_rvti_admin(user) : bool
+        +get_rvti_users() : dict  <<whitelist>>
+        +set_user_role(email, role) : dict  <<whitelist>>
+        +remove_user_role(email, role) : dict  <<whitelist>>
+        +update_user_roles(email, roles) : dict  <<whitelist>>
+        +delete_user(email) : dict  <<whitelist>>
+    }
+}
 
-' Internal Container Communication
-Rel(web, ai_svc, "Requests advisory recommendations", "REST / HTTP: 8001")
-Rel(web, redis, "Caches sessions and enqueues jobs", "TCP: 6379")
-Rel(redis, worker, "Dispatches background tasks", "TCP: 6379")
-Rel(worker, db, "Stores compiled reports", "SQL: 3306")
-Rel(web, db, "Reads and writes transactional records", "SQL: 3306")
-Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
+' Inheritance from Frappe Document base class
+Document <|-- RVTIItem
+Document <|-- RVTIWarehouse
+Document <|-- RVTISupplier
+Document <|-- RVTICustomer
+Document <|-- RVTIStockEntry
+Document <|-- RVTIStockEntryItem
+
+' Associations (foreign-key style relationships)
+RVTIItem "*" --> "1" RVTIWarehouse : stored in >
+RVTIStockEntry "*" --> "0..1" RVTISupplier : received from >
+RVTIStockEntry "*" --> "0..1" RVTICustomer : dispatched to >
+RVTIStockEntry "1" *-- "1..*" RVTIStockEntryItem : contains >
+RVTIStockEntryItem "*" --> "1" RVTIItem : references >
+RVTIStockEntryItem "*" --> "0..1" RVTIWarehouse : from_warehouse >
+RVTIStockEntryItem "*" --> "0..1" RVTIWarehouse : to_warehouse >
+
+' AuthModule uses Frappe User API
+AuthModule ..> Document : uses frappe.get_doc(User) >
 
 @enduml
 ```
@@ -242,14 +346,14 @@ Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
 
 ## Actor–Module & Swimlane Traceability Matrix
 
-| Swimlane ID & Process | Primary Actor | C4 Level 3 Component | C4 Level 4 Deployment Target |
+| Swimlane ID & Process | Primary Actor | C4 Level 3 Component | C4 Level 4 Code Class |
 |:---|:---|:---|:---|
-| **01. Manage Users** | System Administrator | User & Access Control Module | `Web App Container` (Port 8000) & `MariaDB` (Port 3306) |
-| **02. Acknowledge GRN** | Warehousing Officer | Receiving & GRN Module | `Web App Container` & `MariaDB` |
-| **03. Manage Inventory** | Head of Purchasing / Warehousing | Inventory & Warehouse Module | `Web App Container` & `MariaDB` |
-| **04. Create Purchase Order** | Head of Purchasing | Procurement & PO Module + AI Connector | `Web App Container` & `AI Service Container` (Port 8001) |
-| **05. Generate Sales Invoice** | Head of Sales | Sales Invoicing Module | `Web App Container` & `MariaDB` |
-| **06. Manage Reports** | Head of Accounting | Stock Analysis & Reporting Module | `Web App Container`, `Redis` (Port 6379), `Background Worker`, & `MariaDB` |
+| **01. Manage Users** | System Administrator | User Management & Auth Module | `AuthModule` — `register_user()`, `set_user_role()`, `delete_user()` |
+| **02. Acknowledge GRN** | Warehousing Officer | Goods Receipt Note (GRN) Module | `RVTIStockEntry` (entry_type = Receipt) + `RVTIStockEntryItem` |
+| **03. Manage Inventory** | Head of Purchasing / Warehousing | Inventory Management Module | `RVTIItem`, `RVTIWarehouse` |
+| **04. Create Purchase Order** | Head of Purchasing | Purchase Order Module + AI Connector | `RVTIStockEntry` (entry_type = Receipt) + `RVTISupplier` |
+| **05. Generate Sales Invoice** | Head of Sales | Sales Invoicing Module | `RVTIStockEntry` (entry_type = Dispatch) + `RVTICustomer` + `RVTIItem` |
+| **06. Manage Reports** | Head of Accounting | Reporting & Valuation Module | `RVTIItem` (current_stock, unit_price), `RVTIStockEntry`, `RVTIStockEntryItem` |
 
 ---
 
@@ -271,56 +375,40 @@ Rel(ai_svc, db, "Reads historical training data (Read-only)", "SQL: 3306")
 | [`c4v5_level1.png`](c4v5_level1.png) | PNG Image | Level 1: System Context Diagram |
 | [`c4v5_level2.png`](c4v5_level2.png) | PNG Image | Level 2: Container Diagram |
 | [`c4v5_level3.png`](c4v5_level3.png) | PNG Image | Level 3: Component Diagram |
-| [`c4v5_level4.png`](c4v5_level4.png) | PNG Image | Level 4: Deployment Diagram |
+| [`c4v5_level4.png`](c4v5_level4.png) | PNG Image | Level 4: Code Diagram (UML Class Diagram — Python classes & `auth.py` functions) |
 
 ---
 
-## Detailed Level 4 Deployment & Defense Breakdown
+## Detailed Level 4 Code & Defense Breakdown
 
-### 1. Two Main Physical Environments (Nodes)
+### 1. Class Hierarchy
 
-#### A. Client Environment: **RVTI Head Office & Workstations** *(Enterprise LAN)*
-* **Hardware/OS:** Client Workstations running **Windows 10 / 11**.
-* **Software:** Modern Web Browsers (**Chrome / Edge / Firefox**).
-* **Who uses it:** All 4 internal roles (*Head of Purchasing, Warehousing Officer, Head of Sales, Head of Accounting*).
-* **Connection:** Reaches the server over the office LAN using secure **`HTTPS` on Port 8000**.
+All RVTI DocType classes inherit from **`frappe.model.document.Document`**, the Frappe ORM base class. This gives every class built-in `insert()`, `save()`, `delete()`, and `reload()` methods for database persistence.
 
-#### B. Server Environment: **RVTI Server Infrastructure** *(Ubuntu Linux 22.04 LTS)*
-Runs a **Docker Runtime Environment (Docker Compose v2.x)** managing **5 isolated containers**:
-
-1. **Web Application Container** *(Frappe Framework v15 / Python / JS)*
-   * Hosts dynamic role workspaces, procurement forms, and REST endpoints.
-   * **The only container exposed to users** (Published on **Port 8000**).
-2. **AI Service Container** *(Python FastAPI / Uvicorn)*
-   * Isolated microservice running duplicate PO matching and restock forecasting.
-   * Runs internally on **Port 8001**.
-3. **Cache & Task Queue** *(Redis 7)*
-   * In-memory storage for user login sessions and message queues for async tasks.
-   * Runs internally on **Port 6379**.
-4. **Background Worker** *(Frappe Worker Process)*
-   * Pulls heavy background jobs from Redis (e.g., compiling large PAS 2 valuation reports without freezing the web UI).
-5. **Relational Database** *(MariaDB 10.6)*
-   * Central database persisting tire items, purchase orders, sales invoices, users, and immutable audit logs.
-   * Runs internally on **Port 3306**.
+| Class | File | Role |
+| :--- | :--- | :--- |
+| `RVTIItem` | `doctype/rvti_item/rvti_item.py` | Tire/material catalog entry |
+| `RVTIWarehouse` | `doctype/rvti_warehouse/rvti_warehouse.py` | Physical storage location |
+| `RVTISupplier` | `doctype/rvti_supplier/rvti_supplier.py` | Vendor / procurement partner |
+| `RVTICustomer` | `doctype/rvti_customer/rvti_customer.py` | Buyer / sales partner |
+| `RVTIStockEntry` | `doctype/rvti_stock_entry/rvti_stock_entry.py` | Inventory movement (parent) |
+| `RVTIStockEntryItem` | `doctype/rvti_stock_entry_item/` | Line-item row inside a stock entry |
+| `AuthModule` | `auth.py` | Module-level API functions for user management |
 
 ---
 
-### 2. Network Protocols & Port Connections
+### 2. Key Relationships
 
-| Source | Target | Protocol & Port | Purpose |
-| :--- | :--- | :--- | :--- |
-| **Client Browsers** | **Web Application** | `HTTPS : 8000` | End users accessing screens & forms |
-| **Web Application** | **AI Service** | `REST / HTTP : 8001` | Sending draft orders for duplicate & restock checks |
-| **Web Application** | **Redis** | `TCP : 6379` | Storing session keys and queuing background tasks |
-| **Redis** | **Background Worker** | `TCP : 6379` | Dispatching scheduled jobs to the worker |
-| **Background Worker** | **MariaDB** | `SQL : 3306` | Saving completed report batches into the database |
-| **Web Application** | **MariaDB** | `SQL : 3306` | Reading and writing all live ERP transactions |
-| **AI Service** | **MariaDB** | `SQL : 3306` | Read-only access to historical sales & order data |
+* **Composition:** `RVTIStockEntry` *has many* `RVTIStockEntryItem` rows (child table). If the entry is deleted, all items are deleted too.
+* **Association:** `RVTIItem` links to one `RVTIWarehouse` (where it is stored).
+* **Conditional Links:** `RVTIStockEntry.supplier` is only filled on `entry_type = Receipt`; `customer` is only filled on `entry_type = Dispatch`.
+* **Fetch Fields:** `RVTIStockEntryItem.item_name`, `unit`, and `unit_price` are automatically fetched from the linked `RVTIItem` — no manual entry needed.
 
 ---
 
 ### 3. Key Points to Highlight in Your Defense
-* **Network Security / Isolation:** Only Port 8000 is open to users. MariaDB (3306), Redis (6379), and AI Service (8001) are sealed inside the internal Docker network.
-* **Non-blocking Performance:** Redis and Background Worker ensure heavy reporting calculations never slow down the live cashier or purchasing screens.
-* **100% C4 Visual Harmony:** It uses the official C4 Deployment standard (`!include <C4/C4_Deployment>`), so it has the **exact same color palette, borders, fonts, and legend** as Levels 1, 2, and 3.
+* **C4 Level 4 = Code Diagram:** This level zooms into the *source code* structure (classes, attributes, methods, relationships), not infrastructure.
+* **Real Classes:** All classes shown exist verbatim in `inventory_app/inventory_app/rvti_inventory_app/doctype/`.
+* **AuthModule:** `auth.py` is not a class but a Python module exposing whitelisted REST API functions for user management (login, registration, RBAC, deletion).
+* **Inheritance from `Document`:** Frappe's `Document` ORM base class provides all CRUD methods, meaning the subclasses themselves only need to declare fields (and optionally override lifecycle hooks like `before_save` or `on_submit`).
 
