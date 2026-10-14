@@ -1,0 +1,51 @@
+@startuml UC-02_Acknowledge_GRN
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-02: Acknowledge GRN (Goods Received Note)
+
+|Head of Purchasing|
+start
+:Delivered goods arrive\nmatching an existing PO;
+:Select Acknowledge GRN;
+
+|RVTI Inventory Management System|
+:Display related purchase order\nand delivered-item details;
+
+|Head of Purchasing|
+:Check delivered items and quantities\nagainst purchase order;
+
+if (Delivered items match PO?) then (No)
+  |RVTI Inventory Management System|
+  :Flag discrepancy for review\nbefore acknowledgment;
+  |Head of Purchasing|
+  :Resolve or confirm discrepancy note;
+else (Yes)
+endif
+
+:Confirm accepted quantities;
+
+|RVTI Inventory Management System|
+:Save Goods Received Note (GRN)\nand discrepancy details;
+:Link GRN to purchase order;
+:Record acknowledgment timestamp for audit;
+:Update inventory records for accepted quantities;
+:Display GRN confirmation\nand updated stock balances;
+stop
+
+@enduml

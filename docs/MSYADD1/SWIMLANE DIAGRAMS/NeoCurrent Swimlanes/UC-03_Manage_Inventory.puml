@@ -1,0 +1,88 @@
+@startuml UC-03_Manage_Inventory
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-03: Manage Inventory
+
+|Head of Purchasing / Warehousing Officer|
+start
+:Select Manage Inventory;
+
+|RVTI Inventory Management System|
+:Display inventory records and stock balances;
+
+|Head of Purchasing / Warehousing Officer|
+if (Action type?) then (Receive delivered goods\n[<<include>> UC-02])
+  :Perform <<include>> UC-02: Acknowledge GRN\n(Check items vs PO, resolve discrepancy if any);
+  |RVTI Inventory Management System|
+  :Update inventory stock balance\nfor accepted quantities;
+  :Display updated inventory records\nand GRN confirmation;
+  stop
+
+else (Add, Edit, or Delete inventory item)
+  |Head of Purchasing / Warehousing Officer|
+  repeat
+    :Select Add, Edit, or Delete;\nEnter or modify inventory details;
+    |RVTI Inventory Management System|
+    :Validate submitted entry;
+    if (Information missing or invalid?) then (Yes)
+      :Display validation prompt;
+      |Head of Purchasing / Warehousing Officer|
+      :Correct inventory information;
+    else (No)
+    endif
+  backward :Review entered details;
+  repeat while (Information valid?) is (No) not (Yes)
+
+  |AI Assistant|
+  :Evaluate inventory entries;\nCheck for reorder threshold or duplicate flags;
+
+  |RVTI Inventory Management System|
+  :Display AI advisory flags;
+
+  |Head of Purchasing / Warehousing Officer|
+  if (AI flag requires a change?) then (Yes)
+    :Review suggested change;\nDecide to confirm or reject;
+    |RVTI Inventory Management System|
+    if (Confirm suggested change?) then (Yes)
+      :Apply human-approved change;
+    else (No)
+      :Do not apply AI-suggested change;
+    endif
+  else (No)
+    |Head of Purchasing / Warehousing Officer|
+    :Continue with entered changes;
+  endif
+
+  |RVTI Inventory Management System|
+  :Save approved inventory changes centrally;
+
+  if (Stock at or below reorder threshold?) then (Yes)
+    :Flag low stock reorder condition;
+    note right
+      Trigger extension:
+      <<extend>> UC-04: Create Purchase Order
+    end note
+  else (No)
+  endif
+
+  :Display updated inventory records\nand stock balance;
+  stop
+endif
+
+@enduml

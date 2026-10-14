@@ -1,0 +1,68 @@
+@startuml UC-01_Manage_User
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #444444
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #F8F8F8
+skinparam ActivityRoundCorner 10
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #555555
+skinparam PartitionBorderColor #555555
+skinparam swimlaneTitleFontSize 13
+skinparam swimlaneTitleFontStyle bold
+skinparam ActivityDiamondFontSize 10
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #CCCCCC
+
+title UC-01: Manage User
+
+|Authorized User\n(HP / HS / HA / WO)|
+start
+:Choose Login or Register;
+
+|RVTI Inventory Management System|
+:Request required credentials\nor registration details;
+
+|Authorized User\n(HP / HS / HA / WO)|
+repeat
+  :Enter required credentials\nor registration details;
+  |RVTI Inventory Management System|
+  :Validate submitted information;
+  if (Information missing or invalid?) then (Yes)
+    :Deny access or display validation prompt;
+    |Authorized User\n(HP / HS / HA / WO)|
+    :Correct entered details;
+  else (No)
+  endif
+backward :Re-verify input;
+repeat while (Information valid?) is (No) not (Yes)
+
+|RVTI Inventory Management System|
+if (Registration matches existing account?) then (Yes)
+  :Signal duplicate account error;\nPrompt user to correct details;
+  |Authorized User\n(HP / HS / HA / WO)|
+  :Correct registration details;
+  |RVTI Inventory Management System|
+  :Store new authorized account (enforce RBAC);
+else (No)
+  |RVTI Inventory Management System|
+  :Grant access to authorized modules\nor store new account (enforce RBAC);
+endif
+
+|RVTI Inventory Management System|
+:Display role dashboard\nor account confirmation;
+
+|Authorized User\n(HP / HS / HA / WO)|
+if (User logs out or session times out?) then (Yes)
+  |RVTI Inventory Management System|
+  :Terminate active session;\nClear cached session data;
+  :Return user to login page;
+  stop
+else (No - Session remains active)
+  stop
+endif
+
+@enduml
