@@ -1,0 +1,227 @@
+{
+ "name": "RVTI AI Recommendation",
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "module": "RVTI Inventory App",
+ "doctype": "DocType",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "RVTI-AIR-.YYYY.-.####",
+   "reqd": 1
+  },
+  {
+   "fieldname": "project_type",
+   "fieldtype": "Select",
+   "label": "Project Type",
+   "options": "Foundation / Footing\nStructural Framing\nMasonry / Blockwork\nWaterproofing\nFlooring / Tiling\nRoofing\nPlumbing Rough-In\nElectrical Rough-In\nPainting / Finishing\nRoad / Pavement\nGeneral Construction\nCustom",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "project_description",
+   "fieldtype": "Small Text",
+   "label": "Project Description",
+   "description": "Brief description of the project scope or jobsite requirements."
+  },
+  {
+   "fieldname": "col_params",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "area_sqm",
+   "fieldtype": "Float",
+   "label": "Area (sq. meters)",
+   "description": "Estimated project area in square meters. Used by AI for quantity calculations."
+  },
+  {
+   "fieldname": "volume_cum",
+   "fieldtype": "Float",
+   "label": "Volume (cu. meters)",
+   "description": "Estimated concrete or fill volume. Used for aggregate and cement calculations."
+  },
+  {
+   "fieldname": "length_m",
+   "fieldtype": "Float",
+   "label": "Length (meters)",
+   "description": "Linear measurement for piping, wiring, or road projects."
+  },
+  {
+   "fieldname": "category_filter",
+   "fieldtype": "Select",
+   "label": "Material Category Filter",
+   "options": "\nAggregates\nFluids\nSynthetic Materials\nOther",
+   "description": "Optionally limit suggestions to a specific material category."
+  },
+  {
+   "fieldname": "sec_items",
+   "fieldtype": "Section Break",
+   "label": "Recommended Materials"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Material Lines",
+   "options": "RVTI AI Recommendation Item"
+  },
+  {
+   "fieldname": "sec_summary",
+   "fieldtype": "Section Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "total_items",
+   "fieldtype": "Int",
+   "label": "Total Line Items",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_estimated_cost",
+   "fieldtype": "Currency",
+   "label": "Total Estimated Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "items_in_stock",
+   "fieldtype": "Int",
+   "label": "Items In Stock",
+   "read_only": 1
+  },
+  {
+   "fieldname": "items_shortage",
+   "fieldtype": "Int",
+   "label": "Items With Shortage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nPending Review\nApproved\nPartially Approved\nRejected\nExecuted",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested By",
+   "options": "User",
+   "default": "__user",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_date",
+   "fieldtype": "Datetime",
+   "label": "Review Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_remarks",
+   "fieldtype": "Small Text",
+   "label": "Review Remarks"
+  },
+  {
+   "fieldname": "sec_ai_meta",
+   "fieldtype": "Section Break",
+   "label": "AI Metadata",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ai_confidence",
+   "fieldtype": "Percent",
+   "label": "AI Confidence Score",
+   "read_only": 1,
+   "description": "Overall confidence that the recommendation matches the project scope."
+  },
+  {
+   "fieldname": "ai_model_version",
+   "fieldtype": "Data",
+   "label": "AI Model Version",
+   "read_only": 1,
+   "default": "rvti-recommender-v1"
+  },
+  {
+   "fieldname": "ai_generation_time_ms",
+   "fieldtype": "Int",
+   "label": "Generation Time (ms)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_ai_meta2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "duplicate_po_warning",
+   "fieldtype": "Check",
+   "label": "Duplicate PO Warning",
+   "read_only": 1,
+   "description": "Flagged if similar items were ordered from the same supplier within the last 14 days."
+  },
+  {
+   "fieldname": "duplicate_po_details",
+   "fieldtype": "Small Text",
+   "label": "Duplicate PO Details",
+   "read_only": 1,
+   "depends_on": "eval:doc.duplicate_po_warning"
+  },
+  {
+   "fieldname": "low_stock_alerts",
+   "fieldtype": "Small Text",
+   "label": "Low Stock Alerts",
+   "read_only": 1,
+   "description": "Items that triggered low-stock reorder threshold warnings."
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Employee",
+   "write": 1
+  }
+ ],
+ "creation": "2026-11-16 00:00:00.000000",
+ "modified": "2026-11-16 00:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "engine": "InnoDB",
+ "links": [],
+ "actions": [],
+ "states": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}
+
