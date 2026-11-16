@@ -14,6 +14,16 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "warehouse_type",
+   "fieldtype": "Select",
+   "label": "Warehouse Type",
+   "options": "Main Warehouse\nYard A\nTransit\nJobsite Stock",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_filter": 1,
+   "description": "Classifies this warehouse's operational role in the RVTI supply chain."
+  },
+  {
    "fieldname": "location",
    "fieldtype": "Data",
    "label": "Location",
@@ -22,6 +32,13 @@
   {
    "fieldname": "col1",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_transit",
+   "fieldtype": "Check",
+   "label": "Is Transit Warehouse",
+   "default": "0",
+   "description": "Items in this warehouse are considered in-transit and do not count toward committed on-hand stock."
   },
   {
    "fieldname": "capacity",
@@ -57,7 +74,7 @@
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-09-27 00:00:00.000000",
+ "modified": "2026-11-16 09:40:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",
