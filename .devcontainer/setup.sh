@@ -125,6 +125,10 @@ fi
 
 bench --site mysite.localhost migrate
 bench --site mysite.localhost clear-cache
+
+echo "==> Seeding RVTI sample data (warehouses, suppliers, customers, items)..."
+bench --site mysite.localhost execute inventory_app.seed.run_full_seed
+
 bench build --app inventory_app || true
 
 echo "==================================================================="
