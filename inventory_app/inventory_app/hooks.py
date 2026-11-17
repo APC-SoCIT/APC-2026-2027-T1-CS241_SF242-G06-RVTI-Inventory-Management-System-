@@ -39,7 +39,23 @@ app_include_js = "/assets/inventory_app/js/desk.js"
 
 
 
-# ── Scheduler (uncomment when adding AI) ─────────────────────────
-# scheduler_events = {
-#     "daily": ["inventory_app.ai.review_queue.process_pending_reviews"],
-# }
+# ── AI Intelligence Layer — Whitelisted API Methods ──────────────
+# These are callable from Frappe Desk JS via frappe.call()
+# No explicit registration needed — @frappe.whitelist() in each module
+# handles it. Listed here for documentation:
+#
+#   inventory_app.ai.material_recommender.suggest_materials
+#   inventory_app.ai.material_recommender.get_project_types
+#   inventory_app.ai.hitl_controller.approve_recommendation
+#   inventory_app.ai.hitl_controller.reject_recommendation
+#   inventory_app.ai.hitl_controller.update_recommendation_item
+#   inventory_app.ai.duplicate_po_detector.check_duplicate_po
+#   inventory_app.ai.low_stock_alert.get_low_stock_items
+#   inventory_app.ai.low_stock_alert.get_low_stock_summary
+
+# ── Scheduler — Low Stock Daily Alert ────────────────────────────
+scheduler_events = {
+    "daily": [
+        "inventory_app.ai.low_stock_alert.get_low_stock_items",
+    ],
+}
