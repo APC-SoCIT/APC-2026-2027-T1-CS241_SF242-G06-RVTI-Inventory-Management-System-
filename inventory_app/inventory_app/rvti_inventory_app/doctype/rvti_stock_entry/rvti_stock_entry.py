@@ -131,15 +131,30 @@ class RVTIStockEntry(Document):
     def _apply_material_issue(self):
         """
         Material Issue — Outflow to a project or customer.
-        For each item row: verify sufficient stock, then deduct.
+        For each item row: verify sufficient stock in the specific
+        source warehouse, then deduct from aggregate.
         """
+        from inventory_app.stock_utils import get_warehouse_qty
+
         for row in self.items:
             item_doc = frappe.get_doc("RVTI Item", row.item)
-            available = item_doc.current_stock or 0.0
 
+            # Per-warehouse availability check
+            wh_qty = get_warehouse_qty(row.item, row.from_warehouse)
+            if wh_qty < row.qty:
+                frappe.throw(
+                    _("Row {0}: Insufficient stock for {1} in {2}. "
+                      "Available in warehouse: {3}, Requested: {4}").format(
+                        row.idx, item_doc.item_name, row.from_warehouse,
+                        wh_qty, row.qty
+                    )
+                )
+
+            # Also check aggregate (safety net)
+            available = item_doc.current_stock or 0.0
             if available < row.qty:
                 frappe.throw(
-                    _("Row {0}: Insufficient stock for {1}. "
+                    _("Row {0}: Insufficient total stock for {1}. "
                       "Available: {2}, Requested: {3}").format(
                         row.idx, item_doc.item_name, available, row.qty
                     )
@@ -151,26 +166,23 @@ class RVTIStockEntry(Document):
     def _apply_stock_transfer(self):
         """
         Stock Transfer — Move items between two RVTI warehouses.
-        Deducts from source, adds to destination.
-        The net current_stock on the item master stays the same
-        (since it's an aggregate total), but we still validate
-        that the source warehouse has enough stock via a ledger check.
-
-        Note: Since current_stock on RVTI Item is an aggregate total
-        across all warehouses, a transfer does NOT change it.
-        The per-warehouse breakdown is handled by the Stock Balance
-        query in Step 4. Here we just validate the transfer is sane.
+        Validates that the source warehouse has sufficient per-warehouse
+        stock. The aggregate current_stock on the item master stays
+        unchanged (same total, different location).
         """
+        from inventory_app.stock_utils import get_warehouse_qty
+
         for row in self.items:
             item_doc = frappe.get_doc("RVTI Item", row.item)
-            available = item_doc.current_stock or 0.0
 
-            # Sanity check: total stock across all warehouses must cover the qty
-            if available < row.qty:
+            # Per-warehouse source check
+            wh_qty = get_warehouse_qty(row.item, row.from_warehouse)
+            if wh_qty < row.qty:
                 frappe.throw(
-                    _("Row {0}: Insufficient total stock for {1}. "
-                      "Available: {2}, Requested: {3}").format(
-                        row.idx, item_doc.item_name, available, row.qty
+                    _("Row {0}: Insufficient stock for {1} in {2}. "
+                      "Available in warehouse: {3}, Requested: {4}").format(
+                        row.idx, item_doc.item_name, row.from_warehouse,
+                        wh_qty, row.qty
                     )
                 )
             # Net current_stock unchanged for transfers (same company, different warehouse)
