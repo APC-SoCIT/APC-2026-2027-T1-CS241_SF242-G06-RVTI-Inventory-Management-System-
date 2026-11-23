@@ -329,6 +329,9 @@ def seed_items():
         item["total_inventory_value"] = (
             item["current_stock"] * item["standard_cost"]
         )
+        # Default estimated selling costs (e.g. 5% freight/delivery/handling) if not set
+        if "estimated_selling_cost" not in item:
+            item["estimated_selling_cost"] = round(item.get("unit_price", 0.0) * 0.05, 2)
         _insert_if_missing("RVTI Item", "item_code", item)
 
 

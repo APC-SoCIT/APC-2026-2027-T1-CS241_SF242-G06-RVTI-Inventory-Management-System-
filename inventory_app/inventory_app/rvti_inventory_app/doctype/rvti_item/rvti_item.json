@@ -120,6 +120,63 @@
    "description": "= Current Stock × Moving Average Cost. Auto-updated on Stock Entry submission."
   },
   {
+   "fieldname": "sec_pas2",
+   "fieldtype": "Section Break",
+   "label": "PAS 2 Valuation (LCNRV)",
+   "description": "Philippine Accounting Standard 2 (Inventories) requires valuation at the Lower of Cost and Net Realizable Value."
+  },
+  {
+   "fieldname": "estimated_selling_cost",
+   "fieldtype": "Currency",
+   "label": "Estimated Selling Cost per Unit",
+   "default": "0",
+   "description": "Freight-out, handling, delivery, or sales commissions deducted from selling price to compute NRV."
+  },
+  {
+   "fieldname": "nrv",
+   "fieldtype": "Currency",
+   "label": "Net Realizable Value (NRV)",
+   "read_only": 1,
+   "default": "0",
+   "description": "= Unit Price - Estimated Selling Cost"
+  },
+  {
+   "fieldname": "lcnrv_unit_value",
+   "fieldtype": "Currency",
+   "label": "LCNRV Unit Valuation",
+   "read_only": 1,
+   "default": "0",
+   "description": "Lower of Cost (Moving Avg Cost) and Net Realizable Value (NRV) per PAS 2."
+  },
+  {
+   "fieldname": "col_pas2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_impaired",
+   "fieldtype": "Check",
+   "label": "Impairment Flag (NRV < Cost)",
+   "read_only": 1,
+   "default": "0",
+   "description": "Checked if market NRV is lower than Moving Average Cost, triggering an inventory write-down."
+  },
+  {
+   "fieldname": "write_down_amount",
+   "fieldtype": "Currency",
+   "label": "Write-Down / Impairment Loss",
+   "read_only": 1,
+   "default": "0",
+   "description": "= (Cost - NRV) × Current Stock if impaired; 0 otherwise."
+  },
+  {
+   "fieldname": "carrying_amount",
+   "fieldtype": "Currency",
+   "label": "PAS 2 Balance Sheet Carrying Value",
+   "read_only": 1,
+   "default": "0",
+   "description": "= Current Stock × LCNRV Unit Valuation. Reflected on the company balance sheet."
+  },
+  {
    "fieldname": "sec_desc",
    "fieldtype": "Section Break",
    "label": "Description"
@@ -152,7 +209,7 @@
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-11-16 09:40:00.000000",
+ "modified": "2026-11-23 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

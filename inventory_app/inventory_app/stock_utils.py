@@ -340,3 +340,145 @@ def get_inventory_valuation(item_code=None, category=None):
         "items": formatted_items,
     }
 
+
+# ──────────────────────────────────────────────────────────────────
+# PAS 2 ACCOUNTING VALUATION & LCNRV AUDIT REPORT
+# ──────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_pas2_valuation_report(category=None):
+    """
+    Generates a Philippine Accounting Standard 2 (PAS 2 / IAS 2) Valuation Report.
+    Audits the Lower of Cost and Net Realizable Value (LCNRV), identifying:
+      • Cost Basis: Weighted Moving Average Cost
+      • Net Realizable Value (NRV): Estimated Selling Price - Selling/Completion Costs
+      • Carrying Amount: Lower of Cost and NRV
+      • Write-Down Losses: Required impairment expense when NRV < Cost
+
+    Args:
+        category (str, optional): Category filter (Aggregates, Fluids, Synthetics, Tools).
+
+    Returns:
+        dict: Full PAS 2 compliance audit summary and item-by-item breakdown.
+    """
+    filters = {}
+    if category:
+        filters["category"] = category
+
+    items = frappe.get_all(
+        "RVTI Item",
+        filters=filters,
+        fields=[
+            "item_code",
+            "item_name",
+            "category",
+            "unit",
+            "current_stock",
+            "standard_cost",
+            "moving_avg_cost",
+            "unit_price",
+            "estimated_selling_cost",
+            "nrv",
+            "lcnrv_unit_value",
+            "is_impaired",
+            "write_down_amount",
+            "total_inventory_value",
+            "carrying_amount",
+            "status",
+        ],
+        order_by="category, item_code",
+    )
+
+    total_stock_units = 0.0
+    total_cost_basis = 0.0
+    total_nrv_basis = 0.0
+    total_carrying_amount = 0.0
+    total_write_down = 0.0
+    impaired_count = 0
+    by_category = {}
+
+    rows = []
+    for item in items:
+        stock = float(item.current_stock or 0.0)
+        cost = float(
+            item.moving_avg_cost
+            if (item.moving_avg_cost and float(item.moving_avg_cost) > 0)
+            else (item.standard_cost or 0.0)
+        )
+        selling_price = float(item.unit_price or 0.0)
+        selling_cost = float(item.estimated_selling_cost or 0.0)
+
+        # Net Realizable Value (PAS 2.6)
+        nrv = max(0.0, selling_price - selling_cost)
+
+        # Lower of Cost and NRV (PAS 2.9)
+        lcnrv = min(cost, nrv) if nrv > 0 else cost
+
+        cost_val = round(stock * cost, 2)
+        nrv_val = round(stock * nrv, 2)
+        carrying_val = round(stock * lcnrv, 2)
+
+        is_impaired = 1 if (cost > nrv and nrv > 0 and stock > 0) else 0
+        write_down = round(max(0.0, (cost - nrv) * stock), 2) if is_impaired else 0.0
+
+        if is_impaired:
+            impaired_count += 1
+
+        total_stock_units += stock
+        total_cost_basis += cost_val
+        total_nrv_basis += nrv_val
+        total_carrying_amount += carrying_val
+        total_write_down += write_down
+
+        cat = item.category or "Other"
+        if cat not in by_category:
+            by_category[cat] = {
+                "count": 0,
+                "total_qty": 0.0,
+                "cost_basis": 0.0,
+                "carrying_amount": 0.0,
+                "write_down": 0.0,
+            }
+        by_category[cat]["count"] += 1
+        by_category[cat]["total_qty"] += stock
+        by_category[cat]["cost_basis"] = round(by_category[cat]["cost_basis"] + cost_val, 2)
+        by_category[cat]["carrying_amount"] = round(by_category[cat]["carrying_amount"] + carrying_val, 2)
+        by_category[cat]["write_down"] = round(by_category[cat]["write_down"] + write_down, 2)
+
+        rows.append({
+            "item_code": item.item_code,
+            "item_name": item.item_name,
+            "category": item.category,
+            "unit": item.unit,
+            "current_stock": stock,
+            "unit_cost": round(cost, 4),
+            "selling_price": selling_price,
+            "estimated_selling_cost": selling_cost,
+            "unit_nrv": round(nrv, 2),
+            "lcnrv_unit_value": round(lcnrv, 2),
+            "cost_basis_value": cost_val,
+            "nrv_basis_value": nrv_val,
+            "carrying_amount": carrying_val,
+            "is_impaired": bool(is_impaired),
+            "write_down_loss": write_down,
+            "status": item.status,
+        })
+
+    return {
+        "standard": "Philippine Accounting Standard 2 (PAS 2 / IAS 2 - Inventories)",
+        "valuation_method": "Lower of Cost and Net Realizable Value (LCNRV)",
+        "costing_method": "Weighted Moving Average Cost",
+        "summary": {
+            "total_skus": len(rows),
+            "total_stock_units": round(total_stock_units, 2),
+            "total_cost_basis": round(total_cost_basis, 2),
+            "total_nrv_basis": round(total_nrv_basis, 2),
+            "total_carrying_amount": round(total_carrying_amount, 2),
+            "total_write_down_loss": round(total_write_down, 2),
+            "impaired_items_count": impaired_count,
+        },
+        "by_category": by_category,
+        "items": rows,
+    }
+
+
