@@ -119,6 +119,27 @@
    "read": 1,
    "report": 1,
    "role": "RVTI Employee"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Purchasing"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Warehousing"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Accounting"
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",

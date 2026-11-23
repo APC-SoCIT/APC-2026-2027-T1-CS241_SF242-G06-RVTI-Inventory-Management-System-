@@ -32,7 +32,7 @@
    "fieldname": "capacity_unit",
    "fieldtype": "Select",
    "label": "Capacity Unit",
-   "options": "m\u00b3\ntons\npcs\nbags"
+   "options": "m³\ntons\npcs\nbags"
   }
  ],
  "permissions": [
@@ -54,6 +54,19 @@
    "read": 1,
    "report": 1,
    "role": "RVTI Employee"
+  },
+  {
+   "read": 1,
+   "role": "RVTI Purchasing"
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Warehousing",
+   "write": 1
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",

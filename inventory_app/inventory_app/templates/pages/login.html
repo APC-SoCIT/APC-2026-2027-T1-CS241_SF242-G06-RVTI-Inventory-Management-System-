@@ -860,6 +860,13 @@
       }
     }
 
+    // Show a notice when the session timed out
+    window.addEventListener('load', () => {
+      if (new URLSearchParams(window.location.search).get('timeout') === '1') {
+        showToast("Your session timed out. Please sign in again.", "error");
+      }
+    });
+
     // Handle Login Submit
     async function handleLogin(e) {
       e.preventDefault();
@@ -891,6 +898,7 @@
 
         const data = await response.json();
         if (response.ok && data.message === "Logged In") {
+          try { sessionStorage.removeItem('rvtiLoginFails'); } catch (e) {}
           showToast("Authenticated successfully! Loading RVTI Dashboard...", "success");
           setTimeout(() => {
             window.location.href = '/rvti-roles';
@@ -898,7 +906,18 @@
           return;
         } else {
           const errorMsg = parseFrappeError(data, "Invalid credentials. Please verify your email and password.");
-          showToast(errorMsg, "error");
+          // Retry on invalid login: show how many tries are left before Frappe locks the account
+          const MAX_TRIES = 3;
+          let tries = 0;
+          try { tries = parseInt(sessionStorage.getItem('rvtiLoginFails') || '0', 10) + 1; sessionStorage.setItem('rvtiLoginFails', String(tries)); } catch (e) { tries = 1; }
+          const left = MAX_TRIES - tries;
+          if (response.status === 401 || response.status === 403 || response.status === 417) {
+            showToast(left > 0 ? errorMsg + " " + left + " attempt(s) left." : errorMsg + " Too many failed attempts. Wait a few minutes and try again.", "error");
+          } else {
+            showToast(errorMsg, "error");
+          }
+          document.getElementById('loginPwd').value = '';
+          document.getElementById('loginPwd').focus();
         }
       } catch (err) {
         showToast("Unable to connect to server. Please check your connection.", "error");
