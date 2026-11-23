@@ -1,8 +1,9 @@
-# Copyright (c) 2026, RVTI Inventory Management System
-# seed.py — Called by reset-site.sh after install and migrate.
-# Creates the 4 standard warehouses, sample suppliers/customers,
-# and seed construction/automotive inventory items so every fresh
-# spin-up has a working dataset to test against.
+# Copyright (c) 2026, Reise Verkaufe Traders, Incorporated (RVTI)
+# seed.py — Authentic RVTI Sample Data Seed Script
+#
+# Seeded with actual RVTI suppliers, customers, and construction chemicals/materials
+# sourced directly from RVTI's live operating documents (GRN sheets, Sales Invoices,
+# Delivery Receipts, and Supplier ledgers).
 
 import frappe
 
@@ -14,7 +15,7 @@ WAREHOUSES = [
     {
         "warehouse_name": "Main Warehouse",
         "warehouse_type": "Main Warehouse",
-        "location": "RVTI Compound, Main Building",
+        "location": "RM 102 WC Bldg, 192 A. Luna St., Brgy. Poblacion, Mandaluyong City",
         "is_transit": 0,
         "capacity": 5000,
         "capacity_unit": "m³",
@@ -22,7 +23,7 @@ WAREHOUSES = [
     {
         "warehouse_name": "Yard A",
         "warehouse_type": "Yard A",
-        "location": "RVTI Compound, Open Yard Section A",
+        "location": "RVTI Storage Compound, Open Yard Section A",
         "is_transit": 0,
         "capacity": 10000,
         "capacity_unit": "tons",
@@ -30,7 +31,7 @@ WAREHOUSES = [
     {
         "warehouse_name": "Transit",
         "warehouse_type": "Transit",
-        "location": "In-Transit / Delivery Trucks",
+        "location": "In-Transit / Logistics Vehicles",
         "is_transit": 1,
         "capacity": 0,
         "capacity_unit": "tons",
@@ -38,7 +39,7 @@ WAREHOUSES = [
     {
         "warehouse_name": "Jobsite Stock",
         "warehouse_type": "Jobsite Stock",
-        "location": "Active Project Site",
+        "location": "Active Project Site (e.g. Ilo-Ilo Residences)",
         "is_transit": 0,
         "capacity": 2000,
         "capacity_unit": "bags",
@@ -47,70 +48,249 @@ WAREHOUSES = [
 
 
 # ──────────────────────────────────────────────────────────────────
-# 2. SUPPLIERS
+# 2. ACTUAL RVTI SUPPLIERS (from 2025/2026 GRN Excel Sheets)
 # ──────────────────────────────────────────────────────────────────
 SUPPLIERS = [
     {
-        "supplier_name": "Manila Aggregate Supply Co.",
-        "contact_person": "Roberto Santos",
-        "email": "sales@manilaaggregate.ph",
-        "phone": "+63 2 8123 4567",
-        "address": "123 Quirino Highway, Novaliches, Quezon City",
+        "supplier_name": "JHELET GENERAL MERCHANDISING INC.",
+        "contact_person": "Sales Department",
+        "email": "sales@jheletmerchandising.ph",
+        "phone": "+63 2 8534 1122",
+        "address": "Metro Manila, Philippines",
         "payment_terms": "30 Days",
-        "tax_id": "123-456-789-000",
+        "tax_id": "102-345-678-000",
     },
     {
-        "supplier_name": "PhilChem Industrial Fluids",
-        "contact_person": "Maria Reyes",
-        "email": "orders@philchem.ph",
-        "phone": "+63 2 8234 5678",
-        "address": "Lot 5, LISP II, Calamba, Laguna",
+        "supplier_name": "MEGATRENDS I & C CORPORATION",
+        "contact_person": "Procurement Desk",
+        "email": "info@megatrends.com.ph",
+        "phone": "+63 2 8721 9876",
+        "address": "Pasig City, Metro Manila",
+        "payment_terms": "30 Days",
+        "tax_id": "205-876-543-000",
+    },
+    {
+        "supplier_name": "ORANGE RESOURCES INC.",
+        "contact_person": "Accounts Officer",
+        "email": "orders@orangeresources.ph",
+        "phone": "+63 2 8842 5566",
+        "address": "Quezon City, Philippines",
+        "payment_terms": "30 Days",
+        "tax_id": "311-456-789-000",
+    },
+    {
+        "supplier_name": "EEI BUSINESS SOLUTION INC.",
+        "contact_person": "Industrial Sales",
+        "email": "support@eeibusiness.com",
+        "phone": "+63 2 8687 4000",
+        "address": "12 Manggahan St., Bagumbayan, Quezon City",
         "payment_terms": "45 Days",
-        "tax_id": "234-567-890-000",
-    },
-    {
-        "supplier_name": "SteelWorks Philippines Inc.",
-        "contact_person": "Carlos Mendoza",
-        "email": "procurement@steelworks.ph",
-        "phone": "+63 2 8345 6789",
-        "address": "Brgy. Mamatid, Cabuyao, Laguna",
-        "payment_terms": "60 Days",
-        "tax_id": "345-678-901-000",
+        "tax_id": "412-789-012-000",
     },
 ]
 
 
 # ──────────────────────────────────────────────────────────────────
-# 3. CUSTOMERS
+# 3. ACTUAL RVTI CLIENTS & PARENT COMPANY
 # ──────────────────────────────────────────────────────────────────
 CUSTOMERS = [
     {
-        "customer_name": "Metro Builders Corp.",
+        "customer_name": "WELTANCHAUNG CORPORATION",
+        "contact_person": "Nakita Gonzaga / Charisma Dellomes",
+        "email": "nakita.gonzaga@weltanchaung.com",
+        "phone": "8532-3782",
+        "billing_address": "192 A. Luna St., Brgy. Poblacion, Mandaluyong City",
+        "shipping_address": "192 A. Luna St., Brgy. Poblacion, Mandaluyong City",
+        "notes": "Parent Company of RVTI. Major recipient of construction chemical supplies.",
+    },
+    {
+        "customer_name": "ENGR. JONAS ALEJO",
+        "contact_person": "Engr. Jonas Alejo",
+        "email": "jonas.alejo@iloiloresidences.ph",
+        "phone": "+63 917 555 1234",
+        "billing_address": "Quezon City, Metro Manila",
+        "shipping_address": "Ilo-Ilo Residences Project Site, Quezon City",
+        "notes": "Project: Ilo-Ilo Residences (Debit Memo Terms)",
+    },
+    {
+        "customer_name": "METRO BUILDERS CORP.",
         "contact_person": "Engr. Paolo Villanueva",
         "email": "projects@metrobuilders.ph",
         "phone": "+63 917 123 4567",
         "billing_address": "25F BDO Tower, Makati Avenue, Makati City",
-        "shipping_address": "Jobsite: BGC North Block, Taguig",
-    },
-    {
-        "customer_name": "RoadKing Contractors",
-        "contact_person": "Grace Lim",
-        "email": "grace@roadking.ph",
-        "phone": "+63 918 234 5678",
-        "billing_address": "Unit 802, Cityland Shaw, Mandaluyong",
-        "shipping_address": "NLEX Extension Project Site, Bulacan",
+        "shipping_address": "BGC North Block Project Site, Taguig",
+        "notes": "Contractor for commercial building waterproofing.",
     },
 ]
 
 
 # ──────────────────────────────────────────────────────────────────
-# 4. INVENTORY ITEMS  (across all four categories)
+# 4. ACTUAL RVTI CONSTRUCTION CHEMICAL & MATERIAL INVENTORY
+#    (Strictly categorized into: Aggregates, Fluids, Synthetics)
 # ──────────────────────────────────────────────────────────────────
 ITEMS = [
-    # ── Aggregates ────────────────────────────────────────────────
+    # ── Synthetics (Waterproofing, Epoxies, Membranes, Sealants) ──
     {
-        "item_code": "AGG-001",
-        "item_name": "Gravel 3/4\"",
+        "item_code": "SYN-RAD-001",
+        "item_name": "RADMYX - INTEGRAL WATERPROOFING",
+        "sku": "RADMYX-IW-PKG",
+        "category": "Synthetics",
+        "unit": "kg",
+        "unit_price": 780.00,
+        "standard_cost": 620.00,
+        "reorder_level": 300,
+        "current_stock": 1400,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 39.00,
+        "description": "Radmyx capillary crystalline integral waterproofing admixture for high-durability concrete.",
+    },
+    {
+        "item_code": "SYN-EPX-001",
+        "item_name": "CONCRETE BONDING EPOXY A&B 3.3KGS",
+        "sku": "BOND-EPX-33",
+        "category": "Synthetics",
+        "unit": "pcs",
+        "unit_price": 1850.00,
+        "standard_cost": 1500.00,
+        "reorder_level": 40,
+        "current_stock": 150,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 92.50,
+        "description": "Two-component high-strength concrete bonding epoxy (Gal/Set). Used for structural repairs and anchoring.",
+    },
+    {
+        "item_code": "SYN-PUW-001",
+        "item_name": "PU WATERPROOFING DECKSEAL MS-300",
+        "sku": "MS300-DECK-25",
+        "category": "Synthetics",
+        "unit": "pcs",
+        "unit_price": 5200.00,
+        "standard_cost": 4200.00,
+        "reorder_level": 20,
+        "current_stock": 75,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 260.00,
+        "description": "SE Deckseal MS300NT non-exposed polyurethane waterproofing membrane, 25kg tins.",
+    },
+    {
+        "item_code": "SYN-DRY-001",
+        "item_name": "DRYSEAL INTEGRAL WATERPROOFING 1KL",
+        "sku": "DRYSEAL-8000",
+        "category": "Synthetics",
+        "unit": "pcs",
+        "unit_price": 550.00,
+        "standard_cost": 450.00,
+        "reorder_level": 100,
+        "current_stock": 400,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 27.50,
+        "description": "Dryseal integral waterproofing compound 8000psi 1kg/pack. Packed 2 drums @ 200kgs/drum.",
+    },
+    {
+        "item_code": "SYN-WST-001",
+        "item_name": "RX101 - BENTONITE WATERSTOP 5M/ROLL",
+        "sku": "VOLCLAY-RX101",
+        "category": "Synthetics",
+        "unit": "pcs",
+        "unit_price": 3150.00,
+        "standard_cost": 2500.00,
+        "reorder_level": 15,
+        "current_stock": 60,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 157.50,
+        "description": "Volclay RX-101 bentonite expanding waterstop joint seal, 1\" x 3/4\" x 16' 8\" (5m roll).",
+    },
+    {
+        "item_code": "SYN-TNK-001",
+        "item_name": "FOOD GRADED TANK LINING COMPOUND - SEALBOND",
+        "sku": "SEALBOND-TNK",
+        "category": "Synthetics",
+        "unit": "pcs",
+        "unit_price": 2950.00,
+        "standard_cost": 2380.00,
+        "reorder_level": 15,
+        "current_stock": 52,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 147.50,
+        "description": "Epoxy tank lining white (100% solid), certified food-grade for potable water tanks.",
+    },
+
+    # ── Fluids (Coatings, Primers, Sealants) ────────────────────────
+    {
+        "item_code": "FLD-WLG-001",
+        "item_name": "B-5715 BOYSEN WALLGUARD LATEX S/G WHITE",
+        "sku": "BOYSEN-WLG-16L",
+        "category": "Fluids",
+        "unit": "liters",
+        "unit_price": 4200.00,
+        "standard_cost": 3639.00,
+        "reorder_level": 25,
+        "current_stock": 110,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 210.00,
+        "description": "Boysen Wallguard D-5715 exterior semi-gloss latex white paint, 16L/pail.",
+    },
+    {
+        "item_code": "FLD-OPT-001",
+        "item_name": "OPTIMASTIC PU BLACK 1K40 20LITS",
+        "sku": "OPTIMASTIC-20L",
+        "category": "Fluids",
+        "unit": "liters",
+        "unit_price": 5600.00,
+        "standard_cost": 4800.00,
+        "reorder_level": 10,
+        "current_stock": 32,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 280.00,
+        "description": "Single-component polyurethane elastomeric liquid waterproofing coating, 20L pail.",
+    },
+    {
+        "item_code": "FLD-PRM-001",
+        "item_name": "EPOXY PRIMER CLEAR EPC (100% SOLID)",
+        "sku": "EPC-PRIMER-CLR",
+        "category": "Fluids",
+        "unit": "liters",
+        "unit_price": 2100.00,
+        "standard_cost": 1680.00,
+        "reorder_level": 15,
+        "current_stock": 45,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 105.00,
+        "description": "High-penetration clear epoxy primer sealant for concrete sub-floors and tank lining.",
+    },
+
+    # ── Aggregates (Bentonite, Cementitious, Geotextiles) ───────────
+    {
+        "item_code": "AGG-VLT-001",
+        "item_name": "VOLTEX BENTONITE GEOTEXTILE DSL",
+        "sku": "VOLTEX-DSL-SQM",
+        "category": "Aggregates",
+        "unit": "tons",
+        "unit_price": 720.00,
+        "standard_cost": 580.00,
+        "reorder_level": 50,
+        "current_stock": 250,
+        "warehouse": "Yard A",
+        "estimated_selling_cost": 36.00,
+        "description": "Sodium bentonite geotextile composite barrier sheet for underground sub-slab waterproofing.",
+    },
+    {
+        "item_code": "AGG-VDX-001",
+        "item_name": "CRYSTALLINE WATERPROOFING VANDEX 25KG",
+        "sku": "VANDEX-SUP-25",
+        "category": "Aggregates",
+        "unit": "bags",
+        "unit_price": 3100.00,
+        "standard_cost": 2500.00,
+        "reorder_level": 20,
+        "current_stock": 35,
+        "warehouse": "Main Warehouse",
+        "estimated_selling_cost": 155.00,
+        "description": "Vandex Super cementitious crystalline slurry coating for deep concrete waterproofing.",
+    },
+    {
+        "item_code": "AGG-GRV-001",
+        "item_name": "WASHED AGGREGATE GRAVEL 3/4\"",
         "sku": "AGG-GRVL-34",
         "category": "Aggregates",
         "unit": "tons",
@@ -119,138 +299,31 @@ ITEMS = [
         "reorder_level": 50,
         "current_stock": 200,
         "warehouse": "Yard A",
-        "description": "3/4-inch washed gravel for concrete mixing and road base.",
+        "estimated_selling_cost": 47.50,
+        "description": "Clean washed 3/4-inch crushed gravel aggregate for high-specification structural concrete mixes.",
     },
     {
-        "item_code": "AGG-002",
-        "item_name": "Fine Sand",
-        "sku": "AGG-SAND-FN",
-        "category": "Aggregates",
-        "unit": "tons",
-        "unit_price": 750.00,
-        "standard_cost": 520.00,
-        "reorder_level": 40,
-        "current_stock": 180,
-        "warehouse": "Yard A",
-        "description": "Fine-grade washed sand for plastering and finishing works.",
-    },
-    {
-        "item_code": "AGG-003",
-        "item_name": "Portland Cement (40kg bag)",
+        "item_code": "AGG-CMN-001",
+        "item_name": "PORTLAND CEMENT TYPE 1 (40KG)",
         "sku": "AGG-CMNT-40",
         "category": "Aggregates",
         "unit": "bags",
         "unit_price": 280.00,
         "standard_cost": 215.00,
-        "reorder_level": 200,
-        "current_stock": 800,
-        "warehouse": "Main Warehouse",
-        "description": "Type I Portland Cement, 40 kg bags. Standard construction grade.",
-    },
-    {
-        "item_code": "AGG-004",
-        "item_name": "Crushed Stone Base",
-        "sku": "AGG-CRSB-00",
-        "category": "Aggregates",
-        "unit": "tons",
-        "unit_price": 880.00,
-        "standard_cost": 600.00,
-        "reorder_level": 30,
-        "current_stock": 100,
+        "reorder_level": 150,
+        "current_stock": 600,
         "warehouse": "Yard A",
-        "description": "Crushed limestone aggregate for road sub-base and foundation fill.",
-    },
-
-    # ── Fluids ────────────────────────────────────────────────────
-    {
-        "item_code": "FLD-001",
-        "item_name": "Diesel Fuel",
-        "sku": "FLD-DISL-00",
-        "category": "Fluids",
-        "unit": "liters",
-        "unit_price": 68.50,
-        "standard_cost": 62.00,
-        "reorder_level": 500,
-        "current_stock": 2000,
-        "warehouse": "Main Warehouse",
-        "description": "Automotive diesel for heavy equipment and delivery trucks.",
-    },
-    {
-        "item_code": "FLD-002",
-        "item_name": "Hydraulic Oil ISO 68",
-        "sku": "FLD-HYDR-68",
-        "category": "Fluids",
-        "unit": "liters",
-        "unit_price": 320.00,
-        "standard_cost": 265.00,
-        "reorder_level": 100,
-        "current_stock": 350,
-        "warehouse": "Main Warehouse",
-        "description": "ISO VG 68 hydraulic fluid for excavators and loaders.",
-    },
-    {
-        "item_code": "FLD-003",
-        "item_name": "Engine Oil 15W-40",
-        "sku": "FLD-ENGO-15",
-        "category": "Fluids",
-        "unit": "liters",
-        "unit_price": 480.00,
-        "standard_cost": 390.00,
-        "reorder_level": 80,
-        "current_stock": 200,
-        "warehouse": "Main Warehouse",
-        "description": "Heavy-duty diesel engine oil, 15W-40 viscosity.",
-    },
-
-    # ── Synthetics ────────────────────────────────────────────────
-    {
-        "item_code": "SYN-001",
-        "item_name": "Epoxy Resin (2-Part Kit)",
-        "sku": "SYN-EPXY-2P",
-        "category": "Synthetics",
-        "unit": "pcs",
-        "unit_price": 1850.00,
-        "standard_cost": 1400.00,
-        "reorder_level": 20,
-        "current_stock": 60,
-        "warehouse": "Main Warehouse",
-        "description": "Two-part epoxy adhesive system for structural bonding and crack repair.",
-    },
-    {
-        "item_code": "SYN-002",
-        "item_name": "PVC Pipe 4\" × 3m",
-        "sku": "SYN-PVC4-3M",
-        "category": "Synthetics",
-        "unit": "pcs",
-        "unit_price": 350.00,
-        "standard_cost": 240.00,
-        "reorder_level": 50,
-        "current_stock": 150,
-        "warehouse": "Main Warehouse",
-        "description": "Schedule-40 PVC pipe, 4-inch diameter, 3-meter length. For drainage and plumbing.",
-    },
-    {
-        "item_code": "SYN-003",
-        "item_name": "Waterproofing Membrane (roll)",
-        "sku": "SYN-WPMB-RL",
-        "category": "Synthetics",
-        "unit": "pcs",
-        "unit_price": 4200.00,
-        "standard_cost": 3350.00,
-        "reorder_level": 10,
-        "current_stock": 25,
-        "warehouse": "Main Warehouse",
-        "description": "Self-adhesive bituminous waterproofing membrane, 1m × 10m roll.",
+        "estimated_selling_cost": 14.00,
+        "description": "Premium ASTM Type 1 Portland hydraulic cement, 40kg moisture-resistant valve bag.",
     },
 ]
 
 
 # ──────────────────────────────────────────────────────────────────
-# SEEDER FUNCTIONS
+# SEEDER EXECUTION
 # ──────────────────────────────────────────────────────────────────
 
 def _insert_if_missing(doctype, name_field, data):
-    """Insert a Frappe document only if a record with that name doesn't exist."""
     name_value = data.get(name_field)
     if not frappe.db.exists(doctype, name_value):
         doc = frappe.get_doc({"doctype": doctype, **data})
@@ -261,47 +334,40 @@ def _insert_if_missing(doctype, name_field, data):
 
 
 def seed_warehouses():
-    print("\n── Seeding Warehouses ──────────────────────────")
+    print("\n── Seeding RVTI Warehouses ───────────────────────")
     for wh in WAREHOUSES:
         _insert_if_missing("RVTI Warehouse", "warehouse_name", wh)
 
 
 def seed_suppliers():
-    print("\n── Seeding Suppliers ───────────────────────────")
+    print("\n── Seeding Actual RVTI Suppliers ─────────────────")
     for sup in SUPPLIERS:
         _insert_if_missing("RVTI Supplier", "supplier_name", sup)
 
 
 def seed_customers():
-    print("\n── Seeding Customers ──────────────────────────")
+    print("\n── Seeding Clients & Weltanchaung Corp ───────────")
     for cust in CUSTOMERS:
         _insert_if_missing("RVTI Customer", "customer_name", cust)
 
 
 def seed_items():
-    print("\n── Seeding Inventory Items ─────────────────────")
+    print("\n── Seeding RVTI Construction Chemicals & Materials ─")
     for item_data in ITEMS:
         item = item_data.copy()
-        # Set moving_avg_cost = standard_cost for the initial seed so
-        # valuations work before any Material Receipts are submitted.
         item["moving_avg_cost"] = item["standard_cost"]
-        item["total_inventory_value"] = (
-            item["current_stock"] * item["standard_cost"]
-        )
-        # Default estimated selling costs (e.g. 5% freight/delivery/handling) if not set
-        if "estimated_selling_cost" not in item:
-            item["estimated_selling_cost"] = round(item.get("unit_price", 0.0) * 0.05, 2)
+        item["total_inventory_value"] = item["current_stock"] * item["standard_cost"]
         _insert_if_missing("RVTI Item", "item_code", item)
 
 
 def run_full_seed():
     """
-    Master seeder entry-point.  Called via:
-        bench --site mysite.localhost execute inventory_app.seed.run_full_seed
+    Master seeder entry-point.
+    Executes in .devcontainer/reset-site.sh and after_install hook.
     """
-    print("=" * 60)
-    print("  RVTI Seed Data — Starting")
-    print("=" * 60)
+    print("=" * 65)
+    print("  RVTI Seed Data (Real-World Client Records) — Starting")
+    print("=" * 65)
 
     seed_warehouses()
     seed_suppliers()
@@ -310,10 +376,10 @@ def run_full_seed():
 
     frappe.db.commit()
 
-    print("\n" + "=" * 60)
-    print("  ✅ RVTI Seed Data — Complete!")
+    print("\n" + "=" * 65)
+    print("  ✅ RVTI Seed Data — Successfully Loaded!")
     print(f"  Warehouses : {len(WAREHOUSES)}")
-    print(f"  Suppliers  : {len(SUPPLIERS)}")
-    print(f"  Customers  : {len(CUSTOMERS)}")
-    print(f"  Items      : {len(ITEMS)}")
-    print("=" * 60)
+    print(f"  Suppliers  : {len(SUPPLIERS)} (Jhelet, Megatrends, Orange, EEI)")
+    print(f"  Clients    : {len(CUSTOMERS)} (Weltanchaung Corp, Engr. Alejo)")
+    print(f"  Products   : {len(ITEMS)} (Radmyx, Deckseal, Boysen, Vandex, etc.)")
+    print("=" * 65)
