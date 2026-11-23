@@ -242,47 +242,6 @@ ITEMS = [
         "warehouse": "Main Warehouse",
         "description": "Self-adhesive bituminous waterproofing membrane, 1m × 10m roll.",
     },
-
-    # ── Tools ─────────────────────────────────────────────────────
-    {
-        "item_code": "TLS-001",
-        "item_name": "Diamond Cutting Disc 14\"",
-        "sku": "TLS-DCUT-14",
-        "category": "Tools",
-        "unit": "pcs",
-        "unit_price": 3500.00,
-        "standard_cost": 2800.00,
-        "reorder_level": 5,
-        "current_stock": 15,
-        "warehouse": "Main Warehouse",
-        "description": "14-inch segmented diamond blade for concrete and masonry cutting.",
-    },
-    {
-        "item_code": "TLS-002",
-        "item_name": "Rebar Tie Wire (kg)",
-        "sku": "TLS-TIEW-KG",
-        "category": "Tools",
-        "unit": "kg",
-        "unit_price": 85.00,
-        "standard_cost": 62.00,
-        "reorder_level": 30,
-        "current_stock": 120,
-        "warehouse": "Main Warehouse",
-        "description": "Galvanized #16 tie wire for rebar tying. Sold per kilogram.",
-    },
-    {
-        "item_code": "TLS-003",
-        "item_name": "Safety Helmet (Hard Hat)",
-        "sku": "TLS-HELM-00",
-        "category": "Tools",
-        "unit": "pcs",
-        "unit_price": 450.00,
-        "standard_cost": 310.00,
-        "reorder_level": 10,
-        "current_stock": 40,
-        "warehouse": "Main Warehouse",
-        "description": "ANSI-rated construction hard hat with ratchet suspension.",
-    },
 ]
 
 
