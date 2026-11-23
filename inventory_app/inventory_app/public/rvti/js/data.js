@@ -1,8 +1,8 @@
 /* Data layer. Every method is async so it can be swapped for Frappe calls later.
-   Mock mode keeps everything in localStorage ("rvti.db.v1"). Clear it to reset the demo. */
+   Mock mode keeps everything in localStorage ("rvti.db.v2"). Clear it to reset the demo. */
 (function (R) {
   const C = R.config;
-  const KEY = 'rvti.db.v1', SESSION = 'rvti.session';
+  const KEY = 'rvti.db.v2', SESSION = 'rvti.session';
 
   R.ROLES = {
     purchasing: 'Head of Purchasing',
@@ -40,37 +40,40 @@
         { email: 'warehouse@rvti.test', name: 'Miguel Santos', role: 'warehouse', password: 'demo1234' }
       ],
       suppliers: [
-        { id: 'S1', name: 'Northline Industrial Supply' },
-        { id: 'S2', name: 'Pioneer Electrical Wholesale' },
-        { id: 'S3', name: 'SafeWorks Equipment Co.' }
+        { id: 'SUP-01', name: 'JHELET GENERAL MERCHANDISING INC.' },
+        { id: 'SUP-02', name: 'MEGATRENDS I & C CORPORATION' },
+        { id: 'SUP-03', name: 'ORANGE RESOURCES INC.' },
+        { id: 'SUP-04', name: 'EEI BUSINESS SOLUTION INC.' }
       ],
       items: [
-        { code: 'PIP-010', name: 'Steel Pipe 1" x 6m', category: 'Plumbing', unit: 'pc', qty: 140, reorder: 40, price: 685, supplier: 'S1' },
-        { code: 'PIP-021', name: 'PVC Pipe 2" x 3m', category: 'Plumbing', unit: 'pc', qty: 22, reorder: 30, price: 240, supplier: 'S1' },
-        { code: 'WIR-005', name: 'Copper Wire 2.0mm (roll)', category: 'Electrical', unit: 'roll', qty: 9, reorder: 12, price: 3150, supplier: 'S2' },
-        { code: 'WIR-012', name: 'Electrical Tape', category: 'Electrical', unit: 'pc', qty: 85, reorder: 30, price: 48, supplier: 'S2' },
-        { code: 'HLM-001', name: 'Safety Helmet (Yellow)', category: 'Safety', unit: 'pc', qty: 38, reorder: 20, price: 310, supplier: 'S3' },
-        { code: 'HLM-014', name: 'Safety Helmet Yellow', category: 'Safety', unit: 'pc', qty: 12, reorder: 20, price: 310, supplier: 'S3' },
-        { code: 'GLV-003', name: 'Work Gloves (Leather)', category: 'Safety', unit: 'pair', qty: 64, reorder: 25, price: 145, supplier: 'S3' },
-        { code: 'BLT-040', name: 'Hex Bolt M10 x 50 (box of 100)', category: 'Fasteners', unit: 'box', qty: 18, reorder: 10, price: 520, supplier: 'S1' },
-        { code: 'SCR-002', name: 'Wood Screws #8 (box of 200)', category: 'Fasteners', unit: 'box', qty: 7, reorder: 15, price: 260, supplier: 'S1' },
-        { code: 'PNT-007', name: 'Enamel Paint White 4L', category: 'Paint', unit: 'can', qty: 26, reorder: 12, price: 890, supplier: 'S1' }
+        { code: 'AGG-RDX-001', name: 'Radmyx Concentrate (20kg)', category: 'Aggregates', unit: 'pail', qty: 15, reorder: 25, price: 5400, cost: 4200, estSellingCost: 200, supplier: 'SUP-01' },
+        { code: 'AGG-VND-001', name: 'Vandex Plug Rapid Mortar (15kg)', category: 'Aggregates', unit: 'pail', qty: 45, reorder: 20, price: 1850, cost: 1350, estSellingCost: 90, supplier: 'SUP-01' },
+        { code: 'AGG-SND-001', name: 'Fine Aggregates S-1 Sand', category: 'Aggregates', unit: 'm³', qty: 180, reorder: 50, price: 1200, cost: 850, estSellingCost: 50, supplier: 'SUP-03' },
+        { code: 'AGG-CMN-001', name: 'Portland Cement Type 1 (40kg)', category: 'Aggregates', unit: 'bag', qty: 600, reorder: 150, price: 280, cost: 215, estSellingCost: 14, supplier: 'SUP-03' },
+        { code: 'FLD-DCK-001', name: 'PU Deckseal MS-300', category: 'Fluids', unit: 'pail', qty: 35, reorder: 20, price: 4600, cost: 3600, estSellingCost: 180, supplier: 'SUP-02' },
+        { code: 'FLD-BYS-001', name: 'Boysen Wallguard Elastomeric (16L)', category: 'Fluids', unit: 'tin', qty: 28, reorder: 15, price: 3250, cost: 2550, estSellingCost: 120, supplier: 'SUP-03' },
+        { code: 'FLD-OPT-001', name: 'Optimastic PU Coating (25kg)', category: 'Fluids', unit: 'drum', qty: 8, reorder: 12, price: 5800, cost: 4650, estSellingCost: 250, supplier: 'SUP-02' },
+        { code: 'FLD-DRY-001', name: 'Dryseal Silicone Sealer (20L)', category: 'Fluids', unit: 'drum', qty: 18, reorder: 10, price: 3950, cost: 3100, estSellingCost: 150, supplier: 'SUP-04' },
+        { code: 'SYN-BND-001', name: 'Concrete Bonding Epoxy LV-10', category: 'Synthetics', unit: 'set', qty: 42, reorder: 20, price: 2100, cost: 1600, estSellingCost: 80, supplier: 'SUP-04' },
+        { code: 'SYN-WST-001', name: 'Volclay RX-101 Waterstop (box)', category: 'Synthetics', unit: 'box', qty: 22, reorder: 15, price: 3850, cost: 2950, estSellingCost: 160, supplier: 'SUP-04' },
+        { code: 'SYN-MEM-001', name: 'SBS Torch-On Waterproofing Membrane', category: 'Synthetics', unit: 'roll', qty: 65, reorder: 25, price: 4200, cost: 3350, estSellingCost: 150, supplier: 'SUP-02' },
+        { code: 'SYN-MEM-002', name: 'SBS Torch On Waterproofing Membrane', category: 'Synthetics', unit: 'roll', qty: 10, reorder: 15, price: 4200, cost: 3350, estSellingCost: 150, supplier: 'SUP-02' }
       ],
       pos: [
-        { id: 'PO-0001', date: daysAgo(9), supplier: 'S3', status: 'Received', source: 'Manual', by: 'purchasing@rvti.test',
-          lines: [{ code: 'GLV-003', qty: 30, received: 30 }] },
-        { id: 'PO-0002', date: daysAgo(2), supplier: 'S1', status: 'Submitted', source: 'AI', by: 'purchasing@rvti.test',
-          lines: [{ code: 'BLT-040', qty: 20, received: 0 }, { code: 'PNT-007', qty: 10, received: 0 }] }
+        { id: 'PO-26-0001', date: daysAgo(9), supplier: 'SUP-01', status: 'Received', source: 'Manual', by: 'purchasing@rvti.test',
+          lines: [{ code: 'AGG-RDX-001', qty: 20, received: 20 }] },
+        { id: 'PO-26-0002', date: daysAgo(2), supplier: 'SUP-02', status: 'Submitted', source: 'AI', by: 'purchasing@rvti.test',
+          lines: [{ code: 'FLD-OPT-001', qty: 15, received: 0 }] }
       ],
       grns: [
-        { id: 'GRN-0001', po: 'PO-0001', date: daysAgo(6), ackAt: new Date(Date.now() - 6 * 864e5).toISOString(), by: 'purchasing@rvti.test',
-          lines: [{ code: 'GLV-003', expected: 30, accepted: 30 }] }
+        { id: 'GRN-26-0001', po: 'PO-26-0001', date: daysAgo(6), ackAt: new Date(Date.now() - 6 * 864e5).toISOString(), by: 'purchasing@rvti.test',
+          lines: [{ code: 'AGG-RDX-001', expected: 20, accepted: 20 }] }
       ],
       invoices: [
-        { id: `${C.invoicePrefix}-${year}-0001`, date: daysAgo(5), customer: 'Rizal Builders Inc.', by: 'sales@rvti.test', total: 6850,
-          lines: [{ code: 'PIP-010', name: 'Steel Pipe 1" x 6m', qty: 10, price: 685 }] },
-        { id: `${C.invoicePrefix}-${year}-0002`, date: daysAgo(1), customer: 'Santos Electrical Works', by: 'accounting@rvti.test', total: 6396,
-          lines: [{ code: 'WIR-005', name: 'Copper Wire 2.0mm (roll)', qty: 2, price: 3150 }, { code: 'WIR-012', name: 'Electrical Tape', qty: 2, price: 48 }] }
+        { id: `${C.invoicePrefix}-${year}-0001`, date: daysAgo(5), customer: 'Weltanchaung Corporation', by: 'sales@rvti.test', total: 46000,
+          lines: [{ code: 'FLD-DCK-001', name: 'PU Deckseal MS-300', qty: 10, price: 4600 }] },
+        { id: `${C.invoicePrefix}-${year}-0002`, date: daysAgo(1), customer: 'Engr. Jonas Alejo (Ilo-Ilo Residences)', by: 'accounting@rvti.test', total: 16800,
+          lines: [{ code: 'SYN-BND-001', name: 'Concrete Bonding Epoxy LV-10', qty: 8, price: 2100 }] }
       ],
       dismissed: []
     };

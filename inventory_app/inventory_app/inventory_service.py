@@ -585,25 +585,26 @@ def get_reorder_trigger_queue():
 
     queue = []
     for it in items:
-        stock = float(it.current_stock or 0.0)
-        reorder = float(it.reorder_level or 0.0)
+        # Support both frappe._dict and regular dict
+        stock = float(it.get("current_stock") if isinstance(it, dict) else (it.current_stock or 0.0))
+        reorder = float(it.get("reorder_level") if isinstance(it, dict) else (it.reorder_level or 0.0))
 
         if stock <= reorder:
             # Recommended order brings stock to 2x reorder level, minimum 10 units
             suggested_order = max(10.0, (reorder * 2) - stock)
-            cost = float(it.moving_avg_cost or it.standard_cost or 0.0)
+            cost = float((it.get("moving_avg_cost") or it.get("standard_cost") or 0.0) if isinstance(it, dict) else (it.moving_avg_cost or it.standard_cost or 0.0))
 
             queue.append({
-                "item_code": it.item_code,
-                "item_name": it.item_name,
-                "category": it.category,
-                "unit": it.unit,
+                "item_code": it.get("item_code") if isinstance(it, dict) else it.item_code,
+                "item_name": it.get("item_name") if isinstance(it, dict) else it.item_name,
+                "category": it.get("category") if isinstance(it, dict) else it.category,
+                "unit": it.get("unit") if isinstance(it, dict) else it.unit,
                 "current_stock": stock,
                 "reorder_level": reorder,
                 "shortage": max(0.0, reorder - stock),
                 "suggested_order_qty": round(suggested_order, 2),
                 "estimated_cost": round(suggested_order * cost, 2),
-                "status": it.status,
+                "status": it.get("status") if isinstance(it, dict) else it.status,
                 "trigger_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             })
 

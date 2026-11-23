@@ -21,28 +21,48 @@
     if (!res.ok) throw new Error(json._error_message || json.exception || json.message || 'The server rejected the request.');
     return json;
   }
-  const FIELDS = ['name', 'item_name', 'item_group', 'stock_uom', 'standard_rate', 'default_supplier'];
+  const FIELDS = [
+    'name', 'item_code', 'item_name', 'category', 'unit', 'unit_price',
+    'standard_cost', 'moving_avg_cost', 'current_stock', 'reorder_level',
+    'estimated_selling_cost', 'nrv', 'carrying_amount', 'write_down_amount', 'is_impaired'
+  ];
 
   const toItem = r => ({
-    code: r.name, name: r.item_name, category: r.item_group, unit: r.stock_uom,
-    price: r.standard_rate || 0, supplier: r.default_supplier || '',
-    qty: r.actual_qty || 0,       // TODO: pull from Bin (frappe.client.get_list on Bin) and merge by item_code
-    reorder: r.reorder_level || 0 // TODO: read from the Item Reorder child table
+    code: r.item_code || r.name,
+    name: r.item_name,
+    category: r.category,
+    unit: r.unit,
+    price: r.unit_price || 0,
+    cost: r.moving_avg_cost || r.standard_cost || 0,
+    qty: r.current_stock || 0,
+    reorder: r.reorder_level || 0,
+    estSellingCost: r.estimated_selling_cost || 0,
+    nrv: r.nrv || 0,
+    carryingAmount: r.carrying_amount || 0,
+    writeDown: r.write_down_amount || 0
   });
-  const toDoc = i => ({ item_code: i.code, item_name: i.name, item_group: i.category, stock_uom: i.unit, standard_rate: i.price, default_supplier: i.supplier });
+  const toDoc = i => ({
+    item_code: i.code,
+    item_name: i.name,
+    category: i.category,
+    unit: i.unit,
+    unit_price: i.price,
+    standard_cost: i.cost || 0,
+    reorder_level: i.reorder || 0
+  });
 
   R.frappeApi = Object.assign({}, R.mockApi, {
     items: {
       async list() {
-        const r = await call('GET', `/api/resource/Item?fields=${encodeURIComponent(JSON.stringify(FIELDS))}&limit_page_length=0`);
-        return r.data.map(toItem);
+        const r = await call('GET', `/api/resource/RVTI%20Item?fields=${encodeURIComponent(JSON.stringify(FIELDS))}&limit_page_length=0`);
+        return (r.data || []).map(toItem);
       },
       async save(item, isNew) {
-        if (isNew) await call('POST', '/api/resource/Item', toDoc(item));
-        else await call('PUT', '/api/resource/Item/' + encodeURIComponent(item.code), toDoc(item));
+        if (isNew) await call('POST', '/api/resource/RVTI%20Item', toDoc(item));
+        else await call('PUT', '/api/resource/RVTI%20Item/' + encodeURIComponent(item.code), toDoc(item));
         return item;
       },
-      async remove(code) { await call('DELETE', '/api/resource/Item/' + encodeURIComponent(code)); },
+      async remove(code) { await call('DELETE', '/api/resource/RVTI%20Item/' + encodeURIComponent(code)); },
       merge: R.mockApi.items.merge
     }
   });

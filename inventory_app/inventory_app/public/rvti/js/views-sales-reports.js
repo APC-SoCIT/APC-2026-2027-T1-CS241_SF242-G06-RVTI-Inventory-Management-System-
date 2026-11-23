@@ -83,6 +83,8 @@
   const REPORTS = {
     stock: { label: 'Stock levels', roles: ['purchasing', 'sales', 'accounting', 'warehouse'], filters: ['category', 'search'],
       cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['Supplier', 'supplierName'], ['On hand', 'qty', 1], ['Unit', 'unit'], ['Reorder at', 'reorder', 1], ['Unit price', 'price', 1, 'money'], ['Stock value', 'value', 1, 'money']] },
+    val: { label: 'PAS 2 Inventory Valuation (LCNRV)', roles: ['purchasing', 'accounting', 'warehouse'], filters: ['category', 'search'],
+      cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['On hand', 'qty', 1], ['Unit cost', 'cost', 1, 'money'], ['Selling price', 'price', 1, 'money'], ['Est. disposal', 'estSellingCost', 1, 'money'], ['NRV', 'nrv', 1, 'money'], ['Basis', 'basis'], ['Carrying amount', 'carryingAmount', 1, 'money'], ['Write-down', 'writeDown', 1, 'money']] },
     low: { label: 'Low stock', roles: ['purchasing', 'warehouse'], filters: ['category', 'search'],
       cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['Supplier', 'supplierName'], ['On hand', 'qty', 1], ['Reorder at', 'reorder', 1], ['Short by', 'short', 1]] },
     po: { label: 'Purchase orders', roles: ['purchasing', 'accounting'], filters: ['date', 'status', 'search'],
@@ -130,6 +132,26 @@
       let rows;
       switch (st.type) {
         case 'stock': rows = base.filter(i => (!st.category || i.category === st.category) && has(i)); break;
+        case 'val':
+          rows = base.map(i => {
+            const cost = Number(i.cost) || Math.round(i.price * 0.75);
+            const estSelling = Number(i.estSellingCost) || Math.round(i.price * 0.05);
+            const nrv = Math.max(0, i.price - estSelling);
+            const lcnrv = Math.min(cost, nrv);
+            const isImpaired = cost > nrv;
+            const carryingAmount = Math.round(i.qty * lcnrv);
+            const writeDown = isImpaired ? Math.round((cost - nrv) * i.qty) : 0;
+            return {
+              ...i,
+              cost,
+              estSellingCost: estSelling,
+              nrv,
+              basis: isImpaired ? 'At NRV (Impaired)' : 'At Cost (Avg)',
+              carryingAmount,
+              writeDown
+            };
+          }).filter(i => (!st.category || i.category === st.category) && has(i));
+          break;
         case 'low': rows = base.filter(i => i.qty <= i.reorder && (!st.category || i.category === st.category) && has(i)); break;
         case 'po': rows = pos.map(p => ({ ...p, supplierName: sn(p.supplier), units: p.lines.reduce((s, l) => s + l.qty, 0) }))
           .filter(p => inRange(p.date) && (!st.status || p.status === st.status) && has(p)); break;
@@ -147,6 +169,16 @@
       if (st.type === 'stock') {
         const low = rows.filter(r => r.qty <= r.reorder).length; if (low) out.push(`${low} of ${rows.length} items are at or below their reorder level.`);
         const top = [...rows].sort((a, b) => b.value - a.value)[0]; out.push(`${top.name} holds the most stock value at ${money(top.value)}.`);
+      } else if (st.type === 'val') {
+        const totalCarrying = rows.reduce((s, r) => s + (r.carryingAmount || 0), 0);
+        const totalWriteDown = rows.reduce((s, r) => s + (r.writeDown || 0), 0);
+        const impairedCount = rows.filter(r => r.writeDown > 0).length;
+        out.push(`Total inventory carrying amount under PAS 2 Lower of Cost and Net Realizable Value is ${money(totalCarrying)}.`);
+        if (impairedCount > 0) {
+          out.push(`PAS 2 Impairment Notice: ${impairedCount} item(s) carried at Net Realizable Value, recognizing ${money(totalWriteDown)} in write-down expense.`);
+        } else {
+          out.push(`All ${rows.length} inventory items are carried at cost as Net Realizable Value exceeds unit cost.`);
+        }
       } else if (st.type === 'low') out.push(`The biggest gap is ${[...rows].sort((a, b) => b.short - a.short)[0].name}, short by ${Math.max(...rows.map(r => r.short))} units.`);
       else if (st.type === 'sales') {
         const tot = rows.reduce((s, r) => s + r.total, 0); out.push(`${rows.length} invoice${rows.length === 1 ? '' : 's'} totalling ${money(tot)}, averaging ${money(tot / rows.length)}.`);
