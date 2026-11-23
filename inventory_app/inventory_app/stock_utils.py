@@ -247,3 +247,96 @@ def _compute_warehouse_balances(item_code):
     balances = {wh: qty for wh, qty in balances.items() if qty != 0.0}
 
     return balances
+
+
+# ──────────────────────────────────────────────────────────────────
+# INVENTORY VALUATION & MOVING AVERAGE COSTING ("The Books")
+# ──────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_inventory_valuation(item_code=None, category=None):
+    """
+    Returns inventory valuation reports calculated via Weighted Moving Average Cost.
+    Directly satisfies accounting audit and stock ledger requirements for the books.
+
+    Args:
+        item_code (str, optional): Specific item code filter.
+        category (str, optional): Category filter (Aggregates, Fluids, Synthetics, Tools).
+
+    Returns:
+        dict: {
+            "total_items": 13,
+            "total_stock_units": 3940.0,
+            "total_valuation": 850450.00,
+            "items": [...],
+            "by_category": {
+                "Aggregates": {"qty": ..., "value": ...},
+                ...
+            }
+        }
+    """
+    filters = {}
+    if item_code:
+        filters["item_code"] = item_code
+    if category:
+        filters["category"] = category
+
+    items = frappe.get_all(
+        "RVTI Item",
+        filters=filters,
+        fields=[
+            "item_code",
+            "item_name",
+            "category",
+            "unit",
+            "current_stock",
+            "standard_cost",
+            "moving_avg_cost",
+            "unit_price",
+            "total_inventory_value",
+            "status",
+        ],
+        order_by="category, item_code",
+    )
+
+    total_units = 0.0
+    total_val = 0.0
+    by_category = {}
+
+    formatted_items = []
+    for item in items:
+        stock = float(item.current_stock or 0.0)
+        avg_cost = float(item.moving_avg_cost or item.standard_cost or 0.0)
+        line_val = round(stock * avg_cost, 2)
+
+        total_units += stock
+        total_val += line_val
+
+        cat = item.category or "Other"
+        if cat not in by_category:
+            by_category[cat] = {"count": 0, "total_qty": 0.0, "total_value": 0.0}
+        by_category[cat]["count"] += 1
+        by_category[cat]["total_qty"] += stock
+        by_category[cat]["total_value"] = round(by_category[cat]["total_value"] + line_val, 2)
+
+        formatted_items.append({
+            "item_code": item.item_code,
+            "item_name": item.item_name,
+            "category": item.category,
+            "unit": item.unit,
+            "current_stock": stock,
+            "unit_cost": avg_cost,
+            "standard_cost": float(item.standard_cost or 0.0),
+            "selling_price": float(item.unit_price or 0.0),
+            "inventory_value": line_val,
+            "status": item.status,
+        })
+
+    return {
+        "total_items": len(formatted_items),
+        "total_stock_units": round(total_units, 2),
+        "total_valuation": round(total_val, 2),
+        "by_category": by_category,
+        "items": formatted_items,
+    }
+

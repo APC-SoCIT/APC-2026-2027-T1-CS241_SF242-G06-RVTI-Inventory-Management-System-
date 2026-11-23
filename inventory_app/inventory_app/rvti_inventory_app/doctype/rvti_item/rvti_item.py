@@ -8,13 +8,14 @@ class RVTIItem(Document):
     def validate(self):
         self._validate_costs()
         self._update_status()
+        self._update_valuation()
 
     def _validate_costs(self):
         """Standard Cost and Unit Price must be non-negative."""
         if self.standard_cost is None:
             self.standard_cost = 0.0
         if self.moving_avg_cost is None:
-            self.moving_avg_cost = 0.0
+            self.moving_avg_cost = self.standard_cost or 0.0
         if self.standard_cost < 0:
             frappe.throw("Standard Cost cannot be negative.")
         if self.unit_price < 0:
@@ -34,3 +35,12 @@ class RVTIItem(Document):
             self.status = "Low Stock"
         else:
             self.status = "In Stock"
+
+    def _update_valuation(self):
+        """
+        Auto-derive total inventory valuation at moving average cost:
+            Total Inventory Value = Current Stock × Moving Average Cost
+        """
+        stock = self.current_stock or 0.0
+        cost = self.moving_avg_cost if (self.moving_avg_cost is not None and self.moving_avg_cost > 0) else (self.standard_cost or 0.0)
+        self.total_inventory_value = round(stock * cost, 2)
