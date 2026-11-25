@@ -59,7 +59,9 @@ SESSION_TIMEOUT = "00:30:00"  # idle session expiry (HH:MM:SS)
 def apply_session_settings():
     """Set login retry limit and session timeout in System Settings."""
     try:
-        frappe.db.set_single_value("System Settings", "session_expiry", SESSION_TIMEOUT)
+        # Frappe System Settings requires hh:mm format for session_expiry
+        hh_mm_timeout = ":".join(SESSION_TIMEOUT.split(":")[:2])
+        frappe.db.set_single_value("System Settings", "session_expiry", hh_mm_timeout)
         frappe.db.set_single_value("System Settings", "allow_consecutive_login_attempts", MAX_LOGIN_ATTEMPTS)
         frappe.db.set_single_value("System Settings", "allow_login_after_fail", LOGIN_LOCK_SECONDS)
     except Exception:
