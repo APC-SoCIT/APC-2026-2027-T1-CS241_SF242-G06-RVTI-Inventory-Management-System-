@@ -57,7 +57,7 @@ SUPPLIERS = [
         "email": "sales@jheletmerchandising.ph",
         "phone": "+63 2 8534 1122",
         "address": "Metro Manila, Philippines",
-        "payment_terms": "30 Days",
+        "payment_terms": "Net 30",
         "tax_id": "102-345-678-000",
     },
     {
@@ -66,7 +66,7 @@ SUPPLIERS = [
         "email": "info@megatrends.com.ph",
         "phone": "+63 2 8721 9876",
         "address": "Pasig City, Metro Manila",
-        "payment_terms": "30 Days",
+        "payment_terms": "Net 30",
         "tax_id": "205-876-543-000",
     },
     {
@@ -75,7 +75,7 @@ SUPPLIERS = [
         "email": "orders@orangeresources.ph",
         "phone": "+63 2 8842 5566",
         "address": "Quezon City, Philippines",
-        "payment_terms": "30 Days",
+        "payment_terms": "Net 30",
         "tax_id": "311-456-789-000",
     },
     {
@@ -84,7 +84,7 @@ SUPPLIERS = [
         "email": "support@eeibusiness.com",
         "phone": "+63 2 8687 4000",
         "address": "12 Manggahan St., Bagumbayan, Quezon City",
-        "payment_terms": "45 Days",
+        "payment_terms": "Net 45",
         "tax_id": "412-789-012-000",
     },
 ]

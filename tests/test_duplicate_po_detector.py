@@ -40,7 +40,11 @@ class MockFrappe:
             results = list(self.db.stock_entries)
             if filters:
                 if "entry_type" in filters:
-                    results = [r for r in results if r.get("entry_type") == filters["entry_type"]]
+                    et = filters["entry_type"]
+                    if isinstance(et, list) and et[0] == "in":
+                        results = [r for r in results if r.get("entry_type") in et[1]]
+                    else:
+                        results = [r for r in results if r.get("entry_type") == et]
             return results
         if doctype == "RVTI Stock Entry Item":
             parent = filters.get("parent") if filters else None

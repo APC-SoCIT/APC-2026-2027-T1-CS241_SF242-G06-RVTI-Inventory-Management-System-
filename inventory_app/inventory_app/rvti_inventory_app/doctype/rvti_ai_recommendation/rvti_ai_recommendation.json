@@ -55,7 +55,7 @@
    "fieldname": "category_filter",
    "fieldtype": "Select",
    "label": "Material Category Filter",
-   "options": "\nAggregates\nFluids\nSynthetic Materials\nOther",
+   "options": "\nAggregates\nFluids\nSynthetics\nOther",
    "description": "Optionally limit suggestions to a specific material category."
   },
   {
@@ -211,6 +211,38 @@
    "report": 1,
    "role": "RVTI Employee",
    "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Purchasing",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Warehousing",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Sales"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Accounting"
   }
  ],
  "creation": "2026-11-16 00:00:00.000000",

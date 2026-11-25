@@ -38,8 +38,8 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "volume_cum",
         "ratios": {
             "Aggregates": {"bags": 9.0, "m³": 0.5, "tons": 0.9, "kg": 40.0},
-            "Fluids": {"L": 180.0},
-            "Synthetic Materials": {"pcs": 12.0, "kg": 8.0},
+            "Fluids": {"L": 180.0, "liters": 180.0},
+            "Synthetics": {"pcs": 12.0, "kg": 8.0},
         },
     },
     "Structural Framing": {
@@ -47,62 +47,63 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.6, "m³": 0.04, "tons": 0.05},
-            "Synthetic Materials": {"pcs": 3.0, "kg": 2.5},
+            "Synthetics": {"pcs": 3.0, "kg": 2.5},
         },
     },
     "Masonry / Blockwork": {
         "description": "CHB walls and block laying",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Aggregates": {"bags": 0.5, "m³": 0.02, "pcs": 12.5},
-            "Fluids": {"L": 8.0},
+            "Aggregates": {"bags": 0.5, "m³": 0.02, "pcs": 12.5, "tons": 0.04},
+            "Fluids": {"L": 8.0, "liters": 8.0},
         },
     },
     "Waterproofing": {
         "description": "Waterproofing membranes and coatings",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Fluids": {"L": 1.5},
-            "Synthetic Materials": {"pcs": 0.3, "kg": 0.5},
+            "Aggregates": {"bags": 0.4, "tons": 0.1},
+            "Fluids": {"L": 1.5, "liters": 1.5},
+            "Synthetics": {"pcs": 0.3, "kg": 0.5},
         },
     },
     "Flooring / Tiling": {
         "description": "Floor tile installation and leveling",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Aggregates": {"bags": 0.3, "m³": 0.01},
-            "Synthetic Materials": {"pcs": 1.1},
-            "Fluids": {"L": 0.5},
+            "Aggregates": {"bags": 0.3, "m³": 0.01, "tons": 0.02},
+            "Synthetics": {"pcs": 1.1, "kg": 0.5},
+            "Fluids": {"L": 0.5, "liters": 0.5},
         },
     },
     "Roofing": {
         "description": "Roof sheeting, trusses, and flashings",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Synthetic Materials": {"pcs": 1.2, "kg": 0.8},
+            "Synthetics": {"pcs": 1.2, "kg": 0.8},
         },
     },
     "Plumbing Rough-In": {
         "description": "PVC piping and fittings for plumbing",
         "primary_unit": "length_m",
         "ratios": {
-            "Synthetic Materials": {"pcs": 1.0},
-            "Fluids": {"L": 0.3},
+            "Synthetics": {"pcs": 1.0, "kg": 0.5},
+            "Fluids": {"L": 0.3, "liters": 0.3},
         },
     },
     "Electrical Rough-In": {
         "description": "Electrical conduit, wiring, and fittings",
         "primary_unit": "length_m",
         "ratios": {
-            "Synthetic Materials": {"pcs": 1.5},
+            "Synthetics": {"pcs": 1.5, "kg": 0.5},
         },
     },
     "Painting / Finishing": {
         "description": "Interior and exterior painting and finishing",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Fluids": {"L": 0.3},
-            "Synthetic Materials": {"pcs": 0.05},
+            "Fluids": {"L": 0.3, "liters": 0.3},
+            "Synthetics": {"pcs": 0.05, "kg": 0.1},
         },
     },
     "Road / Pavement": {
@@ -110,7 +111,7 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.8, "m³": 0.15, "tons": 0.3},
-            "Fluids": {"L": 20.0},
+            "Fluids": {"L": 20.0, "liters": 20.0},
         },
     },
     "General Construction": {
@@ -118,11 +119,20 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.4, "m³": 0.03, "tons": 0.05},
-            "Fluids": {"L": 5.0},
-            "Synthetic Materials": {"pcs": 2.0, "kg": 1.0},
+            "Fluids": {"L": 5.0, "liters": 5.0},
+            "Synthetics": {"pcs": 2.0, "kg": 1.0},
         },
     },
 }
+
+CATEGORY_ALIASES = {
+    "Synthetic Materials": "Synthetics",
+}
+
+
+def _normalize_category(category):
+    """Map legacy category labels (e.g. 'Synthetic Materials') to catalog name ('Synthetics')."""
+    return CATEGORY_ALIASES.get(category, category)
 
 
 def _get_primary_dimension(doc):
@@ -190,7 +200,8 @@ def _calculate_suggestions(project_type, dimension_value, items, category_filter
     suggestions = []
 
     for item in items:
-        cat = item.get("category", "")
+        raw_cat = item.get("category", "")
+        cat = _normalize_category(raw_cat)
         unit = item.get("unit", "")
 
         # Skip if this category isn't relevant to the project type
@@ -198,7 +209,7 @@ def _calculate_suggestions(project_type, dimension_value, items, category_filter
             continue
 
         # Skip if category filter is set and doesn't match
-        if category_filter and cat != category_filter:
+        if category_filter and _normalize_category(category_filter) != cat:
             continue
 
         unit_ratios = category_ratios[cat]
@@ -229,7 +240,7 @@ def _calculate_suggestions(project_type, dimension_value, items, category_filter
         suggestions.append({
             "item": item["item_code"],
             "item_name": item.get("item_name", ""),
-            "category": cat,
+            "category": raw_cat,
             "suggested_qty": suggested_qty,
             "approved_qty": suggested_qty,  # Default approved = suggested
             "unit": unit,

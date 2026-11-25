@@ -45,11 +45,11 @@ def check_duplicate_po_for_recommendation(recommendation_doc):
 
     cutoff_date = frappe.utils.add_days(frappe.utils.today(), -LOOKBACK_DAYS)
 
-    # Search recent stock entries of type 'Receipt' for overlapping items
+    # Search recent stock entries of type 'Receipt' / 'Material Receipt' for overlapping items
     recent_entries = frappe.get_all(
         "RVTI Stock Entry",
         filters={
-            "entry_type": "Receipt",
+            "entry_type": ["in", ["Receipt", "Material Receipt"]],
             "posting_date": [">=", cutoff_date],
         },
         fields=["name", "posting_date", "supplier", "status"],
@@ -143,7 +143,7 @@ def check_duplicate_po(items_json):
     recent_entries = frappe.get_all(
         "RVTI Stock Entry",
         filters={
-            "entry_type": "Receipt",
+            "entry_type": ["in", ["Receipt", "Material Receipt"]],
             "posting_date": [">=", cutoff_date],
         },
         fields=["name", "posting_date", "supplier", "status"],

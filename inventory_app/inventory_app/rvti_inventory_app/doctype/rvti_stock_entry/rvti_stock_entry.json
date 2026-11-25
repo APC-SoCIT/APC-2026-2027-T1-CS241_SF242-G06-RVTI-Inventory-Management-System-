@@ -18,7 +18,7 @@
    "fieldname": "entry_type",
    "fieldtype": "Select",
    "label": "Entry Type",
-   "options": "Material Receipt\nMaterial Issue\nStock Transfer\nAdjustment",
+   "options": "Material Receipt\nMaterial Issue\nStock Transfer\nAdjustment\nReceipt\nDispatch",
    "reqd": 1,
    "in_list_view": 1,
    "in_filter": 1,

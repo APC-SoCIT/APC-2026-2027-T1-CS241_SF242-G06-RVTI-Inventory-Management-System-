@@ -213,7 +213,7 @@ def _create_dispatch_entry(recommendation_doc, items_for_dispatch):
         The created RVTI Stock Entry document.
     """
     stock_entry = frappe.new_doc("RVTI Stock Entry")
-    stock_entry.entry_type = "Dispatch"
+    stock_entry.entry_type = "Material Issue"
     stock_entry.posting_date = frappe.utils.today()
     stock_entry.reference_doc = recommendation_doc.name
     stock_entry.remarks = "Auto-generated from AI Recommendation {0}".format(recommendation_doc.name)
@@ -233,7 +233,7 @@ def _create_dispatch_entry(recommendation_doc, items_for_dispatch):
             "item_name": row.item_name,
             "qty": dispatch_qty,
             "unit": row.unit,
-            "from_warehouse": row.warehouse,
+            "from_warehouse": row.warehouse or "Main Warehouse",
             "unit_price": row.unit_price,
             "total_value": round(dispatch_qty * (row.unit_price or 0), 2),
         })
