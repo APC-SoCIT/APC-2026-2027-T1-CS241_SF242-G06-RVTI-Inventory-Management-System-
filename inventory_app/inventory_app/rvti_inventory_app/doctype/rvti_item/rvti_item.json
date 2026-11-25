@@ -5,6 +5,7 @@
  "module": "RVTI Inventory App",
  "doctype": "DocType",
  "track_changes": 1,
+ "is_submittable": 0,
  "fields": [
   {
    "fieldname": "item_code",
@@ -26,7 +27,7 @@
    "fieldname": "category",
    "fieldtype": "Select",
    "label": "Category",
-   "options": "Aggregates\nFluids\nSynthetic Materials\nOther",
+   "options": "Aggregates\nFluids\nSynthetics\nOther",
    "reqd": 1,
    "in_list_view": 1,
    "in_filter": 1
@@ -43,15 +44,31 @@
   {
    "fieldname": "unit",
    "fieldtype": "Select",
-   "label": "Unit",
-   "options": "kg\nm\u00b3\nL\npcs\nbags\ntons",
+   "label": "Unit of Measure",
+   "options": "bags\ntons\npcs\nliters\nkg\nm\u00b3\nL",
    "reqd": 1
   },
   {
    "fieldname": "unit_price",
    "fieldtype": "Currency",
-   "label": "Unit Price",
+   "label": "Unit Price (Selling)",
    "reqd": 1
+  },
+  {
+   "fieldname": "standard_cost",
+   "fieldtype": "Currency",
+   "label": "Standard Cost",
+   "description": "Expected / budgeted cost per unit. Used as the initial cost basis for PAS 2 valuation.",
+   "reqd": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "moving_avg_cost",
+   "fieldtype": "Currency",
+   "label": "Moving Average Cost",
+   "read_only": 1,
+   "default": "0",
+   "description": "Auto-computed by the system on every Material Receipt. Used for LCNRV valuation."
   },
   {
    "fieldname": "sec_stock",
@@ -61,15 +78,18 @@
   {
    "fieldname": "current_stock",
    "fieldtype": "Float",
-   "label": "Current Stock",
+   "label": "Current Stock (Total)",
    "default": "0",
-   "in_list_view": 1
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Aggregate across all warehouses. Updated automatically on Stock Entry submission."
   },
   {
    "fieldname": "reorder_level",
    "fieldtype": "Float",
    "label": "Reorder Level",
-   "default": "0"
+   "default": "0",
+   "description": "Minimum quantity threshold before a reorder recommendation is triggered."
   },
   {
    "fieldname": "status",
@@ -87,8 +107,74 @@
   {
    "fieldname": "warehouse",
    "fieldtype": "Link",
-   "label": "Warehouse",
-   "options": "RVTI Warehouse"
+   "label": "Primary Warehouse",
+   "options": "RVTI Warehouse",
+   "description": "Default storage warehouse for this item."
+  },
+  {
+   "fieldname": "total_inventory_value",
+   "fieldtype": "Currency",
+   "label": "Total Inventory Value (at Moving Avg Cost)",
+   "read_only": 1,
+   "default": "0",
+   "description": "= Current Stock × Moving Average Cost. Auto-updated on Stock Entry submission."
+  },
+  {
+   "fieldname": "sec_pas2",
+   "fieldtype": "Section Break",
+   "label": "PAS 2 Valuation (LCNRV)",
+   "description": "Philippine Accounting Standard 2 (Inventories) requires valuation at the Lower of Cost and Net Realizable Value."
+  },
+  {
+   "fieldname": "estimated_selling_cost",
+   "fieldtype": "Currency",
+   "label": "Estimated Selling Cost per Unit",
+   "default": "0",
+   "description": "Freight-out, handling, delivery, or sales commissions deducted from selling price to compute NRV."
+  },
+  {
+   "fieldname": "nrv",
+   "fieldtype": "Currency",
+   "label": "Net Realizable Value (NRV)",
+   "read_only": 1,
+   "default": "0",
+   "description": "= Unit Price - Estimated Selling Cost"
+  },
+  {
+   "fieldname": "lcnrv_unit_value",
+   "fieldtype": "Currency",
+   "label": "LCNRV Unit Valuation",
+   "read_only": 1,
+   "default": "0",
+   "description": "Lower of Cost (Moving Avg Cost) and Net Realizable Value (NRV) per PAS 2."
+  },
+  {
+   "fieldname": "col_pas2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_impaired",
+   "fieldtype": "Check",
+   "label": "Impairment Flag (NRV < Cost)",
+   "read_only": 1,
+   "default": "0",
+   "description": "Checked if market NRV is lower than Moving Average Cost, triggering an inventory write-down."
+  },
+  {
+   "fieldname": "write_down_amount",
+   "fieldtype": "Currency",
+   "label": "Write-Down / Impairment Loss",
+   "read_only": 1,
+   "default": "0",
+   "description": "= (Cost - NRV) × Current Stock if impaired; 0 otherwise."
+  },
+  {
+   "fieldname": "carrying_amount",
+   "fieldtype": "Currency",
+   "label": "PAS 2 Balance Sheet Carrying Value",
+   "read_only": 1,
+   "default": "0",
+   "description": "= Current Stock × LCNRV Unit Valuation. Reflected on the company balance sheet."
   },
   {
    "fieldname": "sec_desc",
@@ -123,7 +209,7 @@
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-09-27 00:00:00.000000",
+ "modified": "2026-11-23 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

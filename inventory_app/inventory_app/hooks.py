@@ -19,6 +19,9 @@ roles = [
     },
 ]
 
+# ── Post-Install Seed Data ────────────────────────────────────────
+after_install = "inventory_app.seed.run_full_seed"
+
 # ── Login / Logout Audit Hooks ───────────────────────────────────
 on_login  = "inventory_app.auth.on_login"
 on_logout = "inventory_app.auth.on_logout"

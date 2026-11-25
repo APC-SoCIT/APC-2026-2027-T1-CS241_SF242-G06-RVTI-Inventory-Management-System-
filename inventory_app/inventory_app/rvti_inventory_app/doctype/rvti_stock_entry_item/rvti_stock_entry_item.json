@@ -40,31 +40,41 @@
    "fieldname": "from_warehouse",
    "fieldtype": "Link",
    "label": "From Warehouse",
-   "options": "RVTI Warehouse"
+   "options": "RVTI Warehouse",
+   "description": "Required for Material Issue and Stock Transfer."
   },
   {
    "fieldname": "to_warehouse",
    "fieldtype": "Link",
    "label": "To Warehouse",
-   "options": "RVTI Warehouse"
+   "options": "RVTI Warehouse",
+   "description": "Required for Material Receipt and Stock Transfer."
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "label": "Purchase Rate (per unit)",
+   "description": "Actual receipt cost per unit. Used to compute Moving Average Cost on Material Receipt. Leave 0 to inherit current moving avg cost.",
+   "default": "0"
   },
   {
    "fieldname": "unit_price",
    "fieldtype": "Currency",
-   "label": "Unit Price",
+   "label": "Standard Unit Price",
    "fetch_from": "item.unit_price",
    "read_only": 1
   },
   {
    "fieldname": "total_value",
    "fieldtype": "Currency",
-   "label": "Total Value",
-   "read_only": 1
+   "label": "Line Total Value",
+   "read_only": 1,
+   "description": "= Qty × Rate (or Moving Avg Cost if Rate is 0). Computed on submission."
   }
  ],
  "permissions": [],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-09-27 00:00:00.000000",
+ "modified": "2026-11-16 09:40:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

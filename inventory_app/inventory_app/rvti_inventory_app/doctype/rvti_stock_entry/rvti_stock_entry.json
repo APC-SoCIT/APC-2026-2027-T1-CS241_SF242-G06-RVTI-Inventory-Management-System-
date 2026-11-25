@@ -4,6 +4,7 @@
  "naming_rule": "By \"Naming Series\" field",
  "module": "RVTI Inventory App",
  "doctype": "DocType",
+ "is_submittable": 1,
  "track_changes": 1,
  "fields": [
   {
@@ -17,15 +18,16 @@
    "fieldname": "entry_type",
    "fieldtype": "Select",
    "label": "Entry Type",
-   "options": "Receipt\nDispatch\nTransfer\nAdjustment",
+   "options": "Material Receipt\nMaterial Issue\nStock Transfer\nAdjustment",
    "reqd": 1,
    "in_list_view": 1,
-   "in_filter": 1
+   "in_filter": 1,
+   "description": "Material Receipt = inflow from supplier. Material Issue = outflow to project. Stock Transfer = inter-warehouse move."
   },
   {
    "fieldname": "posting_date",
    "fieldtype": "Date",
-   "label": "Date",
+   "label": "Posting Date",
    "reqd": 1,
    "default": "Today",
    "in_list_view": 1
@@ -39,19 +41,20 @@
    "fieldtype": "Link",
    "label": "Supplier",
    "options": "RVTI Supplier",
-   "depends_on": "eval:doc.entry_type=='Receipt'"
+   "depends_on": "eval:doc.entry_type=='Material Receipt'"
   },
   {
    "fieldname": "customer",
    "fieldtype": "Link",
    "label": "Customer",
    "options": "RVTI Customer",
-   "depends_on": "eval:doc.entry_type=='Dispatch'"
+   "depends_on": "eval:doc.entry_type=='Material Issue'"
   },
   {
    "fieldname": "reference_doc",
    "fieldtype": "Data",
-   "label": "Reference Document"
+   "label": "Reference Document",
+   "description": "PO number, delivery receipt, or project code this entry is linked to."
   },
   {
    "fieldname": "sec_items",
@@ -92,7 +95,8 @@
    "label": "Status",
    "options": "Draft\nSubmitted\nCancelled",
    "default": "Draft",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "read_only": 1
   },
   {
    "fieldname": "remarks",
@@ -111,6 +115,8 @@
    "report": 1,
    "role": "RVTI Admin",
    "share": 1,
+   "submit": 1,
+   "cancel": 1,
    "write": 1
   },
   {
@@ -122,7 +128,7 @@
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-09-27 00:00:00.000000",
+ "modified": "2026-11-16 09:40:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

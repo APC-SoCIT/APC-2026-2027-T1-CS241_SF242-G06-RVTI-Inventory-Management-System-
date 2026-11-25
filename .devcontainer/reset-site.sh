@@ -68,6 +68,10 @@ fi
 
 bench --site mysite.localhost migrate
 bench --site mysite.localhost clear-cache
+
+echo "==> [5/5] Seeding RVTI sample data (warehouses, suppliers, customers, items)..."
+bench --site mysite.localhost execute inventory_app.seed.run_full_seed
+
 bench build --app inventory_app || true
 
 # Stop temporary redis so bench start can manage its own instances via Procfile
