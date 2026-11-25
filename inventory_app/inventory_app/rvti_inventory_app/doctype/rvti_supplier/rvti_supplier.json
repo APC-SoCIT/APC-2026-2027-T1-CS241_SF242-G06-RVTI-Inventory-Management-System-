@@ -45,12 +45,23 @@
    "fieldname": "payment_terms",
    "fieldtype": "Select",
    "label": "Payment Terms",
-   "options": "Cash on Delivery\n15 Days\n30 Days\n45 Days\n60 Days"
+   "options": "COD\nNet 15\nNet 30\nNet 45\nNet 60"
   },
   {
    "fieldname": "tax_id",
    "fieldtype": "Data",
    "label": "TIN / Tax ID"
+  },
+  {
+   "fieldname": "sec_contacts",
+   "fieldtype": "Section Break",
+   "label": "Contact Persons"
+  },
+  {
+   "fieldname": "contacts",
+   "fieldtype": "Table",
+   "label": "Contact Persons",
+   "options": "RVTI Supplier Contact"
   }
  ],
  "permissions": [
@@ -72,6 +83,22 @@
    "read": 1,
    "report": 1,
    "role": "RVTI Employee"
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Purchasing",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Accounting"
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
