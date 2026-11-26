@@ -899,9 +899,9 @@
         const data = await response.json();
         if (response.ok && data.message === "Logged In") {
           try { sessionStorage.removeItem('rvtiLoginFails'); } catch (e) {}
-          showToast("Authenticated successfully! Loading RVTI Dashboard...", "success");
+          showToast("Authenticated successfully! Loading RVTI Portal...", "success");
           setTimeout(() => {
-            window.location.href = '/rvti-roles';
+            window.location.href = '/rvti-portal';
           }, 800);
           return;
         } else {

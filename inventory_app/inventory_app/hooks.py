@@ -38,11 +38,12 @@ on_logout = "inventory_app.auth.on_logout"
 website_route_rules = [
     {"from_route": "/rvti-login", "to_route": "login"},
     {"from_route": "/rvti-roles", "to_route": "role_manager"},
-    {"from_route": "/rvti-demo", "to_route": "rvti_demo"},
-    {"from_route": "/rvti-ui", "to_route": "rvti_demo"},
+    {"from_route": "/rvti-portal", "to_route": "rvti_portal"},
+    {"from_route": "/rvti-demo", "to_route": "rvti_portal"},
+    {"from_route": "/rvti-ui", "to_route": "rvti_portal"},
 ]
 
-home_page = "role_manager"
+home_page = "rvti_portal"
 
 # ── Include Desk JS for Quick Navigation Navbar Button ──────────
 app_include_js = "/assets/inventory_app/js/desk.js"
