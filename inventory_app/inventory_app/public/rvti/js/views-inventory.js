@@ -14,7 +14,7 @@
   /* ---------------- Overview ---------------- */
   R.views.dashboard = async function (root, ctx) {
     const u = ctx.user;
-    const [items, flags, pos, invoices, grns] = await Promise.all([R.api.items.list(), R.api.flags.list(), R.api.pos.list(), R.api.invoices.list(), R.api.grns.list()]);
+    const [items, flags, pos, invoices, grns, drs] = await Promise.all([R.api.items.list(), R.api.flags.list(), R.api.pos.list(), R.api.invoices.list(), R.api.grns.list(), R.api.drs.list()]);
     const monthKey = new Date().toISOString().slice(0, 7);
     const monthInv = invoices.filter(i => i.date.startsWith(monthKey));
     const awaiting = pos.filter(p => ['Submitted', 'Partially Received'].includes(p.status));
@@ -27,8 +27,9 @@
     if (u.role === 'warehouse') tiles.push({ label: 'Units on hand', value: items.reduce((s, i) => s + i.qty, 0).toLocaleString() });
 
     const activity = [
-      ...grns.map(g => ({ date: g.date, text: `${g.id} acknowledged for ${g.po}` })),
-      ...invoices.map(i => ({ date: i.date, text: `${i.id} issued to ${i.customer}` })),
+      ...grns.map(g => ({ date: g.date, text: `GRN NO. ${g.grnNo || g.id} acknowledged for PO ${g.poNo || g.po}` })),
+      ...invoices.map(i => ({ date: i.date, text: `SI No. ${i.id} issued to ${i.customer}` })),
+      ...drs.map(d => ({ date: d.date, text: `DR ${d.id} created for ${d.clientName}` })),
       ...pos.map(p => ({ date: p.date, text: `${p.id} ${p.status.toLowerCase()}` }))
     ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
 

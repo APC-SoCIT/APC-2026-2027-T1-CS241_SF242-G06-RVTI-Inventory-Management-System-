@@ -5,8 +5,23 @@
   R.$ = (sel, root = document) => root.querySelector(sel);
   R.$$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   R.money = n => C.currency + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  R.moneyPlain = n => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   R.fmtDate = d => d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  R.fmtLongDate = d => {
+    if (!d) return '';
+    const dt = new Date(String(d).length === 10 ? d + 'T00:00:00' : d);
+    return isNaN(dt) ? String(d) : dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+  R.fmtSlashDate = d => {
+    if (!d) return '';
+    const dt = new Date(String(d).length === 10 ? d + 'T00:00:00' : d);
+    return isNaN(dt) ? String(d) : `${dt.getMonth() + 1}/${dt.getDate()}/${dt.getFullYear()}`;
+  };
   R.fmtDateTime = d => d ? new Date(d).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  R.logoUrl = () => {
+    try { return new URL('../rvti_logo.png', window.location.href).href; }
+    catch (e) { return '/assets/inventory_app/rvti_logo.png'; }
+  };
   R.opts = (list, selected, placeholder) =>
     (placeholder ? `<option value="">${R.esc(placeholder)}</option>` : '') +
     list.map(o => `<option value="${R.esc(o.value)}" ${String(o.value) === String(selected) ? 'selected' : ''}>${R.esc(o.label)}</option>`).join('');
@@ -67,18 +82,53 @@
       <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${c.num ? 'num' : ''} ${c.cls || ''}">${c.html ? c.html(r) : R.esc(r[c.key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   };
 
-  R.printHtml = function (title, html) {
+  R.printHtml = function (title, html, opts = {}) {
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(f);
     const d = f.contentWindow.document;
+    const pageRule = opts.landscape ? '@page{size:A4 landscape;margin:10mm}' : '@page{size:letter portrait;margin:12mm}';
     d.open();
     d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${R.esc(title)}</title><style>
-      body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#14213D;margin:24px}
-      h1,h2{margin:0 0 6px} table{width:100%;border-collapse:collapse;margin-top:12px}
-      th{text-align:left;border-bottom:2px solid #14213D;padding:6px} td{border-bottom:1px solid #ccd;padding:6px}
-      .num{text-align:right}.top{display:flex;justify-content:space-between;margin-bottom:16px}
-      .total-row td{font-weight:bold;border-top:2px solid #14213D}
+      ${pageRule}
+      *{box-sizing:border-box}
+      body{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:#111;margin:0;padding:12px;background:#fff}
+      h1,h2{margin:0 0 6px} table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #111;padding:5px 7px;text-align:left;vertical-align:top}
+      .num{text-align:right;font-variant-numeric:tabular-nums}.ctr{text-align:center}
+      .top{display:flex;justify-content:space-between;margin-bottom:16px}
+      .total-row td{font-weight:bold;border-top:2px solid #111}
+      .rvti-paper{background:#fff;color:#111;padding:4px}
+      .rvti-si-head,.rvti-dr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+      .rvti-brand-block{display:flex;align-items:flex-start;gap:10px}
+      .rvti-brand-logo{width:64px;height:auto;object-fit:contain}
+      .rvti-company-title{font-size:13px;font-weight:800;text-decoration:underline}
+      .rvti-company-sub{font-size:10.5px;font-weight:700}
+      .rvti-company-meta{font-size:10.5px}
+      .rvti-si-title{font-size:20px;font-weight:800;font-style:italic;text-align:right}
+      .rvti-si-no{font-size:15px;font-weight:700;color:#c00000;text-align:center;margin-top:4px}
+      .rvti-party-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:12px}
+      .rvti-bar{background:#0d0d0d;color:#fff;font-weight:700;font-size:11px;padding:2px 6px;margin-bottom:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-kv{display:grid;grid-template-columns:115px 1fr;gap:2px 6px;font-size:11px}
+      .rvti-dark-th th{background:#2b2b2b;color:#fff;font-weight:700;text-align:center;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-nothing{text-align:center;font-weight:600}
+      .rvti-si-footer{display:grid;grid-template-columns:1.05fr 0.95fr;gap:24px;margin-top:12px;align-items:start}
+      .rvti-sig-table td{width:50%;height:54px;vertical-align:top;font-size:10.5px}
+      .rvti-sig-name{text-align:center;font-weight:600;margin-top:12px;font-size:11px}
+      .rvti-tax-grid{width:100%;border-collapse:collapse}
+      .rvti-tax-grid td{border:0;padding:2px 4px;font-size:11px}
+      .rvti-tax-grid td.val{border-bottom:1px solid #111;text-align:right;min-width:110px}
+      .rvti-tax-grid tr.due td.lbl{font-weight:800;padding-top:8px;border-top:2px solid #111}
+      .rvti-tax-grid tr.due td.val{font-weight:800;padding-top:8px;border-top:2px solid #111;border-bottom:3px double #111}
+      .rvti-payee{text-align:right;margin-top:18px;font-size:11px;font-style:italic}
+      .rvti-payee strong{display:block;font-weight:800;font-style:italic}
+      .rvti-dr-center{text-align:center;flex:1}
+      .rvti-dr-center .co{font-size:17px;font-weight:800}
+      .rvti-dr-no{font-size:15px;font-weight:800;margin-top:10px;text-align:right}
+      .rvti-dr-meta{display:grid;grid-template-columns:1.2fr 0.8fr;gap:16px;margin:12px 0}
+      .rvti-grn-table th{font-size:9px;font-weight:700;text-align:center;padding:4px 3px}
+      .rvti-grn-table th.red-hd{color:#dc2626;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-grn-table td{font-size:9.5px;padding:4px 3px}
     </style></head><body>${html}</body></html>`);
     d.close();
     setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 1500); }, 250);

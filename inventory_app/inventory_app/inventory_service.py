@@ -9,9 +9,64 @@
 #   • UC-04 Hook: Reorder threshold detection and reorder trigger queue.
 #   • Books Ledger & PAS 2 Valuation integration (feeds UC-06 reporting).
 
+import json
 import frappe
 from frappe import _
 from datetime import datetime
+
+
+# ──────────────────────────────────────────────────────────────────
+# OFFICIAL RVTI COMPANY HEADER METADATA (Matches Official PDF Forms)
+# ──────────────────────────────────────────────────────────────────
+
+RVTI_COMPANY_INFO = {
+    "legal_name": "REISE VERKAUFE TRADERS INCORPORATED",
+    "dr_name": "REISE VERKAUFE TRADERS INC.",
+    "tagline": "Manufacturer .Dealer of Construction Chemical & Materials",
+    "address": "RM 102 WC BLDG. 192 A. Luna St. Brgy. Poblacion, Mandaluyong",
+    "dr_address_line1": "RM 102 WC BLDG. 192 A. LUNA ST.",
+    "dr_address_line2": "BRGY. POBLACION MANDALUYONG CITY 1550",
+    "tel": "8534-5180",
+    "dr_contact": "Telephone No. 239-9982 or 534-5180, Email Add: info_rvti2017@yahoo.com",
+    "vat_reg_tin": "009-660-096-000",
+    "vat_rate": 0.12,
+}
+
+
+def _strip_doc_prefix(value, prefix):
+    raw = str(value or "").strip()
+    if raw.upper().startswith(prefix.upper()):
+        return raw[len(prefix):]
+    return raw
+
+
+def _fmt_long_date(date_val=None):
+    if not date_val:
+        return datetime.now().strftime("%B %d, %Y")
+    s = str(date_val).strip()
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%B %d, %Y"):
+        try:
+            return datetime.strptime(s, fmt).strftime("%B %d, %Y")
+        except ValueError:
+            continue
+    return s
+
+
+def _fmt_slash_date(date_val=None):
+    dt = None
+    if not date_val:
+        dt = datetime.now()
+    else:
+        s = str(date_val).strip()
+        for fmt in ("%Y-%m-%d", "%m/%d/%Y"):
+            try:
+                dt = datetime.strptime(s, fmt)
+                break
+            except ValueError:
+                continue
+        if dt is None:
+            return s
+    return f"{dt.month}/{dt.day}/{dt.year}"
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -324,7 +379,25 @@ def confirm_ai_flag(item_code, flag_type, proposed_changes, confirmed_by_human, 
 # ──────────────────────────────────────────────────────────────────
 
 @frappe.whitelist()
-def process_grn_receipt(grn_number, item_code, quantity_received, quantity_rejected=0.0, unit_cost=None, supplier=None, remarks=None):
+def process_grn_receipt(
+    grn_number,
+    item_code,
+    quantity_received,
+    quantity_rejected=0.0,
+    unit_cost=None,
+    supplier=None,
+    remarks=None,
+    delivery_date=None,
+    po_number=None,
+    si_number=None,
+    dr_number=None,
+    supplier_description=None,
+    total_purchase_qty=None,
+    previously_received_qty=0.0,
+    check_releasing_date=None,
+    check_number=None,
+    date_of_check=None,
+):
     """
     UC-02 Acknowledge GRN (Goods Received Note):
       - Reconciles delivered goods against PO.
@@ -332,6 +405,7 @@ def process_grn_receipt(grn_number, item_code, quantity_received, quantity_rejec
       - CRUCIAL: Updates inventory for ACCEPTED quantities only:
             accepted_qty = quantity_received - quantity_rejected
       - Recalculates Moving Average Cost and PAS 2 Carrying Value.
+      - Returns structured `document_fields` matching RVTI-SUMMARY-GRN-PLAIN.pdf.
     """
     if not frappe.db.exists("RVTI Item", item_code):
         return {
@@ -369,7 +443,7 @@ def process_grn_receipt(grn_number, item_code, quantity_received, quantity_rejec
     current_qty = float(item_doc.current_stock or 0.0)
     current_cost = float(item_doc.moving_avg_cost or item_doc.standard_cost or 0.0)
 
-    receipt_rate = float(unit_cost) if (unit_cost and float(unit_cost) > 0) else current_cost
+    receipt_rate = float(unit_cost) if (unit_cost is not None and float(unit_cost) > 0) else current_cost
 
     # Update stock only for accepted quantity
     new_qty = current_qty + accepted_qty
@@ -383,25 +457,53 @@ def process_grn_receipt(grn_number, item_code, quantity_received, quantity_rejec
     item_doc.current_stock = new_qty
     item_doc.save(ignore_permissions=True)
 
+    resolved_grn = grn_number or f"{datetime.now().strftime('%y')}-0001"
+    grn_no_display = _strip_doc_prefix(resolved_grn, "GRN-")
+    po_no_display = _strip_doc_prefix(po_number, "PO-")
+    total_purchase = float(total_purchase_qty) if total_purchase_qty is not None else qty_received
+    remaining_balance = max(0.0, total_purchase - (float(previously_received_qty or 0.0) + accepted_qty))
+    total_amount = round(accepted_qty * receipt_rate, 2)
+
     # Record ledger movement
     _record_books_entry(
         entry_type="Purchase",
-        reference=grn_number or f"GRN-{datetime.now().strftime('%Y%m%d%H%M')}",
+        reference=resolved_grn,
         item_code=item_code,
         item_name=item_doc.item_name,
         qty_in=accepted_qty,
         qty_out=0.0,
         balance_qty=new_qty,
         unit_cost=receipt_rate,
-        total_value=round(accepted_qty * receipt_rate, 2),
+        total_value=total_amount,
         entity=supplier or "Supplier"
     )
 
     frappe.db.commit()
 
+    document_fields = {
+        "delivery_date": _fmt_long_date(delivery_date),
+        "supplier": supplier or "",
+        "grn_no": grn_no_display,
+        "po_no": po_no_display,
+        "si_no": (si_number or "").strip() or "N/A",
+        "dr_no": (dr_number or "").strip() or "N/A",
+        "description_supplier": (supplier_description or item_doc.item_name or "").strip(),
+        "description_buyer": item_doc.item_name,
+        "qty": accepted_qty,
+        "uom": str(item_doc.unit or "PCS").upper(),
+        "amount": round(receipt_rate, 2),
+        "total_amount": total_amount,
+        "total_purchase": total_purchase,
+        "remaining_balance": remaining_balance,
+        "check_releasing_date": _fmt_long_date(check_releasing_date) if check_releasing_date else "",
+        "check_no": (check_number or "").strip(),
+        "date_of_check": _fmt_long_date(date_of_check) if date_of_check else "",
+        "remarks": (remarks or "").strip(),
+    }
+
     return {
         "status": "success",
-        "grn_number": grn_number,
+        "grn_number": resolved_grn,
         "item_code": item_code,
         "quantity_received": qty_received,
         "quantity_rejected": qty_rejected,
@@ -409,18 +511,42 @@ def process_grn_receipt(grn_number, item_code, quantity_received, quantity_rejec
         "has_discrepancy": has_discrepancy,
         "new_stock_balance": new_qty,
         "new_moving_avg_cost": item_doc.moving_avg_cost,
+        "document_fields": document_fields,
         "message": f"GRN acknowledged. {accepted_qty} {item_doc.unit} added to stock."
                    + (f" Discrepancy noted: {qty_rejected} rejected." if has_discrepancy else "")
     }
 
 
 @frappe.whitelist()
-def process_sales_issue(invoice_number, item_code, quantity, customer=None, remarks=None):
+def process_sales_issue(
+    invoice_number,
+    item_code,
+    quantity,
+    customer=None,
+    remarks=None,
+    unit_price=None,
+    sold_to_address=None,
+    sold_to_contact=None,
+    sold_to_phone=None,
+    deliver_to_address=None,
+    deliver_to_contact=None,
+    deliver_to_phone=None,
+    po_number=None,
+    dr_number=None,
+    terms="30 DAYS",
+    sales_person=None,
+    tax_type="VATable",
+    prepared_by=None,
+    checked_by=None,
+    approved_by=None,
+    invoice_date=None,
+):
     """
     UC-05 Generate Sales Invoice:
       - Validates stock availability.
       - If insufficient stock: BLOCKS invoice generation with correction prompt (Extension 3a).
       - If sufficient: deducts outgoing stock at current moving average cost and triggers reorder hook if breached.
+      - Returns structured `document_fields` matching RVTI-SALES-INVOICE-PLAIN.pdf (incl. 12% VAT breakdown).
     """
     if not frappe.db.exists("RVTI Item", item_code):
         return {
@@ -463,10 +589,33 @@ def process_sales_issue(invoice_number, item_code, quantity, customer=None, rema
     item_doc.current_stock = new_stock
     item_doc.save(ignore_permissions=True)
 
+    resolved_inv = invoice_number or f"{datetime.now().strftime('%y')}-0001"
+    inv_no_display = _strip_doc_prefix(resolved_inv, "INV-")
+    raw_doc_price = getattr(item_doc, "unit_price", None)
+    if unit_price is not None:
+        selling_price = float(unit_price)
+    elif isinstance(raw_doc_price, (int, float)):
+        selling_price = float(raw_doc_price)
+    else:
+        selling_price = unit_cost
+    line_total = round(qty * selling_price, 2)
+
+    vatable_sales = 0.0
+    vat_exempt_sales = 0.0
+    zero_rated_sales = 0.0
+    vat_amount = 0.0
+    if tax_type == "VAT Exempt":
+        vat_exempt_sales = line_total
+    elif tax_type == "Zero Rated":
+        zero_rated_sales = line_total
+    else:
+        vatable_sales = round(line_total / (1.0 + RVTI_COMPANY_INFO["vat_rate"]), 2)
+        vat_amount = round(line_total - vatable_sales, 2)
+
     # Record ledger movement
     _record_books_entry(
         entry_type="Sale",
-        reference=invoice_number or f"INV-{datetime.now().strftime('%Y%m%d%H%M')}",
+        reference=resolved_inv,
         item_code=item_code,
         item_name=item_doc.item_name,
         qty_in=0.0,
@@ -482,16 +631,171 @@ def process_sales_issue(invoice_number, item_code, quantity, customer=None, rema
     # Check reorder hook
     reorder_triggered = new_stock <= float(item_doc.reorder_level or 0.0)
 
+    document_fields = {
+        "company": RVTI_COMPANY_INFO,
+        "invoice_no": inv_no_display,
+        "sold_to": {
+            "company_name": customer or "",
+            "address": sold_to_address or "",
+            "contact_person": sold_to_contact or "",
+            "contact_number": sold_to_phone or "",
+        },
+        "deliver_to": {
+            "address": deliver_to_address or "",
+            "contact_person": deliver_to_contact or "",
+            "contact_number": deliver_to_phone or "",
+        },
+        "date": _fmt_slash_date(invoice_date),
+        "po_no": _strip_doc_prefix(po_number, "PO-"),
+        "dr_no": (dr_number or "").strip(),
+        "terms": (terms or "").strip() or "30 DAYS",
+        "sales_person": (sales_person or "").strip(),
+        "items": [
+            {
+                "item_no": 1,
+                "description": item_doc.item_name,
+                "qty": qty,
+                "unit_price": round(selling_price, 2),
+                "total": line_total,
+            }
+        ],
+        "vatable_sales": vatable_sales,
+        "vat_exempt_sales": vat_exempt_sales,
+        "zero_rated_sales": zero_rated_sales,
+        "vat_amount": vat_amount,
+        "total_amount_due": line_total,
+        "prepared_by": (prepared_by or sales_person or "").strip(),
+        "checked_by": (checked_by or "").strip(),
+        "approved_by": (approved_by or "").strip(),
+        "checks_payable_to": RVTI_COMPANY_INFO["legal_name"],
+    }
+
     return {
         "status": "success",
-        "invoice_number": invoice_number,
+        "invoice_number": resolved_inv,
         "item_code": item_code,
         "deducted_qty": qty,
         "remaining_stock": new_stock,
         "unit_cost": unit_cost,
         "reorder_triggered": reorder_triggered,
+        "document_fields": document_fields,
         "message": f"Invoice processed. {qty} {item_doc.unit} deducted from stock."
                    + (" ⚠️ Stock reached reorder threshold; PO recommendation queued." if reorder_triggered else "")
+    }
+
+
+@frappe.whitelist()
+def create_delivery_receipt(
+    client_name,
+    items,
+    dr_number=None,
+    client_city_address="",
+    project_name="",
+    address="",
+    date=None,
+    project="",
+    term="",
+    po_number="",
+    invoice_number=None,
+    delivered_by="",
+    received_by="",
+    remarks=None,
+):
+    """
+    Create Delivery Receipt:
+      - Generates RVTI<YY>-#### formatted DR metadata matching RVTI-DELIVERY-RECEIPT-PLAIN.pdf.
+      - Supports linked Sales Invoices or direct project delivery documentation.
+    """
+    if not client_name or not str(client_name).strip():
+        return {
+            "status": "error",
+            "field": "client_name",
+            "message": "Client Name is required for Delivery Receipt.",
+            "correction_prompt": "Please enter the client or recipient name."
+        }
+
+    if isinstance(items, str):
+        try:
+            items = json.loads(items)
+        except Exception:
+            items = []
+
+    if not items or not isinstance(items, list):
+        return {
+            "status": "error",
+            "field": "items",
+            "message": "At least one item line is required for Delivery Receipt.",
+            "correction_prompt": "Please add at least one delivered item."
+        }
+
+    formatted_lines = []
+    total_amount = 0.0
+    total_qty = 0.0
+
+    for line in items:
+        desc = str(line.get("description") or line.get("item_name") or line.get("item_code") or "").strip()
+        if not desc:
+            return {"status": "error", "field": "items", "message": "Each Delivery Receipt line needs a description."}
+        try:
+            qty = float(line.get("qty") or 0)
+            price = float(line.get("unit_price") or 0)
+            if qty <= 0 or price < 0:
+                raise ValueError
+        except (ValueError, TypeError):
+            return {"status": "error", "field": "items", "message": f"Invalid quantity or unit price for '{desc}'."}
+
+        line_total = round(qty * price, 2)
+        total_amount += line_total
+        total_qty += qty
+        formatted_lines.append({
+            "qty": qty,
+            "uom": str(line.get("uom") or "PCS").upper(),
+            "description": desc,
+            "unit_price": round(price, 2),
+            "total_amount": line_total,
+        })
+
+    yy = datetime.now().strftime("%y")
+    resolved_dr = (dr_number or "").strip() or f"RVTI{yy}-0001"
+    total_amount = round(total_amount, 2)
+
+    frappe.log_error(
+        title=f"[RVTI Delivery Receipt] {resolved_dr}",
+        message=(
+            f"DR No: {resolved_dr}\n"
+            f"Date: {_fmt_slash_date(date)}\n"
+            f"Client: {str(client_name).strip()}\n"
+            f"Project: {project or project_name}\n"
+            f"Linked Invoice: {invoice_number or 'N/A'}\n"
+            f"Total Qty: {total_qty} | Total Amount: ₱{total_amount:,.2f}\n"
+            f"Remarks: {remarks or ''}"
+        )
+    )
+
+    document_fields = {
+        "company": RVTI_COMPANY_INFO,
+        "dr_number": resolved_dr,
+        "client_name": str(client_name).strip(),
+        "client_city_address": str(client_city_address or "").strip(),
+        "project_name": str(project_name or "").strip(),
+        "address": str(address or "").strip(),
+        "date": _fmt_slash_date(date),
+        "project": str(project or "").strip(),
+        "term": str(term or "").strip(),
+        "po": _strip_doc_prefix(po_number, "PO-"),
+        "invoice_number": str(invoice_number or "").strip(),
+        "items": formatted_lines,
+        "delivered_by": str(delivered_by or "").strip(),
+        "received_by": str(received_by or "").strip(),
+        "total_amount": total_amount,
+    }
+
+    return {
+        "status": "success",
+        "dr_number": resolved_dr,
+        "total_amount": total_amount,
+        "document_fields": document_fields,
+        "message": f"Delivery Receipt {resolved_dr} created for {str(client_name).strip()}."
     }
 
 

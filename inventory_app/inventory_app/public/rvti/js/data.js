@@ -1,8 +1,8 @@
 /* Data layer. Every method is async so it can be swapped for Frappe calls later.
-   Mock mode keeps everything in localStorage ("rvti.db.v2"). Clear it to reset the demo. */
+   Mock mode keeps everything in localStorage ("rvti.db.v3"). Clear it to reset the demo. */
 (function (R) {
   const C = R.config;
-  const KEY = 'rvti.db.v2', SESSION = 'rvti.session';
+  const KEY = 'rvti.db.v3', SESSION = 'rvti.session';
 
   R.ROLES = {
     purchasing: 'Head of Purchasing',
@@ -12,10 +12,10 @@
   };
   // Role-based access control (UC-01). Edit here to change who sees what.
   R.PERMS = {
-    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'reports'],
-    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'reports'],
-    sales: ['dashboard', 'invoice', 'reports'],
-    accounting: ['dashboard', 'invoice', 'reports']
+    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'dr', 'reports'],
+    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'dr', 'reports'],
+    sales: ['dashboard', 'invoice', 'dr', 'reports'],
+    accounting: ['dashboard', 'invoice', 'dr', 'reports']
   };
   R.can = (user, perm) => {
     if (!user) return false;
@@ -31,49 +31,121 @@
   const fail = msg => { throw new Error(msg); };
 
   function seed() {
-    const year = new Date().getFullYear();
+    const year = new Date().getFullYear(), yy = String(year).slice(-2);
+    const invPrefix = C.invoicePrefix ? `${C.invoicePrefix}-${yy}-` : `${yy}-`;
     return {
       users: [
         { email: 'purchasing@rvti.test', name: 'Paolo Reyes', role: 'purchasing', password: 'demo1234' },
-        { email: 'sales@rvti.test', name: 'Sofia Mendoza', role: 'sales', password: 'demo1234' },
+        { email: 'sales@rvti.test', name: 'Catalina M. Alcantara', role: 'sales', password: 'demo1234' },
         { email: 'accounting@rvti.test', name: 'Andrea Cruz', role: 'accounting', password: 'demo1234' },
         { email: 'warehouse@rvti.test', name: 'Miguel Santos', role: 'warehouse', password: 'demo1234' }
       ],
       suppliers: [
-        { id: 'SUP-01', name: 'JHELET GENERAL MERCHANDISING INC.' },
-        { id: 'SUP-02', name: 'MEGATRENDS I & C CORPORATION' },
-        { id: 'SUP-03', name: 'ORANGE RESOURCES INC.' },
-        { id: 'SUP-04', name: 'EEI BUSINESS SOLUTION INC.' }
+        { id: 'SUP-01', name: 'JHELET GENERAL MERCHANDISING INC.', address: 'Metro Manila, Philippines', tin: '102-345-678-000', contactNo: '+63 2 8534 1122' },
+        { id: 'SUP-02', name: 'MEGATRENDS I & C CORPORATION', address: 'Quezon City, Metro Manila', tin: '205-876-543-000', contactNo: '+63 2 8721 9876' },
+        { id: 'SUP-03', name: 'ORANGE RESOURCES INC.', address: 'Pasig City, Metro Manila', tin: '311-456-789-000', contactNo: '+63 2 8842 5566' },
+        { id: 'SUP-04', name: 'EEI BUSINESS SOLUTION INC.', address: '12 Manggahan St., Bagumbayan, Quezon City', tin: '412-789-012-000', contactNo: '+63 2 8687 4000' }
+      ],
+      customers: [
+        {
+          id: 'CUST-01', name: 'WELTANCHAUNG CORPORATION',
+          address: '192 A Luna St. Brgy Poblacion Mandaluyong',
+          contactPerson: 'NAKITA GONZAGA', contactNo: '85323782',
+          deliverAddress: '192 A Luna St. Brgy Poblacion Mandaluyong',
+          deliverContact: 'CHARISMA DELLOMES', deliverPhone: '85323782',
+          project: 'Mandaluyong Supply', terms: '30 DAYS'
+        },
+        {
+          id: 'CUST-02', name: 'ENGR. JONAS ALEJO',
+          address: 'QUEZON CITY',
+          contactPerson: 'ENGR. JONAS ALEJO', contactNo: '+63 917 555 1234',
+          deliverAddress: 'QUEZON CITY',
+          deliverContact: 'ENGR. JONAS ALEJO', deliverPhone: '+63 917 555 1234',
+          project: 'ILO-ILO RESIDENCES', terms: 'DEBIT MEMO'
+        },
+        {
+          id: 'CUST-03', name: 'METRO BUILDERS CORP.',
+          address: '25F BDO Tower, Makati Avenue, Makati City',
+          contactPerson: 'Engr. Paolo Villanueva', contactNo: '+63 917 123 4567',
+          deliverAddress: 'BGC North Block Project Site, Taguig',
+          deliverContact: 'Engr. Paolo Villanueva', deliverPhone: '+63 917 123 4567',
+          project: 'BGC North Block', terms: '30 DAYS'
+        }
       ],
       items: [
-        { code: 'AGG-RDX-001', name: 'Radmyx Concentrate (20kg)', category: 'Aggregates', unit: 'pail', qty: 15, reorder: 25, price: 5400, cost: 4200, estSellingCost: 200, supplier: 'SUP-01' },
-        { code: 'AGG-VND-001', name: 'Vandex Plug Rapid Mortar (15kg)', category: 'Aggregates', unit: 'pail', qty: 45, reorder: 20, price: 1850, cost: 1350, estSellingCost: 90, supplier: 'SUP-01' },
+        { code: 'AGG-RDX-001', name: 'RADMYX - INTEGRAL WATERPROOFING (20kg)', category: 'Aggregates', unit: 'pail', qty: 15, reorder: 25, price: 5400, cost: 4200, estSellingCost: 200, supplier: 'SUP-01' },
+        { code: 'AGG-VND-001', name: 'CRYSTALLINE WATERPROOFING VANDEX 25KGS', category: 'Aggregates', unit: 'bags', qty: 45, reorder: 20, price: 3100, cost: 2500, estSellingCost: 90, supplier: 'SUP-01' },
         { code: 'AGG-SND-001', name: 'Fine Aggregates S-1 Sand', category: 'Aggregates', unit: 'm³', qty: 180, reorder: 50, price: 1200, cost: 850, estSellingCost: 50, supplier: 'SUP-03' },
         { code: 'AGG-CMN-001', name: 'Portland Cement Type 1 (40kg)', category: 'Aggregates', unit: 'bag', qty: 600, reorder: 150, price: 280, cost: 215, estSellingCost: 14, supplier: 'SUP-03' },
-        { code: 'FLD-DCK-001', name: 'PU Deckseal MS-300', category: 'Fluids', unit: 'pail', qty: 35, reorder: 20, price: 4600, cost: 3600, estSellingCost: 180, supplier: 'SUP-02' },
-        { code: 'FLD-BYS-001', name: 'Boysen Wallguard Elastomeric (16L)', category: 'Fluids', unit: 'tin', qty: 28, reorder: 15, price: 3250, cost: 2550, estSellingCost: 120, supplier: 'SUP-03' },
-        { code: 'FLD-OPT-001', name: 'Optimastic PU Coating (25kg)', category: 'Fluids', unit: 'drum', qty: 8, reorder: 12, price: 5800, cost: 4650, estSellingCost: 250, supplier: 'SUP-02' },
-        { code: 'FLD-DRY-001', name: 'Dryseal Silicone Sealer (20L)', category: 'Fluids', unit: 'drum', qty: 18, reorder: 10, price: 3950, cost: 3100, estSellingCost: 150, supplier: 'SUP-04' },
-        { code: 'SYN-BND-001', name: 'Concrete Bonding Epoxy LV-10', category: 'Synthetics', unit: 'set', qty: 42, reorder: 20, price: 2100, cost: 1600, estSellingCost: 80, supplier: 'SUP-04' },
-        { code: 'SYN-WST-001', name: 'Volclay RX-101 Waterstop (box)', category: 'Synthetics', unit: 'box', qty: 22, reorder: 15, price: 3850, cost: 2950, estSellingCost: 160, supplier: 'SUP-04' },
+        { code: 'FLD-DCK-001', name: 'PU WATERPROOFING NON EXPOSED BLACK MS-300 NE-NT - DECKSEAL', category: 'Fluids', unit: 'tins', qty: 35, reorder: 20, price: 4600, cost: 4200, estSellingCost: 180, supplier: 'SUP-02' },
+        { code: 'FLD-BYS-001', name: 'B-5715 BOYSEN WALLGUARD LATEX S/G WHITE (16L)', category: 'Fluids', unit: 'tins', qty: 28, reorder: 15, price: 4200, cost: 3639, estSellingCost: 120, supplier: 'SUP-03' },
+        { code: 'FLD-OPT-001', name: 'OPTIMASTIC PU BLACK 1K40 20LITS', category: 'Fluids', unit: 'pails', qty: 8, reorder: 12, price: 5800, cost: 4800, estSellingCost: 250, supplier: 'SUP-02' },
+        { code: 'FLD-DRY-001', name: 'DRYSEAL - INTEGRAL WATERPROOFING 8000psi 1KL/PACK', category: 'Fluids', unit: 'pack', qty: 18, reorder: 10, price: 550, cost: 450, estSellingCost: 25, supplier: 'SUP-04' },
+        { code: 'SYN-BND-001', name: 'CONCRETE BONDING EPOXY A&B 3.3KGS', category: 'Synthetics', unit: 'gal/set', qty: 42, reorder: 20, price: 2100, cost: 1500, estSellingCost: 80, supplier: 'SUP-01' },
+        { code: 'SYN-WST-001', name: 'RX101 - BENTONITE WATERSTOP 5M/ROLL', category: 'Synthetics', unit: 'roll', qty: 22, reorder: 15, price: 3150, cost: 2500, estSellingCost: 160, supplier: 'SUP-04' },
         { code: 'SYN-MEM-001', name: 'SBS Torch-On Waterproofing Membrane', category: 'Synthetics', unit: 'roll', qty: 65, reorder: 25, price: 4200, cost: 3350, estSellingCost: 150, supplier: 'SUP-02' },
         { code: 'SYN-MEM-002', name: 'SBS Torch On Waterproofing Membrane', category: 'Synthetics', unit: 'roll', qty: 10, reorder: 15, price: 4200, cost: 3350, estSellingCost: 150, supplier: 'SUP-02' }
       ],
       pos: [
-        { id: 'PO-26-0001', date: daysAgo(9), supplier: 'SUP-01', status: 'Received', source: 'Manual', by: 'purchasing@rvti.test',
-          lines: [{ code: 'AGG-RDX-001', qty: 20, received: 20 }] },
-        { id: 'PO-26-0002', date: daysAgo(2), supplier: 'SUP-02', status: 'Submitted', source: 'AI', by: 'purchasing@rvti.test',
+        { id: `PO-${yy}-0001`, poNo: `${yy}-0001`, date: daysAgo(9), supplier: 'SUP-01', status: 'Received', source: 'Manual', by: 'purchasing@rvti.test',
+          lines: [{ code: 'SYN-BND-001', qty: 150, received: 150 }] },
+        { id: `PO-${yy}-0002`, poNo: `${yy}-0002`, date: daysAgo(2), supplier: 'SUP-02', status: 'Submitted', source: 'AI', by: 'purchasing@rvti.test',
           lines: [{ code: 'FLD-OPT-001', qty: 15, received: 0 }] }
       ],
       grns: [
-        { id: 'GRN-26-0001', po: 'PO-26-0001', date: daysAgo(6), ackAt: new Date(Date.now() - 6 * 864e5).toISOString(), by: 'purchasing@rvti.test',
-          lines: [{ code: 'AGG-RDX-001', expected: 20, accepted: 20 }] }
+        {
+          id: `GRN-${yy}-0001`, grnNo: `${yy}-0001`, po: `PO-${yy}-0001`, poNo: `${yy}-0001`,
+          supplier: 'SUP-01', supplierName: 'JHELET GENERAL MERCHANDISING INC.',
+          date: daysAgo(6), deliveryDate: daysAgo(6), ackAt: new Date(Date.now() - 6 * 864e5).toISOString(),
+          by: 'purchasing@rvti.test', siNo: 'N/A', drNo: '44609',
+          checkReleasingDate: '', checkNo: '', dateOfCheck: '', remarks: 'Delivered complete in good condition',
+          lines: [{
+            code: 'SYN-BND-001', supplierDesc: 'EPOXY BINDER 3.3KG', buyerDesc: 'CONCRETE BONDING EPOXY A&B 3.3KGS',
+            uom: 'GAL/SET', expected: 150, accepted: 150, unitCost: 1500, totalAmount: 225000, totalPurchase: 150, remainingBalance: 0
+          }]
+        }
       ],
       invoices: [
-        { id: `${C.invoicePrefix}-${year}-0001`, date: daysAgo(5), customer: 'Weltanchaung Corporation', by: 'sales@rvti.test', total: 46000,
-          lines: [{ code: 'FLD-DCK-001', name: 'PU Deckseal MS-300', qty: 10, price: 4600 }] },
-        { id: `${C.invoicePrefix}-${year}-0002`, date: daysAgo(1), customer: 'Engr. Jonas Alejo (Ilo-Ilo Residences)', by: 'accounting@rvti.test', total: 16800,
-          lines: [{ code: 'SYN-BND-001', name: 'Concrete Bonding Epoxy LV-10', qty: 8, price: 2100 }] }
+        {
+          id: `${invPrefix}0001`, date: daysAgo(5), customer: 'WELTANCHAUNG CORPORATION',
+          soldTo: { companyName: 'WELTANCHAUNG CORPORATION', address: '192 A Luna St. Brgy Poblacion Mandaluyong', contactPerson: 'NAKITA GONZAGA', contactNo: '85323782' },
+          deliverTo: { address: '192 A Luna St. Brgy Poblacion Mandaluyong', contactPerson: 'CHARISMA DELLOMES', contactNo: '85323782' },
+          poNo: `${yy}-0263`, drNo: `RVTI${yy}-0001`, terms: '30 DAYS', salesPerson: 'CATALINA M ALCANTARA',
+          taxType: 'VATable', vatableSales: 41071.43, vatExemptSales: 0, zeroRatedSales: 0, vatAmount: 4928.57, total: 46000,
+          preparedBy: 'CATALINA M. ALCANTARA', checkedBy: 'NAKITTA D. GONZAGA', approvedBy: 'ANGELA A. ANILA',
+          by: 'sales@rvti.test',
+          lines: [{ code: 'FLD-DCK-001', name: 'PU WATERPROOFING NON EXPOSED BLACK MS-300 NE-NT - DECKSEAL', uom: 'TINS', qty: 10, price: 4600 }]
+        },
+        {
+          id: `${invPrefix}0002`, date: daysAgo(1), customer: 'ENGR. JONAS ALEJO',
+          soldTo: { companyName: 'ENGR. JONAS ALEJO', address: 'QUEZON CITY', contactPerson: 'ENGR. JONAS ALEJO', contactNo: '+63 917 555 1234' },
+          deliverTo: { address: 'QUEZON CITY', contactPerson: 'ENGR. JONAS ALEJO', contactNo: '+63 917 555 1234' },
+          poNo: '', drNo: `RVTI${yy}-0002`, terms: 'DEBIT MEMO', salesPerson: 'CATALINA M ALCANTARA',
+          taxType: 'VATable', vatableSales: 5625.00, vatExemptSales: 0, zeroRatedSales: 0, vatAmount: 675.00, total: 6300,
+          preparedBy: 'CATALINA M. ALCANTARA', checkedBy: 'ANDREA CRUZ', approvedBy: 'ANGELA A. ANILA',
+          by: 'accounting@rvti.test',
+          lines: [{ code: 'SYN-WST-001', name: 'RX101 - BENTONITE WATERSTOP 5M/ROLL', uom: 'ROLL', qty: 2, price: 3150 }]
+        }
+      ],
+      drs: [
+        {
+          id: `RVTI${yy}-0001`, invoiceId: `${invPrefix}0001`, date: daysAgo(5),
+          clientName: 'WELTANCHAUNG CORPORATION', clientAddress: '192 A Luna St. Brgy Poblacion Mandaluyong',
+          projectName: 'Mandaluyong Supply', address: '192 A Luna St. Brgy Poblacion Mandaluyong',
+          project: 'Mandaluyong Supply', term: '30 DAYS', poNo: `${yy}-0263`,
+          deliveredBy: 'Miguel Santos', receivedBy: 'CHARISMA DELLOMES',
+          total: 46000, by: 'sales@rvti.test',
+          lines: [{ code: 'FLD-DCK-001', name: 'PU WATERPROOFING NON EXPOSED BLACK MS-300 NE-NT - DECKSEAL', uom: 'TINS', qty: 10, price: 4600 }]
+        },
+        {
+          id: `RVTI${yy}-0002`, invoiceId: `${invPrefix}0002`, date: daysAgo(1),
+          clientName: 'ENGR. JONAS ALEJO', clientAddress: 'QUEZON CITY',
+          projectName: '', address: '',
+          project: 'ILO-ILO RESIDENCES', term: 'DEBIT MEMO', poNo: '',
+          deliveredBy: 'Miguel Santos', receivedBy: '',
+          total: 6300, by: 'accounting@rvti.test',
+          lines: [{ code: 'SYN-WST-001', name: 'RX101 - BENTONITE WATERSTOP 5M/ROLL', uom: 'ROLL', qty: 2, price: 3150 }]
+        }
       ],
       dismissed: []
     };
@@ -134,6 +206,7 @@
     },
 
     suppliers: { async list() { return clone(db().suppliers); } },
+    customers: { async list() { return clone(db().customers || []); } },
 
     items: {
       async list() { return clone(db().items); },
@@ -148,8 +221,11 @@
         if (!Number.isInteger(qty) || qty < 0) fail('Quantity must be a whole number, 0 or more.');
         if (!Number.isInteger(reorder) || reorder < 0) fail('Reorder level must be a whole number, 0 or more.');
         if (!(price >= 0) || item.price === '') fail('Enter a unit price of 0 or more.');
-        const rec = { code, name: item.name.trim(), category: item.category.trim(), unit: (item.unit || 'pc').trim(), qty, reorder, price, supplier: item.supplier };
         const idx = d.items.findIndex(i => i.code === code);
+        const existing = idx >= 0 ? d.items[idx] : null;
+        const cost = item.cost !== undefined && item.cost !== '' ? Number(item.cost) : (existing && existing.cost !== undefined ? existing.cost : Math.round(price * 0.75));
+        const estSellingCost = item.estSellingCost !== undefined && item.estSellingCost !== '' ? Number(item.estSellingCost) : (existing && existing.estSellingCost !== undefined ? existing.estSellingCost : Math.round(price * 0.05));
+        const rec = { code, name: item.name.trim(), category: item.category.trim(), unit: (item.unit || 'pc').trim(), qty, reorder, price, cost, estSellingCost, supplier: item.supplier };
         if (isNew) { if (idx >= 0) fail(`Item code ${code} is already in use.`); d.items.push(rec); }
         else { if (idx < 0) fail('That item no longer exists.'); d.items[idx] = rec; }
         persist(); return clone(rec);
@@ -190,8 +266,10 @@
           seen.add(l.code);
           if (!Number.isInteger(Number(l.qty)) || Number(l.qty) < 1) fail(`Enter a whole-number quantity for ${l.code}.`);
         });
+        const yy = String(new Date().getFullYear()).slice(-2);
+        const poNo = `${yy}-${pad(d.pos.length + 1)}`;
         const rec = {
-          id: 'PO-' + pad(d.pos.length + 1), date: today(), supplier: po.supplier, status: 'Submitted',
+          id: `PO-${poNo}`, poNo, date: today(), supplier: po.supplier, status: 'Submitted',
           source: po.source || 'Manual', by: user.email, lines: po.lines.map(l => ({ code: l.code, qty: Number(l.qty), received: 0 }))
         };
         d.pos.push(rec); persist(); return clone(rec);
@@ -200,31 +278,95 @@
 
     grns: {
       async list() { return clone(db().grns).sort((a, b) => b.id.localeCompare(a.id)); },
-      async acknowledge({ po, lines, discrepancyConfirmed }, user) {
+      async acknowledge({ po, deliveryDate, siNo, drNo, checkReleasingDate, checkNo, dateOfCheck, remarks, lines, discrepancyConfirmed }, user) {
         const d = db(), p = d.pos.find(x => x.id === po);
         if (!p || !['Submitted', 'Partially Received'].includes(p.status)) fail('That purchase order is not waiting for goods.');
         let mismatch = false;
         lines.forEach(l => {
           if (!Number.isInteger(l.accepted) || l.accepted < 0) fail(`Enter a whole-number accepted quantity for ${l.code}.`);
+          if (l.unitCost !== undefined && (Number(l.unitCost) < 0 || isNaN(Number(l.unitCost)))) fail(`Enter a valid unit amount for ${l.code}.`);
           if (l.accepted !== l.expected) mismatch = true;
         });
         if (mismatch && !discrepancyConfirmed) fail('Quantities differ from the purchase order. Confirm the discrepancy to continue.');
+        const sup = d.suppliers.find(s => s.id === p.supplier) || {};
+        const enrichedLines = [];
         lines.forEach(l => {
           const pl = p.lines.find(x => x.code === l.code), it = d.items.find(i => i.code === l.code);
+          const unitCost = l.unitCost !== undefined && l.unitCost !== '' ? Number(l.unitCost) : Number((it && it.cost) || 0);
           if (pl) pl.received += l.accepted;
-          if (it) it.qty += l.accepted;
+          if (it) {
+            const oldQty = Number(it.qty || 0), oldCost = Number(it.cost || 0);
+            const newQty = oldQty + l.accepted;
+            if (l.accepted > 0 && newQty > 0) {
+              it.cost = Number((((oldQty * oldCost) + (l.accepted * unitCost)) / newQty).toFixed(4));
+            }
+            it.qty = newQty;
+          }
+          const totalPurchase = pl ? pl.qty : l.expected;
+          const remainingBalance = pl ? Math.max(0, pl.qty - pl.received) : Math.max(0, l.expected - l.accepted);
+          enrichedLines.push({
+            code: l.code,
+            supplierDesc: String(l.supplierDesc || (it && it.name) || l.code).trim(),
+            buyerDesc: String(l.buyerDesc || (it && it.name) || l.code).trim(),
+            uom: String(l.uom || (it && it.unit) || 'pc').toUpperCase(),
+            expected: l.expected,
+            accepted: l.accepted,
+            unitCost,
+            totalAmount: Math.round(l.accepted * unitCost * 100) / 100,
+            totalPurchase,
+            remainingBalance
+          });
         });
         p.status = p.lines.every(l => l.received >= l.qty) ? 'Received' : 'Partially Received';
-        const rec = { id: 'GRN-' + pad(d.grns.length + 1), po, date: today(), ackAt: nowIso(), by: user.email, lines: clone(lines) };
+        const yy = String(new Date().getFullYear()).slice(-2);
+        const seq = d.grns.length + 1;
+        const grnNo = `${yy}-${pad(seq)}`;
+        const rec = {
+          id: `GRN-${grnNo}`,
+          grnNo,
+          po,
+          poNo: p.poNo || String(po).replace(/^PO-/, ''),
+          supplier: p.supplier,
+          supplierName: sup.name || p.supplier,
+          date: today(),
+          deliveryDate: deliveryDate || today(),
+          siNo: String(siNo || '').trim() || 'N/A',
+          drNo: String(drNo || '').trim() || 'N/A',
+          checkReleasingDate: checkReleasingDate || '',
+          checkNo: String(checkNo || '').trim(),
+          dateOfCheck: dateOfCheck || '',
+          remarks: String(remarks || '').trim(),
+          ackAt: nowIso(),
+          by: (user && (user.name || user.email)) || 'purchasing@rvti.test',
+          lines: enrichedLines
+        };
         d.grns.push(rec); persist(); return clone(rec);
+      },
+      async update({ id, deliveryDate, siNo, drNo, checkReleasingDate, checkNo, dateOfCheck, remarks }) {
+        const d = db(), g = d.grns.find(x => x.id === id);
+        if (!g) fail('GRN record not found.');
+        if (deliveryDate !== undefined) g.deliveryDate = deliveryDate;
+        if (siNo !== undefined) g.siNo = String(siNo).trim() || 'N/A';
+        if (drNo !== undefined) g.drNo = String(drNo).trim() || 'N/A';
+        if (checkReleasingDate !== undefined) g.checkReleasingDate = checkReleasingDate;
+        if (checkNo !== undefined) g.checkNo = String(checkNo).trim();
+        if (dateOfCheck !== undefined) g.dateOfCheck = dateOfCheck;
+        if (remarks !== undefined) g.remarks = String(remarks).trim();
+        persist(); return clone(g);
       }
     },
 
     invoices: {
       async list() { return clone(db().invoices).sort((a, b) => b.id.localeCompare(a.id)); },
-      async create({ customer, lines }, user) {
+      async create(payload, user) {
         const d = db();
-        if (!String(customer || '').trim()) fail('Enter the customer name.');
+        const {
+          date, customer, soldTo = {}, deliverTo = {}, poNo = '', drNo = '',
+          terms = '30 DAYS', salesPerson = '', taxType = 'VATable',
+          preparedBy = '', checkedBy = '', approvedBy = '', lines = []
+        } = payload;
+        const companyName = String(soldTo.companyName || customer || '').trim();
+        if (!companyName) fail('Enter the customer / company name.');
         if (!lines.length) fail('Add at least one item.');
         const seen = new Set(), out = [];
         lines.forEach(l => {
@@ -234,15 +376,112 @@
           seen.add(l.code);
           const qty = Number(l.qty), price = Number(l.price);
           if (!Number.isInteger(qty) || qty < 1) fail(`Enter a whole-number quantity for ${it.name}.`);
-          if (!(price >= 0)) fail(`Enter a price for ${it.name}.`);
+          if (!(price >= 0) || l.price === '') fail(`Enter a price for ${it.name}.`);
           if (qty > it.qty) fail(`Only ${it.qty} ${it.unit} of ${it.name} in stock. Lower the quantity.`);
-          out.push({ code: it.code, name: it.name, qty, price });
+          out.push({ code: it.code, name: it.name, uom: String(it.unit || 'pc').toUpperCase(), qty, price });
         });
         out.forEach(l => { d.items.find(i => i.code === l.code).qty -= l.qty; });
-        const year = new Date().getFullYear(), prefix = `${C.invoicePrefix}-${year}-`;
+        const total = Math.round(out.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+        let vatableSales = 0, vatExemptSales = 0, zeroRatedSales = 0, vatAmount = 0;
+        if (taxType === 'VAT Exempt') vatExemptSales = total;
+        else if (taxType === 'Zero Rated') zeroRatedSales = total;
+        else {
+          vatableSales = Math.round((total / (1 + (C.company.vatRate || 0.12))) * 100) / 100;
+          vatAmount = Math.round((total - vatableSales) * 100) / 100;
+        }
+        const yy = String(new Date().getFullYear()).slice(-2);
+        const prefix = C.invoicePrefix ? `${C.invoicePrefix}-${yy}-` : `${yy}-`;
         const n = d.invoices.filter(i => i.id.startsWith(prefix)).length + 1;
-        const rec = { id: prefix + pad(n), date: today(), customer: customer.trim(), by: user.email, total: out.reduce((s, l) => s + l.qty * l.price, 0), lines: out };
+        const actorName = (user && (user.name || user.email)) || '';
+        const rec = {
+          id: prefix + pad(n),
+          date: date || today(),
+          customer: companyName,
+          soldTo: {
+            companyName,
+            address: String(soldTo.address || '').trim(),
+            contactPerson: String(soldTo.contactPerson || '').trim(),
+            contactNo: String(soldTo.contactNo || '').trim()
+          },
+          deliverTo: {
+            address: String(deliverTo.address || '').trim(),
+            contactPerson: String(deliverTo.contactPerson || '').trim(),
+            contactNo: String(deliverTo.contactNo || '').trim()
+          },
+          poNo: String(poNo || '').trim(),
+          drNo: String(drNo || '').trim(),
+          terms: String(terms || '').trim() || '30 DAYS',
+          salesPerson: String(salesPerson || actorName).trim(),
+          taxType,
+          vatableSales,
+          vatExemptSales,
+          zeroRatedSales,
+          vatAmount,
+          total,
+          preparedBy: String(preparedBy || salesPerson || actorName).trim(),
+          checkedBy: String(checkedBy || '').trim(),
+          approvedBy: String(approvedBy || '').trim(),
+          by: (user && user.email) || '',
+          lines: out
+        };
         d.invoices.push(rec); persist(); return clone(rec);
+      },
+      async linkDr(invoiceId, drId) {
+        const d = db(), inv = d.invoices.find(x => x.id === invoiceId);
+        if (inv && !inv.drNo) { inv.drNo = drId; persist(); }
+        return inv ? clone(inv) : null;
+      }
+    },
+
+    drs: {
+      async list() { return clone(db().drs || []).sort((a, b) => b.id.localeCompare(a.id)); },
+      async create(payload, user) {
+        const d = db(); d.drs = d.drs || [];
+        const {
+          invoiceId = '', date = '', clientName = '', clientAddress = '',
+          projectName = '', address = '', project = '', term = '', poNo = '',
+          deliveredBy = '', receivedBy = '', lines = []
+        } = payload;
+        if (!String(clientName || '').trim()) fail('Enter the client name.');
+        if (!lines.length) fail('Add at least one item.');
+        const out = [];
+        lines.forEach(l => {
+          const it = l.code ? d.items.find(i => i.code === l.code) : null;
+          const desc = String(l.name || (it && it.name) || '').trim();
+          if (!desc) fail('Choose or enter an item on every line.');
+          const qty = Number(l.qty), price = Number(l.price);
+          if (!Number.isInteger(qty) || qty < 1) fail(`Enter a whole-number quantity for ${desc}.`);
+          if (!(price >= 0) || l.price === '') fail(`Enter a unit price for ${desc}.`);
+          const uom = String(l.uom || (it && it.unit) || 'PCS').toUpperCase();
+          out.push({ code: l.code || '', name: desc, uom, qty, price });
+        });
+        const yy = String(new Date().getFullYear()).slice(-2);
+        const prefix = `RVTI${yy}-`;
+        const n = d.drs.filter(x => x.id.startsWith(prefix)).length + 1;
+        const total = Math.round(out.reduce((s, l) => s + l.qty * l.price, 0) * 100) / 100;
+        const rec = {
+          id: prefix + pad(n),
+          invoiceId: String(invoiceId || '').trim(),
+          date: date || today(),
+          clientName: String(clientName).trim(),
+          clientAddress: String(clientAddress || '').trim(),
+          projectName: String(projectName || '').trim(),
+          address: String(address || '').trim(),
+          project: String(project || '').trim(),
+          term: String(term || '').trim(),
+          poNo: String(poNo || '').trim(),
+          deliveredBy: String(deliveredBy || (user && (user.name || user.email)) || '').trim(),
+          receivedBy: String(receivedBy || '').trim(),
+          total,
+          by: (user && user.email) || '',
+          lines: out
+        };
+        d.drs.push(rec);
+        if (rec.invoiceId) {
+          const inv = d.invoices.find(x => x.id === rec.invoiceId);
+          if (inv && !inv.drNo) inv.drNo = rec.id;
+        }
+        persist(); return clone(rec);
       }
     },
 

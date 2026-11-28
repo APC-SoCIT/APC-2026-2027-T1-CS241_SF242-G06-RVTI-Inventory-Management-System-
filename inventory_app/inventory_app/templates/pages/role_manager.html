@@ -990,6 +990,10 @@
           <span class="nav-icon">🧾</span>
           <span class="nav-text">Sales Invoices</span>
         </button>
+        <button type="button" class="sidebar-nav-btn" id="navItemProtoDrs" onclick="switchView('prototype', 'delivery-receipts')" title="Delivery Receipts">
+          <span class="nav-icon">📦</span>
+          <span class="nav-text">Delivery Receipts</span>
+        </button>
         <button type="button" class="sidebar-nav-btn" id="navItemProtoReports" onclick="switchView('prototype', 'reports')" title="Reports & Export (UC-06)">
           <span class="nav-icon">📈</span>
           <span class="nav-text">Reports</span>
@@ -1763,6 +1767,7 @@
           'grn': 'navItemProtoGrn',
           'purchase-orders': 'navItemProtoOrders',
           'invoices': 'navItemProtoInvoices',
+          'delivery-receipts': 'navItemProtoDrs',
           'reports': 'navItemProtoReports'
         };
         const activeNavId = navMap[targetHash] || 'navItemProtoOverview';
@@ -1774,6 +1779,7 @@
           'grn': 'Goods Received (GRN • UC-02)',
           'purchase-orders': 'Purchase Orders (UC-04)',
           'invoices': 'Sales Invoices (UC-05)',
+          'delivery-receipts': 'Delivery Receipts',
           'reports': 'Reports & Analytics (UC-06)'
         };
         const screenLabel = titleMap[targetHash] || 'Operational Module';
