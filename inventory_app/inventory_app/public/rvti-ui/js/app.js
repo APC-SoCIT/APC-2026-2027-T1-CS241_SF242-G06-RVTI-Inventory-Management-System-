@@ -12,6 +12,21 @@
     csrfToken: "",
   };
 
+  let pendingPoPrefill = null;
+
+  function hasRole(...roles) {
+    if (BOOT.isAdmin || BOOT.currentUser === "Administrator") return true;
+    const have = new Set(BOOT.userRoles || []);
+    if (have.has("RVTI Admin") || have.has("System Manager")) return true;
+    return roles.some((r) => have.has(r));
+  }
+
+  const canCreateItem = () => hasRole("RVTI Warehousing");
+  const canEditItem = () => hasRole("RVTI Warehousing", "RVTI Purchasing");
+  const canPurchasing = () => hasRole("RVTI Purchasing");
+  const canSales = () => hasRole("RVTI Sales", "RVTI Accounting");
+  const canHitlAI = () => hasRole("RVTI Purchasing", "RVTI Warehousing");
+
   /* ── Helpers ───────────────────────────────────────────────────── */
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -1277,8 +1292,9 @@
 
   /* 1. DASHBOARD */
   views.dashboard = async function (main) {
-    const [invRes, suppliers, customers, invoices, pos, grns, stockEntries, recs] = await Promise.all([
+    const [invRes, pas2Res, suppliers, customers, invoices, pos, grns, stockEntries, recs] = await Promise.all([
       callMethod("inventory_app.inventory_service.get_inventory_items"),
+      callMethod("inventory_app.stock_utils.get_pas2_valuation_report").catch(() => null),
       listResource("RVTI Supplier", ["name", "supplier_name"]),
       listResource("RVTI Customer", ["name", "customer_name"]),
       listResource("RVTI Sales Invoice", ["name", "customer", "posting_date", "status", "total_amount"]),
@@ -1289,9 +1305,23 @@
     ]);
     const drs = readStore(STORE_DRS, []);
 
-    const items = invRes.items || [];
+    const pas2Map = new Map(((pas2Res && pas2Res.items) || []).map((r) => [r.item_code, r]));
+    const items = (invRes.items || []).map((i) => {
+      const p = pas2Map.get(i.item_code);
+      return p
+        ? {
+            ...i,
+            total_inventory_value: p.cost_basis_value,
+            carrying_amount: p.carrying_amount,
+            write_down_amount: p.write_down_loss,
+            nrv: p.unit_nrv,
+            lcnrv_unit_value: p.lcnrv_unit_value,
+            is_impaired: p.is_impaired ? 1 : 0,
+          }
+        : i;
+    });
     const totalUnits = items.reduce((s, i) => s + (Number(i.current_stock) || 0), 0);
-    const totalCarrying = items.reduce((s, i) => s + (Number(i.carrying_amount) || Number(i.total_inventory_value) || 0), 0);
+    const totalCarrying = pas2Res?.summary?.total_carrying_amount ?? items.reduce((s, i) => s + (Number(i.carrying_amount) || Number(i.total_inventory_value) || 0), 0);
     const totalSales = invoices.filter((i) => i.status === "Issued").reduce((s, i) => s + (Number(i.total_amount) || 0), 0);
 
     const donut = buildDonutSvg(items);
@@ -1457,7 +1487,7 @@
             <p>Centralized RVTI catalog with live stock, reorder levels, and PAS 2 valuations.</p>
           </div>
           <div class="row">
-            <button type="button" class="btn pri" id="btnAddItem">+ Add Product</button>
+            ${canCreateItem() ? `<button type="button" class="btn pri" id="btnAddItem">+ Add Product</button>` : ""}
           </div>
         </div>
 
@@ -1500,8 +1530,10 @@
                           <td class="num" data-v="${it.reorder_level || 0}">${fmtNum(it.reorder_level)}</td>
                           <td>${statusPill(it.status)}</td>
                           <td>
-                            <button type="button" class="btn sm" data-edit-item="${esc(it.item_code)}">Edit</button>
-                            <button type="button" class="btn sm" data-adj-item="${esc(it.item_code)}">Adjust</button>
+                            ${canEditItem()
+                              ? `<button type="button" class="btn sm" data-edit-item="${esc(it.item_code)}">Edit</button>
+                                 <button type="button" class="btn sm" data-adj-item="${esc(it.item_code)}">Adjust</button>`
+                              : `<span style="color:var(--muted);font-size:12px">View Only</span>`}
                           </td>
                         </tr>`
                       )
@@ -1663,9 +1695,9 @@
             <p>Manage RVTI vendors, create Purchase Orders with AI duplicate checks, and print 18-column Summary GRNs.</p>
           </div>
           <div class="row">
-            <button type="button" class="btn" id="btnNewSup">+ Add Supplier</button>
+            ${canPurchasing() ? `<button type="button" class="btn" id="btnNewSup">+ Add Supplier</button>
             <button type="button" class="btn pri" id="btnNewPO">+ New Purchase Order</button>
-            <button type="button" class="btn" id="btnNewGRN">+ Acknowledge GRN</button>
+            <button type="button" class="btn" id="btnNewGRN">+ Acknowledge GRN</button>` : ""}
             <button type="button" class="btn" id="btnSumGRN" ${grns.length ? "" : "disabled"}>📄 Summary GRN Sheet</button>
           </div>
         </div>
@@ -1750,8 +1782,9 @@
                           <td>${statusPill(p.status)}</td>
                           <td class="num" data-v="${p.total_amount || 0}">${money(p.total_amount)}</td>
                           <td>
-                            ${p.status === "Draft" ? `<button type="button" class="btn sm pri" data-po-step="${esc(p.name)}" data-next="Pending Approval">Submit</button>` : ""}
-                            ${p.status === "Pending Approval" ? `<button type="button" class="btn sm good" data-po-step="${esc(p.name)}" data-next="Issued">Issue PO</button>` : ""}
+                            ${canPurchasing() && p.status === "Draft" ? `<button type="button" class="btn sm pri" data-po-step="${esc(p.name)}" data-next="Pending Approval">Submit</button>` : ""}
+                            ${canPurchasing() && p.status === "Pending Approval" ? `<button type="button" class="btn sm good" data-po-step="${esc(p.name)}" data-next="Issued">Issue PO</button>` : ""}
+                            ${!canPurchasing() || (p.status !== "Draft" && p.status !== "Pending Approval") ? `<span style="color:var(--muted);font-size:12px">—</span>` : ""}
                           </td>
                         </tr>`
                       )
@@ -1818,7 +1851,7 @@
         })
       );
       $("#btnNewSup", main)?.addEventListener("click", openSupplierModal);
-      $("#btnNewPO", main)?.addEventListener("click", openPOModal);
+      $("#btnNewPO", main)?.addEventListener("click", () => openPOModal());
       $("#btnNewGRN", main)?.addEventListener("click", openGRNModal);
       $("#btnSumGRN", main)?.addEventListener("click", () => openSummaryGrnModal(grns, items, suppliers));
       bindSortableTables(main);
@@ -1861,8 +1894,18 @@
       );
     }
 
-    function openPOModal() {
-      const lines = [{ item: items[0]?.item_code || "", qty: 10, rate: items[0]?.standard_cost || items[0]?.unit_price || 0 }];
+    function openPOModal(prefillLines = null) {
+      const lines =
+        Array.isArray(prefillLines) && prefillLines.length
+          ? prefillLines.map((l) => {
+              const it = items.find((x) => x.item_code === l.item);
+              return {
+                item: l.item,
+                qty: Number(l.qty || l.shortage_qty || 10),
+                rate: Number(it?.standard_cost || it?.moving_avg_cost || l.rate || 0),
+              };
+            })
+          : [{ item: items[0]?.item_code || "", qty: 10, rate: items[0]?.standard_cost || items[0]?.unit_price || 0 }];
       openModal(
         "Create Purchase Order (AI Duplicate Guard)",
         `<div id="poDupAlert"></div>
@@ -2121,6 +2164,13 @@
     }
 
     render();
+    if (pendingPoPrefill && canPurchasing()) {
+      const pre = pendingPoPrefill;
+      pendingPoPrefill = null;
+      activeTab = "pos";
+      render();
+      openPOModal(pre);
+    }
   };
 
   /* 4. CUSTOMERS, SALES INVOICES & DELIVERY RECEIPTS */
@@ -2145,9 +2195,9 @@
             <p>Manage RVTI clients, issue 12% VAT Sales Invoices, and generate official Delivery Receipts.</p>
           </div>
           <div class="row">
-            <button type="button" class="btn" id="btnNewCust">+ Add Customer</button>
+            ${canSales() ? `<button type="button" class="btn" id="btnNewCust">+ Add Customer</button>
             <button type="button" class="btn" id="btnNewDR">📦 Create Delivery Receipt</button>
-            <button type="button" class="btn pri" id="btnNewInv">+ New Sales Invoice</button>
+            <button type="button" class="btn pri" id="btnNewInv">+ New Sales Invoice</button>` : ""}
           </div>
         </div>
 
@@ -2184,9 +2234,9 @@
                           <td class="num" data-v="${inv.total_amount || 0}">${money(inv.total_amount)}</td>
                           <td>
                             <button type="button" class="btn sm pri" data-open-inv="${esc(inv.name)}">Open PDF</button>
-                            <button type="button" class="btn sm" data-dr-inv="${esc(inv.name)}">Create DR</button>
-                            ${inv.status === "Draft" ? `<button type="button" class="btn sm good" data-issue-inv="${esc(inv.name)}">Issue</button>` : ""}
-                            ${inv.status === "Issued" ? `<button type="button" class="btn sm" data-cancel-inv="${esc(inv.name)}">Cancel</button>` : ""}
+                            ${canSales() ? `<button type="button" class="btn sm" data-dr-inv="${esc(inv.name)}">Create DR</button>` : ""}
+                            ${canSales() && inv.status === "Draft" ? `<button type="button" class="btn sm good" data-issue-inv="${esc(inv.name)}">Issue</button>` : ""}
+                            ${canSales() && inv.status === "Issued" ? `<button type="button" class="btn sm" data-cancel-inv="${esc(inv.name)}">Cancel</button>` : ""}
                           </td>
                         </tr>`;
                       })
@@ -2610,14 +2660,30 @@
 
   /* 5. BOOKS (PAS 2 VALUATION + STOCK LEDGER) */
   views.books = async function (main) {
-    const [invRes, stockEntries] = await Promise.all([
+    const [invRes, pas2Res, stockEntries] = await Promise.all([
       callMethod("inventory_app.inventory_service.get_inventory_items"),
+      callMethod("inventory_app.stock_utils.get_pas2_valuation_report").catch(() => null),
       listResource("RVTI Stock Entry", ["name", "entry_type", "posting_date", "supplier", "customer", "reference_doc", "total_qty", "total_value", "status"]),
     ]);
-    const items = invRes.items || [];
-    const totalCostVal = items.reduce((s, i) => s + (Number(i.total_inventory_value) || 0), 0);
-    const totalCarrying = items.reduce((s, i) => s + (Number(i.carrying_amount) || 0), 0);
-    const totalWriteDown = items.reduce((s, i) => s + (Number(i.write_down_amount) || 0), 0);
+    const pas2Map = new Map(((pas2Res && pas2Res.items) || []).map((r) => [r.item_code, r]));
+    const items = (invRes.items || []).map((i) => {
+      const p = pas2Map.get(i.item_code);
+      return p
+        ? {
+            ...i,
+            moving_avg_cost: p.unit_cost,
+            nrv: p.unit_nrv,
+            lcnrv_unit_value: p.lcnrv_unit_value,
+            total_inventory_value: p.cost_basis_value,
+            carrying_amount: p.carrying_amount,
+            write_down_amount: p.write_down_loss,
+            is_impaired: p.is_impaired ? 1 : 0,
+          }
+        : i;
+    });
+    const totalCostVal = pas2Res?.summary?.total_cost_basis ?? items.reduce((s, i) => s + (Number(i.total_inventory_value) || 0), 0);
+    const totalCarrying = pas2Res?.summary?.total_carrying_amount ?? items.reduce((s, i) => s + (Number(i.carrying_amount) || 0), 0);
+    const totalWriteDown = pas2Res?.summary?.total_write_down_loss ?? items.reduce((s, i) => s + (Number(i.write_down_amount) || 0), 0);
 
     main.innerHTML = `
       <div class="ph">
@@ -2905,10 +2971,11 @@
       main.innerHTML = `
         <div class="ph">
           <div>
-            <h1>AI Project Material Recommender</h1>
-            <p>Human-in-the-Loop (HITL) estimation: generate material lists, review stock &amp; duplicate PO flags, edit quantities, and approve.</p>
+            <h1>AI Copilot: Restock &amp; Material Estimator</h1>
+            <p>Human-in-the-Loop (HITL) advisory: generate low-stock PO restock plans or dimensional RVTI construction chemical estimates, review duplicate PO flags, and approve.</p>
           </div>
           <div class="row">
+            ${canHitlAI() ? `<button type="button" class="btn pri" id="btnGenRestock">🛒 Generate AI Restock Plan</button>` : ""}
             <span class="pill p-info">HITL Guarded</span>
             ${alertTotal > 0 ? `<span class="pill p-warn">${alertTotal} Low-Stock Alert(s)</span>` : `<span class="pill p-good">Stock Healthy</span>`}
           </div>
@@ -2916,16 +2983,18 @@
 
         <!-- Prompt / Create Project Recommendation -->
         <div class="card">
-          <h2>✨ Ask AI to Suggest Materials for a Project</h2>
+          <h2>✨ Construction Material Estimator (Optional Project Scope)</h2>
+          <p style="margin:-4px 0 12px;color:var(--muted);font-size:13px">Select a construction task and dimensions (or write dimensions like <code>6m x 6m waterproofing</code> in the scope note). Recommendations stay <b>Pending Review</b> until a human approves.</p>
           <form id="aiPromptForm" class="form">
             <div class="field full">
-              <label>Project Prompt / Scope Description</label>
-              <input name="project_description" placeholder="e.g., 50 sq.m roof deck waterproofing in Makati, or 15 cu.m foundation footing" />
+              <label>Project Scope / Dimensions Note</label>
+              <input name="project_description" id="aiDescInput" placeholder="e.g., 50 sq.m roof deck waterproofing in Makati, or 15 cu.m foundation footing" />
             </div>
             <div class="field">
               <label>Project Type *</label>
               <select name="project_type" id="aiProjType" required>
-                ${(projectTypes || []).map((p) => `<option value="${esc(p.type)}">${esc(p.type)} — ${esc(p.description)}</option>`).join("")}
+                <option value="Custom">Auto-detect from scope note</option>
+                ${(projectTypes || []).map((p) => `<option value="${esc(p.type)}" ${p.type === "General Construction" ? "selected" : ""}>${esc(p.type)} — ${esc(p.description)}</option>`).join("")}
               </select>
             </div>
             <div class="field">
@@ -2940,17 +3009,17 @@
             </div>
             <div class="field">
               <label>Area (sq. meters)</label>
-              <input type="number" step="0.1" min="0" name="area_sqm" value="50" />
+              <input type="number" step="0.1" min="0" name="area_sqm" id="aiAreaInput" placeholder="Leave blank if typed above" />
             </div>
             <div class="field">
               <label>Volume (cu. meters) / Length (m)</label>
               <div style="display:flex;gap:8px">
-                <input type="number" step="0.1" min="0" name="volume_cum" placeholder="Volume (m³)" value="0" />
-                <input type="number" step="0.1" min="0" name="length_m" placeholder="Length (m)" value="0" />
+                <input type="number" step="0.1" min="0" name="volume_cum" id="aiVolInput" placeholder="Volume (m³)" />
+                <input type="number" step="0.1" min="0" name="length_m" id="aiLenInput" placeholder="Length (m)" />
               </div>
             </div>
             <div class="field full" style="align-items:flex-start">
-              <button type="submit" class="btn pri" id="btnGenAI">✨ Generate AI Material Suggestions</button>
+              <button type="submit" class="btn pri" id="btnGenAI" ${canHitlAI() ? "" : "disabled"}>✨ Generate Project Estimate</button>
             </div>
           </form>
         </div>
@@ -3007,6 +3076,27 @@
           : ""}
       `;
 
+      $("#btnGenRestock", main)?.addEventListener("click", async () => {
+        const btn = $("#btnGenRestock", main);
+        btn.disabled = true;
+        btn.textContent = "Analyzing low stock...";
+        try {
+          const res = await callMethod("inventory_app.ai.material_recommender.generate_restock_recommendation");
+          if (res.status === "empty") {
+            toast(res.message || "No items currently below reorder level.", "good");
+            btn.disabled = false;
+            btn.textContent = "🛒 Generate AI Restock Plan";
+            return;
+          }
+          toast(`AI created Restock Plan ${res.recommendation_id} (${res.total_items} item(s)) for HITL review!`);
+          views["ai-assistant"](main);
+        } catch (err) {
+          toast(err.message, "bad");
+          btn.disabled = false;
+          btn.textContent = "🛒 Generate AI Restock Plan";
+        }
+      });
+
       $("#aiPromptForm", main).addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = $("#btnGenAI", main);
@@ -3027,12 +3117,16 @@
           const res = await callMethod("inventory_app.ai.material_recommender.suggest_materials", {
             recommendation_id: created.name,
           });
-          toast(`AI suggested ${res.total_items} materials (${res.generation_time_ms}ms)!`);
+          if (res.domain_warning) {
+            toast("Scope is outside RVTI chemical applications — review or reject before approving.", "warn");
+          } else {
+            toast(`AI suggested ${res.total_items} materials (${res.generation_time_ms}ms)!`);
+          }
           views["ai-assistant"](main);
         } catch (err) {
           toast(err.message, "bad");
           btn.disabled = false;
-          btn.textContent = "✨ Generate AI Material Suggestions";
+          btn.textContent = "✨ Generate Project Estimate";
         }
       });
 
@@ -3047,8 +3141,15 @@
       if (!doc) {
         return `<div style="padding:24px;color:var(--muted);text-align:center">Select or generate a recommendation to review material lines.</div>`;
       }
-      const editable = doc.status === "Pending Review" || doc.status === "Draft";
+      const editable = canHitlAI() && (doc.status === "Pending Review" || doc.status === "Draft");
       const lines = doc.items || [];
+      const isRestock = doc.project_type === "Inventory Restock";
+      const alertLines = String(doc.low_stock_alerts || "")
+        .split("\n")
+        .filter((l) => l.trim());
+      const infoNotes = alertLines.filter((l) => l.startsWith("ℹ️")).join("\n");
+      const stockNotes = alertLines.filter((l) => !l.startsWith("ℹ️")).join("\n");
+      const shortageLines = lines.filter((r) => (isRestock ? (r.approved_qty || r.suggested_qty || 0) > 0 : (r.shortage_qty || 0) > 0));
       return `
         <div class="ph" style="margin-bottom:14px">
           <div>
@@ -3058,8 +3159,9 @@
           ${statusPill(doc.status)}
         </div>
 
+        ${infoNotes ? `<div class="banner warn">ℹ️ <div><strong>Scope Advisory:</strong><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:inherit">${esc(infoNotes)}</pre></div></div>` : ""}
         ${doc.duplicate_po_warning ? `<div class="banner warn">⚠️ <div><strong>Duplicate PO Warning:</strong><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:inherit">${esc(doc.duplicate_po_details)}</pre></div></div>` : ""}
-        ${doc.low_stock_alerts ? `<div class="banner bad">🔴 <div><strong>Low Stock Warnings:</strong><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:inherit">${esc(doc.low_stock_alerts)}</pre></div></div>` : ""}
+        ${stockNotes ? `<div class="banner bad">🔴 <div><strong>Low Stock Warnings:</strong><pre style="margin:6px 0 0;white-space:pre-wrap;font-family:inherit">${esc(stockNotes)}</pre></div></div>` : ""}
 
         <div class="g g3" style="margin-bottom:16px">
           <div class="card" style="padding:12px"><div class="kpi"><span class="l">Total Estimated Cost</span><span class="v" style="font-size:20px">${money(doc.total_estimated_cost || 0)}</span></div></div>
@@ -3102,13 +3204,18 @@
           </table>
         </div>
 
-        ${doc.status === "Pending Review" && lines.length
+        ${canHitlAI() && doc.status === "Pending Review" && lines.length
           ? `<div class="row" style="justify-content:flex-end">
               <button type="button" class="btn danger" id="btnRejectRec">❌ Reject</button>
-              <button type="button" class="btn good" id="btnApproveRec">✅ Approve &amp; Allocate Stock</button>
+              <button type="button" class="btn good" id="btnApproveRec">${isRestock ? "✅ Approve Restock Plan" : "✅ Approve &amp; Allocate Stock"}</button>
             </div>`
           : doc.reviewed_by
-          ? `<div class="banner good">✅ Reviewed by <b>${esc(doc.reviewed_by)}</b> — ${esc(doc.review_remarks || doc.status)}</div>`
+          ? `<div class="banner good" style="justify-content:space-between;align-items:center">
+              <div>✅ Reviewed by <b>${esc(doc.reviewed_by)}</b> — ${esc(doc.review_remarks || doc.status)}</div>
+              ${canPurchasing() && (doc.status === "Approved" || doc.status === "Partially Approved") && shortageLines.length
+                ? `<button type="button" class="btn sm pri" id="btnPoFromRec">📝 Create Draft PO (${shortageLines.length} item${shortageLines.length > 1 ? "s" : ""})</button>`
+                : ""}
+            </div>`
           : ""}
       `;
     }
@@ -3131,8 +3238,25 @@
         });
       });
 
+      $("#btnPoFromRec", root)?.addEventListener("click", () => {
+        const isRestock = activeDoc.project_type === "Inventory Restock";
+        pendingPoPrefill = (activeDoc.items || [])
+          .filter((r) => (isRestock ? (r.approved_qty || r.suggested_qty || 0) > 0 : (r.shortage_qty || 0) > 0))
+          .map((r) => ({
+            item: r.item,
+            qty: isRestock ? r.approved_qty || r.suggested_qty : r.shortage_qty,
+            rate: r.unit_price || 0,
+          }));
+        if (location.hash === "#suppliers") navigate();
+        else location.hash = "#suppliers";
+      });
+
       $("#btnApproveRec", root)?.addEventListener("click", async () => {
-        if (!confirm(`Approve ${activeDoc.name}? Available stock will be allocated into a draft Stock Entry, and shortages flagged for Purchase Order.`)) return;
+        const isRestock = activeDoc.project_type === "Inventory Restock";
+        const msg = isRestock
+          ? `Approve restock plan ${activeDoc.name}? Approved quantities will be queued for Draft Purchase Order.`
+          : `Approve ${activeDoc.name}? Available stock will be allocated into a draft Stock Entry, and shortages flagged for Purchase Order.`;
+        if (!confirm(msg)) return;
         try {
           const res = await callMethod("inventory_app.ai.hitl_controller.approve_recommendation", {
             recommendation_id: activeDoc.name,
