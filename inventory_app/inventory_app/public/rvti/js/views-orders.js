@@ -1,7 +1,78 @@
 /* Goods received (UC-02) and Purchase orders (UC-04). */
 (function (R) {
-  const { esc, $, $$ } = R;
+  const { esc, $, $$, money, moneyPlain, fmtLongDate } = R;
   const statusBadge = s => `<span class="badge ${s === 'Received' ? 'ok' : s === 'Rejected' ? 'warn' : 'info'}">${esc(s)}</span>`;
+
+  /* Official RVTI GOOD RECEIVED NOTES (GRN) document matching RVTI-SUMMARY-GRN-PLAIN.pdf */
+  function grnDoc(grnList, items, sups) {
+    const supName = id => (sups.find(s => s.id === id) || {}).name || id;
+    const itemOf = code => items.find(i => i.code === code) || {};
+    const rows = [];
+    grnList.forEach(g => {
+      const sName = g.supplierName || supName(g.supplier);
+      const grnNo = g.grnNo || String(g.id || '').replace(/^GRN-/, '');
+      const poNo = g.poNo || String(g.po || '').replace(/^PO-/, '');
+      const delDate = fmtLongDate(g.deliveryDate || g.date);
+      (g.lines || []).forEach(l => {
+        const it = itemOf(l.code);
+        const qty = Number(l.accepted || 0);
+        const unitCost = l.unitCost !== undefined ? Number(l.unitCost) : Number(it.cost || 0);
+        const totalAmount = l.totalAmount !== undefined ? Number(l.totalAmount) : (qty * unitCost);
+        const totalPurchase = l.totalPurchase !== undefined ? l.totalPurchase : (l.expected || qty);
+        const remainingBalance = l.remainingBalance !== undefined ? l.remainingBalance : Math.max(0, totalPurchase - qty);
+        const buyerDesc = l.buyerDesc || it.name || l.code;
+        const supplierDesc = l.supplierDesc || buyerDesc;
+        const uom = String(l.uom || it.unit || 'PCS').toUpperCase();
+        rows.push(`<tr>
+          <td>${esc(delDate)}</td>
+          <td>${esc(sName)}</td>
+          <td class="ctr">${esc(grnNo)}</td>
+          <td class="ctr">${esc(poNo)}</td>
+          <td class="ctr">${esc(g.siNo || '')}</td>
+          <td class="ctr">${esc(g.drNo || '')}</td>
+          <td>${esc(supplierDesc)}</td>
+          <td>${esc(buyerDesc)}</td>
+          <td class="num">${esc(qty)}</td>
+          <td class="ctr">${esc(uom)}</td>
+          <td class="num">${esc(moneyPlain(unitCost))}</td>
+          <td class="num">${esc(moneyPlain(totalAmount))}</td>
+          <td class="num">${esc(totalPurchase)}</td>
+          <td class="num">${esc(remainingBalance)}</td>
+          <td class="ctr">${esc(g.checkReleasingDate ? fmtLongDate(g.checkReleasingDate) : '')}</td>
+          <td class="ctr">${esc(g.checkNo || '')}</td>
+          <td class="ctr">${esc(g.dateOfCheck ? fmtLongDate(g.dateOfCheck) : '')}</td>
+          <td>${esc(g.remarks || '')}</td>
+        </tr>`);
+      });
+    });
+
+    return `<div class="rvti-paper"><table class="rvti-grn-table">
+      <thead>
+        <tr><th colspan="12" style="text-align:center;font-size:11px;border-bottom:1px solid #111">GOOD RECEIVED NOTES</th><th colspan="6" style="border-top:0;border-right:0"></th></tr>
+        <tr>
+          <th>DELIVERY DATE</th>
+          <th>SUPPLIER</th>
+          <th>GRN NO</th>
+          <th>P.O NO.</th>
+          <th>S.I NO.</th>
+          <th>D.R NO.</th>
+          <th>DESCRIPTION (SUPPLIER)</th>
+          <th>DESCRIPTION (BUYER)</th>
+          <th>QTY</th>
+          <th>UOM</th>
+          <th>AMOUNT</th>
+          <th>TOTAL AMOUNT</th>
+          <th>TOTAL PURCHASE</th>
+          <th class="red-hd">REMAINING BALANCE</th>
+          <th>CHECK RELEASING DATE</th>
+          <th>CHECK N0.</th>
+          <th>DATE OF CHECK</th>
+          <th>REMARKS</th>
+        </tr>
+      </thead>
+      <tbody>${rows.join('')}</tbody>
+    </table></div>`;
+  }
 
   /* ---------------- Goods received (GRN) ---------------- */
   R.views.grn = async function (root, ctx) {
@@ -10,54 +81,176 @@
       const supName = id => (sups.find(s => s.id === id) || {}).name || id;
       const waiting = pos.filter(p => ['Submitted', 'Partially Received'].includes(p.status));
       root.innerHTML = `
-        <div class="page-head"><div><h1>Goods received</h1><p>Check each delivery against its purchase order, then acknowledge it. Accepted quantities go straight into inventory.</p></div></div>
+        <div class="page-head"><div><h1>Goods received</h1><p>Check each delivery against its purchase order, then acknowledge it. Accepted quantities go straight into inventory and populate RVTI's GRN sheet.</p></div></div>
         <section class="panel"><header><h3>Waiting for goods</h3></header>
           ${R.table([
-            { label: 'Order', key: 'id' }, { label: 'Ordered on', html: r => esc(R.fmtDate(r.date)) },
+            { label: 'Order', html: r => esc(r.poNo || r.id) }, { label: 'Ordered on', html: r => esc(R.fmtDate(r.date)) },
             { label: 'Supplier', html: r => esc(supName(r.supplier)) },
             { label: 'Status', html: r => statusBadge(r.status) },
             { label: 'Items outstanding', num: true, html: r => r.lines.filter(l => l.qty - l.received > 0).length },
             { label: '', cls: 'actions', html: r => `<button class="btn primary sm" data-ack="${esc(r.id)}">Acknowledge GRN</button>` }
           ], waiting, 'No deliveries expected', 'Submitted purchase orders appear here until their goods are acknowledged.')}
         </section>
-        <section class="panel"><header><h3>Acknowledged GRNs</h3></header>
+        <section class="panel"><header><div><h3>Acknowledged GRNs</h3><span class="muted">Click Open to view or print any GRN in RVTI's official 18-column format, or open the full Summary GRN sheet.</span></div>
+          <div class="toolbar"><button class="btn sm" id="summary-grn" ${grns.length ? '' : 'disabled'}>Summary GRN Sheet</button></div></header>
           ${R.table([
-            { label: 'GRN', key: 'id' }, { label: 'Purchase order', key: 'po' },
-            { label: 'Acknowledged at', html: r => esc(R.fmtDateTime(r.ackAt)) },
-            { label: 'By', key: 'by' },
-            { label: 'Accepted units', num: true, html: r => r.lines.reduce((s, l) => s + l.accepted, 0) },
-            { label: 'Discrepancy', html: r => r.lines.some(l => l.accepted !== l.expected) ? '<span class="badge warn">Yes</span>' : '<span class="badge ok">None</span>' }
-          ], grns, 'No GRNs yet', 'Acknowledged deliveries are listed here with their timestamp.')}
+            { label: 'GRN NO', html: r => esc(r.grnNo || String(r.id).replace(/^GRN-/, '')) },
+            { label: 'P.O NO.', html: r => esc(r.poNo || String(r.po).replace(/^PO-/, '')) },
+            { label: 'Delivery Date', html: r => esc(fmtLongDate(r.deliveryDate || r.date)) },
+            { label: 'Supplier', html: r => esc(r.supplierName || supName(r.supplier) || '') },
+            { label: 'S.I. / D.R. No.', html: r => `${esc(r.siNo || 'N/A')} / ${esc(r.drNo || 'N/A')}` },
+            { label: 'Accepted Qty', num: true, html: r => r.lines.reduce((s, l) => s + l.accepted, 0) },
+            { label: 'Discrepancy', html: r => r.lines.some(l => l.accepted !== l.expected) ? '<span class="badge warn">Yes</span>' : '<span class="badge ok">None</span>' },
+            { label: '', cls: 'actions', html: r => `<button class="btn sm" data-open-grn="${esc(r.id)}">Open</button>` }
+          ], grns, 'No GRNs yet', 'Acknowledged deliveries are listed here with their GRN details.')}
         </section>`;
-      $$('[data-ack]', root).forEach(b => b.addEventListener('click', () => ackForm(pos.find(p => p.id === b.dataset.ack), items, supName)));
+      $$('[data-ack]', root).forEach(b => b.addEventListener('click', () => ackForm(pos.find(p => p.id === b.dataset.ack), items, supName, grns.length + 1)));
+      $$('[data-open-grn]', root).forEach(b => b.addEventListener('click', () => grnPreview(grns.find(g => g.id === b.dataset.openGrn), items, sups)));
+      const sumBtn = $('#summary-grn', root);
+      if (sumBtn) sumBtn.addEventListener('click', () => summaryPreview(grns, items, sups));
     }
 
-    function ackForm(po, items, supName) {
-      const lines = po.lines.filter(l => l.qty - l.received > 0).map(l => ({ code: l.code, expected: l.qty - l.received }));
-      const nameOf = c => (items.find(i => i.code === c) || { name: c }).name;
-      const body = `<p class="muted" style="margin-bottom:14px">${esc(po.id)} from ${esc(supName(po.supplier))}, ordered ${esc(R.fmtDate(po.date))}.</p>
-        <div class="table-wrap"><table><thead><tr><th>Item</th><th class="num">Still expected</th><th class="num">Accepted</th><th>Check</th></tr></thead><tbody>
-        ${lines.map((l, i) => `<tr><td><strong>${esc(nameOf(l.code))}</strong><br><span class="muted">${esc(l.code)}</span></td><td class="num">${l.expected}</td>
+    function grnPreview(grn, items, sups) {
+      let current = grn;
+      const renderDoc = g => `<div class="rvti-paper-scroll">${grnDoc([g], items, sups)}</div>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;color:#fbbf24;font-weight:600">Edit S.I. / D.R. / Check Release Details &amp; Remarks</summary>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field"><label for="g-del">Delivery Date</label><input id="g-del" type="date" value="${esc(current.deliveryDate || current.date || '')}"></div>
+            <div class="field"><label for="g-si">S.I. No.</label><input id="g-si" type="text" value="${esc(current.siNo || '')}"></div>
+            <div class="field"><label for="g-dr">D.R. No.</label><input id="g-dr" type="text" value="${esc(current.drNo || '')}"></div>
+            <div class="field"><label for="g-chkno">Check No.</label><input id="g-chkno" type="text" value="${esc(current.checkNo || '')}"></div>
+            <div class="field"><label for="g-chkrel">Check Releasing Date</label><input id="g-chkrel" type="date" value="${esc(current.checkReleasingDate || '')}"></div>
+            <div class="field"><label for="g-chkdt">Date of Check</label><input id="g-chkdt" type="date" value="${esc(current.dateOfCheck || '')}"></div>
+          </div>
+          <div class="field"><label for="g-rem">Remarks</label><input id="g-rem" type="text" value="${esc(current.remarks || '')}"></div>
+        </details>`;
+
+      R.modal({ title: `GRN NO. ${current.grnNo || current.id}`, wide: true, body: renderDoc(current), actions: [
+        { label: 'Close' },
+        { label: 'Save Check / Remarks', onClick: async m => {
+          current = await R.api.grns.update({
+            id: current.id,
+            deliveryDate: $('#g-del', m.el).value,
+            siNo: $('#g-si', m.el).value,
+            drNo: $('#g-dr', m.el).value,
+            checkReleasingDate: $('#g-chkrel', m.el).value,
+            checkNo: $('#g-chkno', m.el).value,
+            dateOfCheck: $('#g-chkdt', m.el).value,
+            remarks: $('#g-rem', m.el).value
+          });
+          $('.rvti-paper-scroll', m.el).innerHTML = grnDoc([current], items, sups);
+          R.toast(`GRN NO. ${current.grnNo || current.id} updated.`);
+          draw();
+        } },
+        { label: 'Save or print (Landscape)', kind: 'primary', onClick: () => R.printHtml(`GRN_${current.grnNo || current.id}`, grnDoc([current], items, sups), { landscape: true }) }
+      ] });
+    }
+
+    function summaryPreview(grns, items, sups) {
+      const html = grnDoc(grns, items, sups);
+      R.modal({ title: 'GOOD RECEIVED NOTES — Master Summary', wide: true, body: `<div class="rvti-paper-scroll">${html}</div>`, actions: [
+        { label: 'Close' },
+        { label: 'Export Excel', onClick: () => {
+          const xls = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>${html}</body></html>`;
+          R.download(`RVTI_SUMMARY_GRN_${new Date().toISOString().slice(0, 10)}.xls`, 'application/vnd.ms-excel', xls);
+          R.toast('Summary GRN Excel file downloaded.');
+        } },
+        { label: 'Save or print (Landscape)', kind: 'primary', onClick: () => R.printHtml('RVTI_GOOD_RECEIVED_NOTES', html, { landscape: true }) }
+      ] });
+    }
+
+    function ackForm(po, items, supName, nextSeq) {
+      const yy = String(new Date().getFullYear()).slice(-2);
+      const previewGrnNo = `${yy}-${String(nextSeq).padStart(4, '0')}`;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const lines = po.lines.filter(l => l.qty - l.received > 0).map(l => {
+        const it = items.find(i => i.code === l.code) || {};
+        return {
+          code: l.code,
+          buyerDesc: it.name || l.code,
+          supplierDesc: (it.name || l.code).toUpperCase(),
+          uom: String(it.unit || 'PCS').toUpperCase(),
+          totalPurchase: l.qty,
+          alreadyReceived: l.received,
+          expected: l.qty - l.received,
+          unitCost: Number(it.cost || Math.round((it.price || 0) * 0.75))
+        };
+      });
+      const body = `<p class="muted" style="margin-bottom:14px">GRN NO: <strong>${esc(previewGrnNo)}</strong> &middot; P.O NO.: <strong>${esc(po.poNo || po.id)}</strong> &middot; Supplier: <strong>${esc(supName(po.supplier))}</strong></p>
+        <div class="grid2">
+          <div class="field"><label for="ack-del">Delivery Date</label><input id="ack-del" type="date" value="${todayStr}"></div>
+          <div class="field"><label for="ack-si">S.I. No. (Supplier Invoice #)</label><input id="ack-si" type="text" placeholder="e.g. 9620 or N/A"></div>
+          <div class="field"><label for="ack-dr">D.R. No. (Supplier Delivery Receipt #)</label><input id="ack-dr" type="text" placeholder="e.g. 44609 or N/A"></div>
+          <div class="field"><label for="ack-rem">Remarks</label><input id="ack-rem" type="text" placeholder="Delivery condition / notes"></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Description (Buyer &amp; Supplier)</th><th>UOM</th><th class="num">Total Purchase</th><th class="num">Expected</th><th class="num">Accepted</th><th class="num">Amount</th><th class="num">Total Amount</th><th class="num">Rem. Bal.</th><th>Check</th></tr></thead><tbody>
+        ${lines.map((l, i) => `<tr>
+          <td><strong>${esc(l.buyerDesc)}</strong><br><input type="text" data-sdesc="${i}" value="${esc(l.supplierDesc)}" aria-label="Supplier description for ${esc(l.code)}" style="margin-top:4px;font-size:11.5px;padding:4px 8px" placeholder="Description (Supplier)"></td>
+          <td>${esc(l.uom)}</td>
+          <td class="num">${l.totalPurchase}</td>
+          <td class="num">${l.expected}</td>
           <td class="num"><input class="line-input" type="number" min="0" step="1" data-i="${i}" value="${l.expected}" aria-label="Accepted quantity for ${esc(l.code)}"></td>
+          <td class="num"><input class="line-input" type="number" min="0" step="0.01" data-cost="${i}" value="${l.unitCost}" aria-label="Unit cost for ${esc(l.code)}"></td>
+          <td class="num" data-tot="${i}">${moneyPlain(l.expected * l.unitCost)}</td>
+          <td class="num" data-rem="${i}">${Math.max(0, l.totalPurchase - (l.alreadyReceived + l.expected))}</td>
           <td data-chk="${i}"><span class="badge ok">Matches</span></td></tr>`).join('')}</tbody></table></div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;color:var(--text-muted);font-size:12px">Optional Check Payment Details (for Summary GRN)</summary>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label for="ack-chkno">Check No.</label><input id="ack-chkno" type="text" placeholder="Optional"></div>
+            <div class="field"><label for="ack-chkrel">Check Releasing Date</label><input id="ack-chkrel" type="date"></div>
+            <div class="field"><label for="ack-chkdt">Date of Check</label><input id="ack-chkdt" type="date"></div>
+          </div>
+        </details>
         <div id="disc" class="hidden" style="margin-top:14px"><div class="note warn"><strong>Quantities don't match the purchase order.</strong> Resolve the difference with the supplier, or confirm below to record what you actually accepted.</div>
           <label class="check"><input type="checkbox" id="disc-ok"> I have reviewed the discrepancy and want to acknowledge the accepted quantities.</label></div>
         <div class="field hidden" id="form-err" role="alert" style="margin-top:12px"><span class="err"></span></div>`;
+
       R.modal({ title: 'Acknowledge GRN', body, wide: true, actions: [
         { label: 'Cancel' },
         { label: 'Acknowledge GRN', kind: 'primary', onClick: async m => {
-          const out = lines.map((l, i) => ({ code: l.code, expected: l.expected, accepted: Number($(`[data-i="${i}"]`, m.el).value) }));
+          const out = lines.map((l, i) => ({
+            code: l.code,
+            buyerDesc: l.buyerDesc,
+            supplierDesc: $(`[data-sdesc="${i}"]`, m.el).value,
+            uom: l.uom,
+            expected: l.expected,
+            accepted: Number($(`[data-i="${i}"]`, m.el).value),
+            unitCost: Number($(`[data-cost="${i}"]`, m.el).value)
+          }));
           try {
-            const g = await R.api.grns.acknowledge({ po: po.id, lines: out, discrepancyConfirmed: $('#disc-ok', m.el).checked }, ctx.user);
-            m.close(); R.toast(`${g.id} acknowledged at ${R.fmtDateTime(g.ackAt)}. Inventory updated.`); draw();
+            const g = await R.api.grns.acknowledge({
+              po: po.id,
+              deliveryDate: $('#ack-del', m.el).value,
+              siNo: $('#ack-si', m.el).value,
+              drNo: $('#ack-dr', m.el).value,
+              remarks: $('#ack-rem', m.el).value,
+              checkNo: $('#ack-chkno', m.el).value,
+              checkReleasingDate: $('#ack-chkrel', m.el).value,
+              dateOfCheck: $('#ack-chkdt', m.el).value,
+              lines: out,
+              discrepancyConfirmed: $('#disc-ok', m.el).checked
+            }, ctx.user);
+            m.close();
+            R.toast(`GRN NO. ${g.grnNo || g.id} acknowledged. Inventory updated.`);
+            const refreshedSups = await R.api.suppliers.list();
+            const refreshedItems = await R.api.items.list();
+            await draw();
+            grnPreview(g, refreshedItems, refreshedSups);
           } catch (e) { const b = $('#form-err', m.el); b.classList.remove('hidden'); $('.err', b).textContent = e.message; }
         } }
       ] }).el.addEventListener('input', e => {
         const modal = e.currentTarget; let mismatch = false;
         lines.forEach((l, i) => {
-          const v = $(`[data-i="${i}"]`, modal).value, ok = v !== '' && Number(v) === l.expected;
+          const v = $(`[data-i="${i}"]`, modal).value;
+          const c = $(`[data-cost="${i}"]`, modal).value;
+          const acc = Number(v || 0), cost = Number(c || 0);
+          const ok = v !== '' && acc === l.expected;
           if (!ok) mismatch = true;
-          $(`[data-chk="${i}"]`, modal).innerHTML = ok ? '<span class="badge ok">Matches</span>' : `<span class="badge warn">${Number(v) > l.expected ? 'Over by ' + (Number(v) - l.expected) : 'Short by ' + (l.expected - Number(v || 0))}</span>`;
+          $(`[data-tot="${i}"]`, modal).textContent = moneyPlain(acc * cost);
+          $(`[data-rem="${i}"]`, modal).textContent = Math.max(0, l.totalPurchase - (l.alreadyReceived + acc));
+          $(`[data-chk="${i}"]`, modal).innerHTML = ok ? '<span class="badge ok">Matches</span>' : `<span class="badge warn">${acc > l.expected ? 'Over by ' + (acc - l.expected) : 'Short by ' + (l.expected - acc)}</span>`;
         });
         $('#disc', modal).classList.toggle('hidden', !mismatch);
       });

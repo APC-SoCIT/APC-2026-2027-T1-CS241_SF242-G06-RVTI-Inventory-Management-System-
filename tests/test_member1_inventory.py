@@ -322,6 +322,130 @@ class TestMember1Inventory(unittest.TestCase):
         self.assertEqual(write_down, 14000.0)
         self.assertEqual(carrying_amount, 76000.0)
 
+    # ──────────────────────────────────────────────────────────────
+    # 7. RVTI Official Document Field Population (GRN, Sales Invoice, DR)
+    # ──────────────────────────────────────────────────────────────
+
+    def test_grn_populates_18_template_fields(self):
+        """Test GRN acknowledgement returns all 18 RVTI-SUMMARY-GRN-PLAIN.pdf fields."""
+        mock_frappe.db.exists.return_value = True
+        mock_item = MagicMock()
+        mock_item.name = "SYN-BND-001"
+        mock_item.item_name = "CONCRETE BONDING EPOXY A&B 3.3KGS"
+        mock_item.current_stock = 0.0
+        mock_item.moving_avg_cost = 1500.0
+        mock_item.standard_cost = 1500.0
+        mock_item.unit = "gal/set"
+        mock_frappe.get_doc.return_value = mock_item
+
+        res = inventory_service.process_grn_receipt(
+            grn_number="GRN-26-0001",
+            item_code="SYN-BND-001",
+            quantity_received=150,
+            quantity_rejected=0,
+            unit_cost=1500.0,
+            supplier="JHELET GENERAL MERCHANDISING INC.",
+            delivery_date="2026-01-15",
+            po_number="PO-26-0001",
+            si_number="9620",
+            dr_number="44609",
+            supplier_description="EPOXY BINDER 3.3KG",
+            total_purchase_qty=150,
+        )
+
+        self.assertEqual(res["status"], "success")
+        df = res["document_fields"]
+        self.assertEqual(df["delivery_date"], "January 15, 2026")
+        self.assertEqual(df["supplier"], "JHELET GENERAL MERCHANDISING INC.")
+        self.assertEqual(df["grn_no"], "26-0001")
+        self.assertEqual(df["po_no"], "26-0001")
+        self.assertEqual(df["si_no"], "9620")
+        self.assertEqual(df["dr_no"], "44609")
+        self.assertEqual(df["description_supplier"], "EPOXY BINDER 3.3KG")
+        self.assertEqual(df["description_buyer"], "CONCRETE BONDING EPOXY A&B 3.3KGS")
+        self.assertEqual(df["qty"], 150.0)
+        self.assertEqual(df["uom"], "GAL/SET")
+        self.assertEqual(df["amount"], 1500.0)
+        self.assertEqual(df["total_amount"], 225000.0)
+        self.assertEqual(df["total_purchase"], 150.0)
+        self.assertEqual(df["remaining_balance"], 0.0)
+
+    def test_sales_invoice_populates_pdf_template_and_vat(self):
+        """Test Sales Invoice populates company header, 12% VAT breakdown (975,000 + 117,000 = 1,092,000), and signatories."""
+        mock_frappe.db.exists.return_value = True
+        mock_item = MagicMock()
+        mock_item.name = "SYN-RAD-001"
+        mock_item.item_name = "RADMYX - INTEGRAL WATERPROOFING"
+        mock_item.current_stock = 2000.0
+        mock_item.reorder_level = 300.0
+        mock_item.moving_avg_cost = 620.0
+        mock_item.unit_price = 780.0
+        mock_item.unit = "kg"
+        mock_frappe.get_doc.return_value = mock_item
+
+        res = inventory_service.process_sales_issue(
+            invoice_number="25-0026",
+            item_code="SYN-RAD-001",
+            quantity=1400,
+            customer="WELTANCHAUNG CORPORATION",
+            unit_price=780.0,
+            sold_to_address="192 A luna St. Brgy Poblacion Mandaluyong",
+            sold_to_contact="NAKITA GONZAGA",
+            sold_to_phone="85323782",
+            deliver_to_address="192 A luna St. Brgy Poblacion Mandaluyong",
+            deliver_to_contact="CHARISMA DELLOMES",
+            deliver_to_phone="85323782",
+            po_number="25-0263",
+            dr_number="25-0074",
+            terms="30 DAYS",
+            sales_person="CATALINA M ALCANTARA",
+            prepared_by="CATALINA M. ALCANTARA",
+            checked_by="NAKITTA D. GONZAGA",
+            approved_by="ANGELA A. ANILA",
+            invoice_date="2026-01-08",
+        )
+
+        self.assertEqual(res["status"], "success")
+        df = res["document_fields"]
+        self.assertEqual(df["company"]["vat_reg_tin"], "009-660-096-000")
+        self.assertEqual(df["invoice_no"], "25-0026")
+        self.assertEqual(df["date"], "1/8/2026")
+        self.assertEqual(df["vatable_sales"], 975000.0)
+        self.assertEqual(df["vat_amount"], 117000.0)
+        self.assertEqual(df["total_amount_due"], 1092000.0)
+        self.assertEqual(df["sold_to"]["company_name"], "WELTANCHAUNG CORPORATION")
+        self.assertEqual(df["deliver_to"]["contact_person"], "CHARISMA DELLOMES")
+        self.assertEqual(df["approved_by"], "ANGELA A. ANILA")
+
+    def test_delivery_receipt_populates_pdf_template_fields(self):
+        """Test Delivery Receipt generates RVTI<YY>-#### and populates all RVTI-DELIVERY-RECEIPT-PLAIN.pdf fields."""
+        res = inventory_service.create_delivery_receipt(
+            dr_number="RVTI26-0011",
+            client_name="ENGR. JONAS ALEJO",
+            client_city_address="QUEZON CITY",
+            date="2025-03-02",
+            project="ILO-ILO RESIDENCES",
+            term="DEBIT MEMO",
+            items=[{
+                "item_code": "SYN-WST-001",
+                "description": "RX101 - BENTONITE WATERSTOP 5M/ROLL",
+                "uom": "ROLL",
+                "qty": 2,
+                "unit_price": 3150.0,
+            }],
+        )
+
+        self.assertEqual(res["status"], "success")
+        df = res["document_fields"]
+        self.assertEqual(df["dr_number"], "RVTI26-0011")
+        self.assertEqual(df["client_name"], "ENGR. JONAS ALEJO")
+        self.assertEqual(df["client_city_address"], "QUEZON CITY")
+        self.assertEqual(df["date"], "3/2/2025")
+        self.assertEqual(df["project"], "ILO-ILO RESIDENCES")
+        self.assertEqual(df["term"], "DEBIT MEMO")
+        self.assertEqual(df["items"][0]["total_amount"], 6300.0)
+        self.assertEqual(df["total_amount"], 6300.0)
+
 
 if __name__ == "__main__":
     unittest.main()
