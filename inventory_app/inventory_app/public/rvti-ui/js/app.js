@@ -25,9 +25,53 @@
       .replace(/'/g, "&#39;");
   }
 
+  const RVTI_COMPANY = {
+    name: "REISE VERKAUFE TRADERS INCORPORATED",
+    drName: "REISE VERKAUFE TRADERS INC.",
+    tagline: "Manufacturer .Dealer of Construction Chemical & Materials",
+    address: "RM 102 WC BLDG. 192 A. Luna St. Brgy. Poblacion, Mandaluyong",
+    drAddressLine1: "RM 102 WC BLDG. 192 A. LUNA ST.",
+    drAddressLine2: "BRGY. POBLACION MANDALUYONG CITY 1550",
+    tel: "8534-5180",
+    drContact: "Telephone No. 239-9982 or 534-5180, Email Add: info_rvti2017@yahoo.com",
+    tin: "009-660-096-000",
+    vatRate: 0.12,
+    logoUrl: "/assets/inventory_app/rvti_logo.png",
+  };
+
+  const STORE_GRN_META = "rvti.portal.grnMeta.v1";
+  const STORE_SI_META = "rvti.portal.siMeta.v1";
+  const STORE_DRS = "rvti.portal.drs.v1";
+
+  function readStore(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeStore(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) {}
+  }
+
+  function stripDocPrefix(value, prefix) {
+    const raw = String(value || "").trim();
+    if (raw.toUpperCase().startsWith(prefix.toUpperCase())) return raw.slice(prefix.length);
+    return raw;
+  }
+
   function money(val) {
     const num = Number(val) || 0;
     return "₱" + num.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function moneyPlain(val) {
+    const num = Number(val) || 0;
+    return num.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function fmtNum(val) {
@@ -37,6 +81,36 @@
 
   function todayStr() {
     return new Date().toISOString().slice(0, 10);
+  }
+
+  function fmtLongDate(d) {
+    if (!d) return "";
+    const dt = new Date(String(d).length === 10 ? d + "T00:00:00" : d);
+    return isNaN(dt) ? String(d) : dt.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function fmtSlashDate(d) {
+    if (!d) return "";
+    const dt = new Date(String(d).length === 10 ? d + "T00:00:00" : d);
+    return isNaN(dt) ? String(d) : `${dt.getMonth() + 1}/${dt.getDate()}/${dt.getFullYear()}`;
+  }
+
+  function packRemarksMeta(plain, meta) {
+    const text = String(plain || "").trim();
+    const json = JSON.stringify(meta || {});
+    return text ? `${text}\n[RVTI_META]${json}` : `[RVTI_META]${json}`;
+  }
+
+  function unpackRemarksMeta(raw) {
+    const s = String(raw || "");
+    const idx = s.indexOf("[RVTI_META]");
+    if (idx === -1) return { plain: s.trim(), meta: {} };
+    const plain = s.slice(0, idx).trim();
+    try {
+      return { plain, meta: JSON.parse(s.slice(idx + "[RVTI_META]".length).trim()) || {} };
+    } catch (e) {
+      return { plain, meta: {} };
+    }
   }
 
   function getCookie(name) {
@@ -164,8 +238,10 @@
     }
   });
 
-  function openModal(title, html, onMount) {
+  function openModal(title, html, onMount, opts = {}) {
     const backdrop = $("#rvtiModalBackdrop");
+    const box = $(".modal-box", backdrop);
+    if (box) box.classList.toggle("wide", Boolean(opts && opts.wide));
     $("#rvtiModalTitle").textContent = title;
     $("#rvtiModalBody").innerHTML = html;
     backdrop.hidden = false;
@@ -173,8 +249,79 @@
   }
 
   function closeModal() {
-    $("#rvtiModalBackdrop").hidden = true;
+    const backdrop = $("#rvtiModalBackdrop");
+    const box = $(".modal-box", backdrop);
+    if (box) box.classList.remove("wide");
+    backdrop.hidden = true;
     $("#rvtiModalBody").innerHTML = "";
+  }
+
+  function downloadFile(filename, mime, content) {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 500);
+  }
+
+  function printHtml(title, html, opts = {}) {
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    document.body.appendChild(f);
+    const d = f.contentWindow.document;
+    const pageRule = opts.landscape ? "@page{size:A4 landscape;margin:10mm}" : "@page{size:letter portrait;margin:12mm}";
+    d.open();
+    d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      ${pageRule}
+      *{box-sizing:border-box}
+      body{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:#111;margin:0;padding:12px;background:#fff}
+      h1,h2{margin:0 0 6px}table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #111;padding:5px 7px;text-align:left;vertical-align:top}
+      .num{text-align:right;font-variant-numeric:tabular-nums}.ctr{text-align:center}
+      .total-row td{font-weight:bold;border-top:2px solid #111}
+      .rvti-paper{background:#fff;color:#111;padding:4px}
+      .rvti-si-head,.rvti-dr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+      .rvti-brand-block{display:flex;align-items:flex-start;gap:10px}
+      .rvti-brand-logo{width:64px;height:auto;object-fit:contain}
+      .rvti-company-title{font-size:13px;font-weight:800;text-decoration:underline}
+      .rvti-company-sub{font-size:10.5px;font-weight:700}
+      .rvti-company-meta{font-size:10.5px}
+      .rvti-si-title{font-size:20px;font-weight:800;font-style:italic;text-align:right}
+      .rvti-si-no{font-size:15px;font-weight:700;color:#c00000;text-align:center;margin-top:4px}
+      .rvti-party-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:12px}
+      .rvti-bar{background:#0d0d0d;color:#fff;font-weight:700;font-size:11px;padding:2px 6px;margin-bottom:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-kv{display:grid;grid-template-columns:115px 1fr;gap:2px 6px;font-size:11px}
+      .rvti-dark-th th{background:#2b2b2b;color:#fff;font-weight:700;text-align:center;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-nothing{text-align:center;font-weight:600}
+      .rvti-si-footer{display:grid;grid-template-columns:1.05fr 0.95fr;gap:24px;margin-top:12px;align-items:start}
+      .rvti-sig-table td{width:50%;height:54px;vertical-align:top;font-size:10.5px}
+      .rvti-sig-name{text-align:center;font-weight:600;margin-top:12px;font-size:11px}
+      .rvti-tax-grid{width:100%;border-collapse:collapse}
+      .rvti-tax-grid td{border:0;padding:2px 4px;font-size:11px}
+      .rvti-tax-grid td.val{border-bottom:1px solid #111;text-align:right;min-width:110px}
+      .rvti-tax-grid tr.due td.lbl{font-weight:800;padding-top:8px;border-top:2px solid #111}
+      .rvti-tax-grid tr.due td.val{font-weight:800;padding-top:8px;border-top:2px solid #111;border-bottom:3px double #111}
+      .rvti-payee{text-align:right;margin-top:18px;font-size:11px;font-style:italic}
+      .rvti-payee strong{display:block;font-weight:800;font-style:italic}
+      .rvti-dr-center{text-align:center;flex:1}
+      .rvti-dr-center .co{font-size:17px;font-weight:800}
+      .rvti-dr-no{font-size:15px;font-weight:800;margin-top:10px;text-align:right}
+      .rvti-dr-meta{display:grid;grid-template-columns:1.2fr 0.8fr;gap:16px;margin:12px 0}
+      .rvti-grn-table th{font-size:9px;font-weight:700;text-align:center;padding:4px 3px}
+      .rvti-grn-table th.red-hd{color:#dc2626;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-grn-table td{font-size:9.5px;padding:4px 3px}
+    </style></head><body>${html}</body></html>`);
+    d.close();
+    setTimeout(() => {
+      f.contentWindow.focus();
+      f.contentWindow.print();
+      setTimeout(() => f.remove(), 1500);
+    }, 250);
   }
 
   $("#rvtiModalClose")?.addEventListener("click", closeModal);
@@ -365,6 +512,766 @@
     } catch (e) {}
   }
 
+  /* ── Official RVTI PDF Document Templates & Modals ─────────────── */
+  async function hydrateGrnDocs(grnNames, itemsList = [], suppliersList = []) {
+    const names = (grnNames || []).map((g) => (typeof g === "string" ? g : g.name)).filter(Boolean);
+    const docs = await Promise.all(names.map((n) => getResource("RVTI Goods Received Note", n).catch(() => null)));
+    const valid = docs.filter(Boolean);
+    const poNames = Array.from(new Set(valid.map((g) => g.purchase_order).filter(Boolean)));
+    const poList = await Promise.all(poNames.map((p) => getResource("RVTI Purchase Order", p).catch(() => null)));
+    const poMap = Object.fromEntries(poList.filter(Boolean).map((p) => [p.name, p]));
+    const metaStore = readStore(STORE_GRN_META, {});
+    const supName = (id) => (suppliersList.find((s) => s.name === id) || {}).supplier_name || id;
+    const itemOf = (code) => itemsList.find((i) => i.item_code === code) || {};
+
+    return valid.map((g) => {
+      const po = poMap[g.purchase_order] || { items: [] };
+      const meta = metaStore[g.name] || {};
+      const lines = (g.items || []).map((l, idx) => {
+        const poLine = (po.items || []).find((p) => p.name === l.po_item || p.item === l.item) || {};
+        const it = itemOf(l.item);
+        const lineMeta = (meta.linesMeta && meta.linesMeta[l.item]) || (meta.linesMeta && meta.linesMeta[idx]) || {};
+        const unitCost =
+          lineMeta.unitCost !== undefined
+            ? Number(lineMeta.unitCost)
+            : Number(poLine.rate || it.moving_avg_cost || it.standard_cost || it.unit_price || 0);
+        const accepted = Number(l.accepted_qty != null ? l.accepted_qty : l.received_qty || 0);
+        const totalPurchase = Number(l.ordered_qty || poLine.qty || accepted);
+        const prevRec = Number(l.previously_received || 0);
+        const remainingBalance = Math.max(0, totalPurchase - (prevRec + accepted));
+        const buyerDesc = l.item_name || it.item_name || l.item;
+        const supplierDesc = lineMeta.supplierDesc || buyerDesc;
+        return {
+          code: l.item,
+          buyerDesc,
+          supplierDesc,
+          uom: String(l.unit || it.unit || "PCS").toUpperCase(),
+          qty: accepted,
+          unitCost,
+          totalAmount: accepted * unitCost,
+          totalPurchase,
+          remainingBalance,
+        };
+      });
+      return {
+        ...g,
+        supplierName: supName(g.supplier),
+        deliveryDate: meta.deliveryDate || g.received_date,
+        siNo: meta.siNo || "",
+        drNo: meta.drNo || g.delivery_note_no || "",
+        checkReleasingDate: meta.checkReleasingDate || "",
+        checkNo: meta.checkNo || "",
+        dateOfCheck: meta.dateOfCheck || "",
+        remarks: meta.remarks || g.discrepancy_note || "",
+        lines,
+      };
+    });
+  }
+
+  function buildGrnPaperHtml(hydratedGrns) {
+    const rows = [];
+    (hydratedGrns || []).forEach((g) => {
+      const grnNo = stripDocPrefix(g.name, "GRN-");
+      const poNo = stripDocPrefix(g.purchase_order, "PO-");
+      const delDate = fmtLongDate(g.deliveryDate || g.received_date);
+      (g.lines || []).forEach((l) => {
+        rows.push(`<tr>
+          <td>${esc(delDate)}</td>
+          <td>${esc(g.supplierName || g.supplier || "")}</td>
+          <td class="ctr">${esc(grnNo)}</td>
+          <td class="ctr">${esc(poNo)}</td>
+          <td class="ctr">${esc(g.siNo || "N/A")}</td>
+          <td class="ctr">${esc(g.drNo || "N/A")}</td>
+          <td>${esc(l.supplierDesc || l.buyerDesc)}</td>
+          <td>${esc(l.buyerDesc)}</td>
+          <td class="num">${esc(l.qty)}</td>
+          <td class="ctr">${esc(l.uom || "PCS")}</td>
+          <td class="num">${esc(moneyPlain(l.unitCost))}</td>
+          <td class="num">${esc(moneyPlain(l.totalAmount))}</td>
+          <td class="num">${esc(l.totalPurchase)}</td>
+          <td class="num">${esc(l.remainingBalance)}</td>
+          <td class="ctr">${esc(g.checkReleasingDate ? fmtLongDate(g.checkReleasingDate) : "")}</td>
+          <td class="ctr">${esc(g.checkNo || "")}</td>
+          <td class="ctr">${esc(g.dateOfCheck ? fmtLongDate(g.dateOfCheck) : "")}</td>
+          <td>${esc(g.remarks || "")}</td>
+        </tr>`);
+      });
+    });
+
+    return `<div class="rvti-paper"><table class="rvti-grn-table">
+      <thead>
+        <tr><th colspan="12" style="text-align:center;font-size:11px;border-bottom:1px solid #111">GOOD RECEIVED NOTES</th><th colspan="6" style="border-top:0;border-right:0"></th></tr>
+        <tr>
+          <th>DELIVERY DATE</th>
+          <th>SUPPLIER</th>
+          <th>GRN NO</th>
+          <th>P.O NO.</th>
+          <th>S.I NO.</th>
+          <th>D.R NO.</th>
+          <th>DESCRIPTION (SUPPLIER)</th>
+          <th>DESCRIPTION (BUYER)</th>
+          <th>QTY</th>
+          <th>UOM</th>
+          <th>AMOUNT</th>
+          <th>TOTAL AMOUNT</th>
+          <th>TOTAL PURCHASE</th>
+          <th class="red-hd">REMAINING BALANCE</th>
+          <th>CHECK RELEASING DATE</th>
+          <th>CHECK N0.</th>
+          <th>DATE OF CHECK</th>
+          <th>REMARKS</th>
+        </tr>
+      </thead>
+      <tbody>${rows.length ? rows.join("") : `<tr><td colspan="18" class="ctr">No GRN lines recorded.</td></tr>`}</tbody>
+    </table></div>`;
+  }
+
+  async function openGrnPreviewModal(grnName, opts = {}) {
+    try {
+      const [hydrated] = await hydrateGrnDocs([grnName], opts.itemsList || [], opts.suppliersList || []);
+      if (!hydrated) {
+        toast("Could not load GRN details.", "bad");
+        return;
+      }
+      let current = hydrated;
+      const htmlOf = (g) => buildGrnPaperHtml([g]);
+      openModal(
+        `GRN — ${current.name}`,
+        `<div class="rvti-paper-scroll" id="grnPaperWrap">${htmlOf(current)}</div>
+        <details class="rvti-details">
+          <summary>Edit S.I. / D.R. / Check Release Details &amp; Remarks</summary>
+          <div class="form" style="margin-top:12px">
+            <div class="field"><label>Delivery Date</label><input id="g-del" type="date" value="${esc(current.deliveryDate || current.received_date || "")}"></div>
+            <div class="field"><label>S.I. No. (Supplier Invoice)</label><input id="g-si" type="text" value="${esc(current.siNo || "")}" placeholder="e.g. 9620"></div>
+            <div class="field"><label>D.R. No. (Supplier Delivery Receipt)</label><input id="g-dr" type="text" value="${esc(current.drNo || "")}" placeholder="e.g. 44609"></div>
+            <div class="field"><label>Check No.</label><input id="g-chkno" type="text" value="${esc(current.checkNo || "")}"></div>
+            <div class="field"><label>Check Releasing Date</label><input id="g-chkrel" type="date" value="${esc(current.checkReleasingDate || "")}"></div>
+            <div class="field"><label>Date of Check</label><input id="g-chkdt" type="date" value="${esc(current.dateOfCheck || "")}"></div>
+            <div class="field full"><label>Remarks</label><input id="g-rem" type="text" value="${esc(current.remarks || "")}"></div>
+          </div>
+        </details>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="mGrnClose">Close</button>
+          <button type="button" class="btn" id="mGrnSave">Save Check / Remarks</button>
+          <button type="button" class="btn pri" id="mGrnPrint">🖨 Save or Print (Landscape)</button>
+        </div>`,
+        (body) => {
+          $("#mGrnClose", body).addEventListener("click", closeModal);
+          $("#mGrnSave", body).addEventListener("click", async () => {
+            const store = readStore(STORE_GRN_META, {});
+            const prev = store[current.name] || {};
+            const patch = {
+              ...prev,
+              deliveryDate: $("#g-del", body).value,
+              siNo: $("#g-si", body).value.trim(),
+              drNo: $("#g-dr", body).value.trim(),
+              checkNo: $("#g-chkno", body).value.trim(),
+              checkReleasingDate: $("#g-chkrel", body).value,
+              dateOfCheck: $("#g-chkdt", body).value,
+              remarks: $("#g-rem", body).value.trim(),
+            };
+            store[current.name] = patch;
+            writeStore(STORE_GRN_META, store);
+            if (patch.drNo && patch.drNo !== current.delivery_note_no) {
+              await updateResource("RVTI Goods Received Note", current.name, { delivery_note_no: patch.drNo }).catch(() => {});
+            }
+            current = { ...current, ...patch };
+            $("#grnPaperWrap", body).innerHTML = htmlOf(current);
+            toast(`GRN ${current.name} PDF metadata saved.`);
+            if (typeof opts.onUpdated === "function") opts.onUpdated();
+          });
+          $("#mGrnPrint", body).addEventListener("click", () => {
+            printHtml(`GRN_${current.name}`, htmlOf(current), { landscape: true });
+          });
+        },
+        { wide: true }
+      );
+    } catch (err) {
+      toast(err.message || "Failed to render GRN.", "bad");
+    }
+  }
+
+  async function openSummaryGrnModal(grnsList, itemsList = [], suppliersList = []) {
+    if (!grnsList || !grnsList.length) {
+      toast("No Goods Received Notes yet.", "warn");
+      return;
+    }
+    try {
+      const hydrated = await hydrateGrnDocs(grnsList, itemsList, suppliersList);
+      const html = buildGrnPaperHtml(hydrated);
+      openModal(
+        "GOOD RECEIVED NOTES — Master Summary",
+        `<div class="rvti-paper-scroll">${html}</div>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="mSumClose">Close</button>
+          <button type="button" class="btn" id="mSumXls">⬇ Export Excel (.xls)</button>
+          <button type="button" class="btn pri" id="mSumPrint">🖨 Save or Print (Landscape)</button>
+        </div>`,
+        (body) => {
+          $("#mSumClose", body).addEventListener("click", closeModal);
+          $("#mSumXls", body).addEventListener("click", () => {
+            const xls = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>${html}</body></html>`;
+            downloadFile(`RVTI_SUMMARY_GRN_${todayStr()}.xls`, "application/vnd.ms-excel", xls);
+            toast("Summary GRN Excel file downloaded.");
+          });
+          $("#mSumPrint", body).addEventListener("click", () => {
+            printHtml("RVTI_GOOD_RECEIVED_NOTES", html, { landscape: true });
+          });
+        },
+        { wide: true }
+      );
+    } catch (err) {
+      toast(err.message || "Failed to generate Summary GRN sheet.", "bad");
+    }
+  }
+
+  function buildInvoicePaperHtml(invDoc, customersList = []) {
+    const co = RVTI_COMPANY;
+    const { meta: rMeta } = unpackRemarksMeta(invDoc.remarks);
+    const lMeta = readStore(STORE_SI_META, {})[invDoc.name] || {};
+    const cust = customersList.find((c) => c.name === invDoc.customer || c.customer_name === invDoc.customer) || {};
+    const m = { ...rMeta, ...lMeta };
+    const drs = readStore(STORE_DRS, []);
+    const linkedDr = drs.find((d) => d.invoiceId === invDoc.name);
+
+    const invNo = stripDocPrefix(invDoc.name, "INV-");
+    const total = Number(invDoc.total_amount || 0);
+    const taxType = m.taxType || "VATable";
+    let vatable = 0, vatExempt = 0, zeroRated = 0, vatAmt = 0;
+    if (taxType === "VAT Exempt") {
+      vatExempt = total;
+    } else if (taxType === "Zero Rated") {
+      zeroRated = total;
+    } else {
+      vatable = m.vatableSales != null ? Number(m.vatableSales) : Math.round((total / (1 + co.vatRate)) * 100) / 100;
+      vatAmt = m.vatAmount != null ? Number(m.vatAmount) : Math.round((total - vatable) * 100) / 100;
+    }
+
+    const lines = invDoc.items || [];
+    const minRows = Math.max(8, lines.length + 1);
+    const blankCount = Math.max(0, minRows - (lines.length + 1));
+
+    const soldCompany = m.soldTo?.companyName || cust.customer_name || invDoc.customer || "";
+    const soldAddr = m.soldTo?.address || invDoc.billing_address || cust.billing_address || "";
+    const soldCp = m.soldTo?.contactPerson || cust.contact_person || "";
+    const soldPhone = m.soldTo?.contactNo || cust.phone || "";
+
+    const delivAddr = m.deliverTo?.address || invDoc.shipping_address || cust.shipping_address || "";
+    const delivCp = m.deliverTo?.contactPerson || "";
+    const delivPhone = m.deliverTo?.contactNo || "";
+
+    return `<div class="rvti-paper">
+      <div class="rvti-si-head">
+        <div class="rvti-brand-block">
+          <img class="rvti-brand-logo" src="${esc(co.logoUrl)}" onerror="this.style.display='none'" alt="RVTI Logo">
+          <div>
+            <div class="rvti-company-title">${esc(co.name)}</div>
+            <div class="rvti-company-sub">${esc(co.tagline)}</div>
+            <div class="rvti-company-meta">${esc(co.address)}</div>
+            <div class="rvti-company-meta">Tel: ${esc(co.tel)}</div>
+            <div class="rvti-company-meta">VAT Reg TIN: ${esc(co.tin)}</div>
+          </div>
+        </div>
+        <div style="min-width:190px">
+          <div class="rvti-si-title">SALES INVOICE</div>
+          <div class="rvti-si-no">No. ${esc(invNo)}</div>
+        </div>
+      </div>
+
+      <div class="rvti-party-grid">
+        <div>
+          <div class="rvti-bar">SOLD TO.</div>
+          <div class="rvti-kv">
+            <strong>Company Name:</strong><span>${esc(soldCompany)}</span>
+            <strong>Address:</strong><span>${esc(soldAddr)}</span>
+            <strong>Contact Person:</strong><span>${esc(soldCp)}</span>
+            <strong>Contact Number:</strong><span>${esc(soldPhone)}</span>
+          </div>
+        </div>
+        <div>
+          <div class="rvti-bar">DELIVER TO (if different)</div>
+          <div class="rvti-kv">
+            <strong>Address:</strong><span>${esc(delivAddr)}</span>
+            <span>&nbsp;</span><span>&nbsp;</span>
+            <strong>Contact Person:</strong><span>${esc(delivCp)}</span>
+            <strong>Contact Number:</strong><span>${esc(delivPhone)}</span>
+          </div>
+        </div>
+      </div>
+
+      <table style="margin-bottom:10px">
+        <thead class="rvti-dark-th">
+          <tr>
+            <th style="width:16%">DATE</th>
+            <th style="width:16%">P.O. #</th>
+            <th style="width:16%">D.R. #</th>
+            <th style="width:20%">TERMS</th>
+            <th style="width:32%">SALES PERSON</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="ctr">${esc(fmtSlashDate(invDoc.posting_date))}</td>
+            <td class="ctr">${esc(m.poNo || "")}</td>
+            <td class="ctr">${esc(m.drNo || linkedDr?.id || "")}</td>
+            <td class="ctr">${esc(m.terms || "30 DAYS")}</td>
+            <td class="ctr">${esc(m.salesPerson || m.preparedBy || invDoc.issued_by || BOOT.userFullname)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table>
+        <thead class="rvti-dark-th">
+          <tr>
+            <th style="width:10%">ITEM #</th>
+            <th style="width:52%">DESCRIPTION</th>
+            <th style="width:10%">QTY</th>
+            <th style="width:13%">UNIT PRICE</th>
+            <th style="width:15%">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${lines
+            .map(
+              (l, idx) => `<tr>
+                <td class="ctr">${idx + 1}</td>
+                <td class="ctr">${esc(l.item_name || l.item)}</td>
+                <td class="ctr">${esc(l.qty)}</td>
+                <td class="num">${esc(moneyPlain(l.rate))}</td>
+                <td class="num">${esc(moneyPlain(l.amount != null ? l.amount : (Number(l.qty) || 0) * (Number(l.rate) || 0)))}</td>
+              </tr>`
+            )
+            .join("")}
+          <tr>
+            <td>&nbsp;</td>
+            <td class="rvti-nothing">*** NOTHING FOLLOWS ***</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+          </tr>
+          ${Array.from({ length: blankCount }, () => "<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>").join("")}
+        </tbody>
+      </table>
+
+      <div class="rvti-si-footer">
+        <div>
+          <table class="rvti-sig-table">
+            <tbody>
+              <tr>
+                <td><div>Prepared by:</div><div class="rvti-sig-name">${esc(m.preparedBy || m.salesPerson || invDoc.issued_by || BOOT.userFullname)}</div></td>
+                <td><div>Approved by:</div><div class="rvti-sig-name">${esc(m.approvedBy || "")}</div></td>
+              </tr>
+              <tr>
+                <td><div>Checked by:</div><div class="rvti-sig-name">${esc(m.checkedBy || "")}</div></td>
+                <td style="border:0">&nbsp;</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <table class="rvti-tax-grid">
+            <tbody>
+              <tr><td class="lbl"><strong>VATable Sales</strong></td><td class="val">${vatable > 0 ? esc(moneyPlain(vatable)) : "&nbsp;"}</td></tr>
+              <tr><td class="lbl"><strong>VAT Exempt Sales</strong></td><td class="val">${vatExempt > 0 ? esc(moneyPlain(vatExempt)) : "&nbsp;"}</td></tr>
+              <tr><td class="lbl"><strong>Zero Rated Sales</strong></td><td class="val">${zeroRated > 0 ? esc(moneyPlain(zeroRated)) : "&nbsp;"}</td></tr>
+              <tr><td class="lbl"><strong>Vat Amount</strong></td><td class="val">${vatAmt > 0 ? esc(moneyPlain(vatAmt)) : "&nbsp;"}</td></tr>
+              <tr><td colspan="2" style="height:6px;border:0"></td></tr>
+              <tr class="due"><td class="lbl ctr">TOTAL AMOUNT DUE</td><td class="val">${esc(moneyPlain(total))}</td></tr>
+            </tbody>
+          </table>
+          <div class="rvti-payee">
+            Make all Checks payable to
+            <strong>${esc(co.name)}</strong>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  async function openInvoicePreviewModal(invName, opts = {}) {
+    try {
+      const invDoc = await getResource("RVTI Sales Invoice", invName);
+      const customersList = opts.customersList || [];
+      const html = buildInvoicePaperHtml(invDoc, customersList);
+      openModal(
+        `Sales Invoice — ${invDoc.name}`,
+        `<div class="rvti-paper-scroll">${html}</div>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="mSiClose">Close</button>
+          <button type="button" class="btn" id="mSiCreateDr">📦 Create Delivery Receipt</button>
+          <button type="button" class="btn pri" id="mSiPrint">🖨 Save or Print</button>
+        </div>`,
+        (body) => {
+          $("#mSiClose", body).addEventListener("click", closeModal);
+          $("#mSiCreateDr", body).addEventListener("click", () => {
+            openDrCreateModal({
+              prefillInvoice: invDoc,
+              customersList,
+              itemsList: opts.itemsList || [],
+              invoicesList: opts.invoicesList || [invDoc],
+              onCreated: opts.onDrCreated,
+            });
+          });
+          $("#mSiPrint", body).addEventListener("click", () => {
+            printHtml(`SI_${invDoc.name}`, html);
+          });
+        },
+        { wide: true }
+      );
+    } catch (err) {
+      toast(err.message || "Failed to load Sales Invoice.", "bad");
+    }
+  }
+
+  function buildDrPaperHtml(dr) {
+    const co = RVTI_COMPANY;
+    const lines = dr.items || dr.lines || [];
+    return `<div class="rvti-paper">
+      <div class="rvti-dr-head">
+        <div class="rvti-brand-block" style="flex:1">
+          <img class="rvti-brand-logo" src="${esc(co.logoUrl)}" onerror="this.style.display='none'" alt="RVTI Logo" style="width:74px">
+          <div class="rvti-dr-center">
+            <div class="co">${esc(co.drName)}</div>
+            <div class="rvti-company-meta">${esc(co.drAddressLine1)}</div>
+            <div class="rvti-company-meta">${esc(co.drAddressLine2)}</div>
+            <div class="rvti-company-meta">${esc(co.drContact)}</div>
+          </div>
+        </div>
+        <div style="min-width:140px;text-align:right">
+          <div style="font-size:14px;font-weight:700">Delivery Receipt</div>
+          <div class="rvti-dr-no">${esc(dr.dr_number || dr.id)}</div>
+        </div>
+      </div>
+
+      <div class="rvti-dr-meta">
+        <div class="rvti-kv" style="grid-template-columns:95px 1fr">
+          <span>Client Name:</span><span><strong>${esc(dr.client_name || dr.clientName || "")}</strong>${dr.client_city_address || dr.clientAddress ? `<br>${esc(dr.client_city_address || dr.clientAddress)}` : ""}</span>
+          <span style="margin-top:8px">Project Name:</span><span style="margin-top:8px">${esc(dr.project_name || dr.projectName || "")}</span>
+          <span>Address:</span><span>${esc(dr.address || "")}</span>
+        </div>
+        <div class="rvti-kv" style="grid-template-columns:70px 1fr">
+          <span>Date:</span><span>${esc(fmtSlashDate(dr.date))}</span>
+          <span>Project:</span><span>${esc(dr.project || "")}</span>
+          <span>Term:</span><span>${esc(dr.term || "")}</span>
+          <span>PO:</span><span>${esc(dr.po || dr.poNo || "")}</span>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:10%;text-align:center">Qty</th>
+            <th style="width:12%;text-align:center">UOM</th>
+            <th style="width:48%;text-align:center">Description</th>
+            <th style="width:13%;text-align:center">UNIT PRICE</th>
+            <th style="width:17%;text-align:center">TOTAL AMOUNT</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${lines
+            .map((l, idx) => {
+              const isLast = idx === lines.length - 1;
+              const noBorder = lines.length > 1 && !isLast ? "border-bottom:0;" : "border-bottom:1px solid #111;";
+              const desc = l.description || l.name || l.item_name || l.item_code || "";
+              const qty = Number(l.qty || 0);
+              const price = Number(l.unit_price != null ? l.unit_price : l.price || 0);
+              const tot = Number(l.total_amount != null ? l.total_amount : qty * price);
+              return `<tr>
+                <td class="ctr" style="${noBorder}padding-top:10px;padding-bottom:${isLast ? "50px" : "6px"}">${esc(qty)}</td>
+                <td class="ctr" style="${noBorder}padding-top:10px;padding-bottom:${isLast ? "50px" : "6px"}">${esc(String(l.uom || "PCS").toUpperCase())}</td>
+                <td class="ctr" style="${noBorder}padding-top:10px;padding-bottom:${isLast ? "50px" : "6px"}">${esc(desc)}${isLast ? '<div style="margin-top:16px">*** NOTHING FOLLOWS***</div>' : ""}</td>
+                <td class="num" style="${noBorder}padding-top:10px;padding-bottom:${isLast ? "50px" : "6px"}">${esc(moneyPlain(price))}</td>
+                <td class="num" style="${noBorder}padding-top:10px;padding-bottom:${isLast ? "50px" : "6px"}">${esc(moneyPlain(tot))}</td>
+              </tr>`;
+            })
+            .join("")}
+          <tr>
+            <td colspan="2" style="height:40px"><strong>Delivered by:</strong>${dr.delivered_by || dr.deliveredBy ? `<div style="margin-top:6px">${esc(dr.delivered_by || dr.deliveredBy)}</div>` : ""}</td>
+            <td colspan="3" style="height:40px"><strong>Received the above items in good conditions</strong>${dr.received_by || dr.receivedBy ? `<div style="margin-top:6px">${esc(dr.received_by || dr.receivedBy)}</div>` : ""}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  }
+
+  function openDrPreviewModal(dr) {
+    const html = buildDrPaperHtml(dr);
+    const id = dr.dr_number || dr.id;
+    openModal(
+      `Delivery Receipt — ${id}`,
+      `<div class="rvti-paper-scroll">${html}</div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="mDrClose">Close</button>
+        <button type="button" class="btn pri" id="mDrPrint">🖨 Save or Print</button>
+      </div>`,
+      (body) => {
+        $("#mDrClose", body).addEventListener("click", closeModal);
+        $("#mDrPrint", body).addEventListener("click", () => printHtml(id, html));
+      },
+      { wide: true }
+    );
+  }
+
+  async function openDrCreateModal(opts = {}) {
+    const [customers, itemsList, invoicesList] = await Promise.all([
+      opts.customersList ? Promise.resolve(opts.customersList) : listResource("RVTI Customer", ["name", "customer_name", "contact_person", "phone", "billing_address", "shipping_address"], "customer_name asc"),
+      opts.itemsList ? Promise.resolve(opts.itemsList) : callMethod("inventory_app.inventory_service.get_inventory_items").then((r) => r.items || []),
+      opts.invoicesList ? Promise.resolve(opts.invoicesList) : listResource("RVTI Sales Invoice", ["name", "customer", "posting_date", "total_amount", "status"]),
+    ]);
+
+    const inv = opts.prefillInvoice || null;
+    const invMeta = inv ? { ...unpackRemarksMeta(inv.remarks).meta, ...(readStore(STORE_SI_META, {})[inv.name] || {}) } : {};
+    const custForInv = inv ? customers.find((c) => c.name === inv.customer || c.customer_name === inv.customer) : null;
+
+    const existingDrs = readStore(STORE_DRS, []);
+    const yy = String(new Date().getFullYear()).slice(-2);
+    const prefix = `RVTI${yy}-`;
+    const nextNum = `${prefix}${String(existingDrs.filter((x) => String(x.id).startsWith(prefix)).length + 1).padStart(4, "0")}`;
+
+    const d = {
+      dr_number: nextNum,
+      invoiceId: inv ? inv.name : "",
+      date: todayStr(),
+      clientName: inv ? invMeta.soldTo?.companyName || inv.customer : "",
+      clientAddress: inv ? invMeta.deliverTo?.address || invMeta.soldTo?.address || custForInv?.billing_address || "" : "",
+      projectName: "",
+      address: inv ? invMeta.deliverTo?.address || custForInv?.shipping_address || "" : "",
+      project: "",
+      term: inv ? invMeta.terms || "30 DAYS" : "30 DAYS",
+      poNo: inv ? invMeta.poNo || "" : "",
+      deliveredBy: BOOT.userFullname || BOOT.currentUser || "",
+      receivedBy: inv ? invMeta.deliverTo?.contactPerson || invMeta.soldTo?.contactPerson || custForInv?.contact_person || "" : "",
+      lines: inv && inv.items && inv.items.length
+        ? inv.items.map((l) => {
+            const it = itemsList.find((x) => x.item_code === l.item) || {};
+            return {
+              item_code: l.item || "",
+              description: l.item_name || it.item_name || l.item || "",
+              uom: String(l.unit || it.unit || "PCS").toUpperCase(),
+              qty: Number(l.qty || 1),
+              unit_price: Number(l.rate || it.unit_price || 0),
+            };
+          })
+        : [
+            {
+              item_code: itemsList[0]?.item_code || "",
+              description: itemsList[0]?.item_name || "",
+              uom: String(itemsList[0]?.unit || "PCS").toUpperCase(),
+              qty: 1,
+              unit_price: Number(itemsList[0]?.unit_price || 0),
+            },
+          ],
+    };
+
+    openModal(
+      `Create Delivery Receipt (${nextNum})`,
+      `<div id="drFormHost"></div>`,
+      (body) => {
+        function applyInvoiceSelection(invName) {
+          d.invoiceId = invName;
+          const found = invoicesList.find((x) => x.name === invName);
+          if (!found) return;
+          getResource("RVTI Sales Invoice", found.name)
+            .then((fullInv) => {
+              const fm = { ...unpackRemarksMeta(fullInv.remarks).meta, ...(readStore(STORE_SI_META, {})[fullInv.name] || {}) };
+              const c = customers.find((x) => x.name === fullInv.customer || x.customer_name === fullInv.customer) || {};
+              d.clientName = fm.soldTo?.companyName || fullInv.customer || "";
+              d.clientAddress = fm.deliverTo?.address || fm.soldTo?.address || c.billing_address || "";
+              d.address = fm.deliverTo?.address || c.shipping_address || "";
+              d.term = fm.terms || "30 DAYS";
+              d.poNo = fm.poNo || "";
+              d.receivedBy = fm.deliverTo?.contactPerson || fm.soldTo?.contactPerson || c.contact_person || "";
+              if (fullInv.items && fullInv.items.length) {
+                d.lines = fullInv.items.map((l) => {
+                  const it = itemsList.find((x) => x.item_code === l.item) || {};
+                  return {
+                    item_code: l.item || "",
+                    description: l.item_name || it.item_name || l.item || "",
+                    uom: String(l.unit || it.unit || "PCS").toUpperCase(),
+                    qty: Number(l.qty || 1),
+                    unit_price: Number(l.rate || it.unit_price || 0),
+                  };
+                });
+              }
+              paint();
+            })
+            .catch(() => {});
+        }
+
+        function syncGrand() {
+          let tot = 0;
+          d.lines.forEach((l, i) => {
+            const lt = (Number(l.qty) || 0) * (Number(l.unit_price) || 0);
+            tot += lt;
+            const el = $(`[data-dr-ltot="${i}"]`, body);
+            if (el) el.textContent = money(lt);
+          });
+          const gt = $("#drGrandTotal", body);
+          if (gt) gt.textContent = money(tot);
+        }
+
+        function paint() {
+          const grand = d.lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unit_price) || 0), 0);
+          $("#drFormHost", body).innerHTML = `<form id="drForm" class="form">
+            <div class="field"><label>Link Sales Invoice (Optional)</label>
+              <select id="dr-inv">
+                <option value="">Standalone / Direct Project Delivery</option>
+                ${invoicesList.map((x) => `<option value="${esc(x.name)}" ${d.invoiceId === x.name ? "selected" : ""}>${esc(x.name)} — ${esc(x.customer)} (${money(x.total_amount)})</option>`).join("")}
+              </select>
+            </div>
+            <div class="field"><label>DR Number &amp; Date</label>
+              <div style="display:flex;gap:8px">
+                <input id="dr-num" class="mono" value="${esc(d.dr_number)}" required style="max-width:155px">
+                <input id="dr-date" type="date" value="${esc(d.date)}" required>
+              </div>
+            </div>
+            <div class="field"><label>Client Name *</label><input id="dr-client" list="drCustList" value="${esc(d.clientName)}" placeholder="e.g. ENGR. JONAS ALEJO or WELTANCHAUNG CORPORATION" required></div>
+            <div class="field"><label>Client City / Address</label><input id="dr-caddr" value="${esc(d.clientAddress)}" placeholder="e.g. QUEZON CITY"></div>
+            <div class="field"><label>Project</label><input id="dr-proj" value="${esc(d.project)}" placeholder="e.g. ILO-ILO RESIDENCES"></div>
+            <div class="field"><label>Term</label><input id="dr-term" value="${esc(d.term)}" placeholder="e.g. DEBIT MEMO / 30 DAYS"></div>
+            <div class="field"><label>PO #</label><input id="dr-po" value="${esc(d.poNo)}" placeholder="Customer PO #"></div>
+            <div class="field"><label>Project Name (Optional)</label><input id="dr-pname" value="${esc(d.projectName)}"></div>
+            <div class="field full"><label>Delivery Address (if separate)</label><input id="dr-addr" value="${esc(d.address)}"></div>
+            <div class="field"><label>Delivered By</label><input id="dr-delby" value="${esc(d.deliveredBy)}"></div>
+            <div class="field"><label>Received By (Optional)</label><input id="dr-recby" value="${esc(d.receivedBy)}"></div>
+            <datalist id="drCustList">${customers.map((c) => `<option value="${esc(c.customer_name)}">`).join("")}</datalist>
+            <div class="field full">
+              <label>Delivered Items</label>
+              <div class="tw" style="margin:0">
+                <table>
+                  <thead><tr><th>Catalog / Description</th><th class="num">Qty</th><th>UOM</th><th class="num">Unit Price</th><th class="num">Total</th><th></th></tr></thead>
+                  <tbody>
+                    ${d.lines
+                      .map(
+                        (l, i) => `<tr>
+                          <td>
+                            <select data-di="${i}" style="margin-bottom:4px">
+                              <option value="">Custom description...</option>
+                              ${itemsList.map((it) => `<option value="${esc(it.item_code)}" ${l.item_code === it.item_code ? "selected" : ""}>${esc(it.item_name)} (${esc(it.item_code)})</option>`).join("")}
+                            </select>
+                            <input data-ddesc="${i}" value="${esc(l.description)}" placeholder="Item description" required>
+                          </td>
+                          <td class="num"><input type="number" min="1" step="1" class="qty-input" data-dq="${i}" value="${l.qty}"></td>
+                          <td><input data-duom="${i}" value="${esc(l.uom)}" style="width:74px;text-transform:uppercase"></td>
+                          <td class="num"><input type="number" min="0" step="0.01" class="qty-input" data-dpr="${i}" value="${l.unit_price}"></td>
+                          <td class="num" data-dr-ltot="${i}">${money((Number(l.qty) || 0) * (Number(l.unit_price) || 0))}</td>
+                          <td>${d.lines.length > 1 ? `<button type="button" class="btn sm" data-drm="${i}">✕</button>` : ""}</td>
+                        </tr>`
+                      )
+                      .join("")}
+                    <tr><td colspan="4" class="num"><b>Total Amount</b></td><td class="num"><b id="drGrandTotal">${money(grand)}</b></td><td></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <button type="button" class="btn sm" id="btnAddDrLine" style="margin-top:8px;align-self:flex-start">+ Add Item</button>
+            </div>
+            <div class="modal-foot full" style="grid-column:1/-1">
+              <button type="button" class="btn" id="mDrCancel">Cancel</button>
+              <button type="submit" class="btn pri">Create Delivery Receipt</button>
+            </div>
+          </form>`;
+
+          $("#dr-inv", body).addEventListener("change", (e) => applyInvoiceSelection(e.target.value));
+          $("#dr-num", body).addEventListener("input", (e) => { d.dr_number = e.target.value; });
+          $("#dr-date", body).addEventListener("change", (e) => { d.date = e.target.value; });
+          $("#dr-client", body).addEventListener("change", (e) => {
+            d.clientName = e.target.value;
+            const c = customers.find((x) => String(x.customer_name || "").toLowerCase() === d.clientName.trim().toLowerCase());
+            if (c) {
+              d.clientAddress = d.clientAddress || c.billing_address || "";
+              d.address = d.address || c.shipping_address || c.billing_address || "";
+              d.receivedBy = d.receivedBy || c.contact_person || "";
+              paint();
+            }
+          });
+          $("#dr-client", body).addEventListener("input", (e) => { d.clientName = e.target.value; });
+          $("#dr-caddr", body).addEventListener("input", (e) => { d.clientAddress = e.target.value; });
+          $("#dr-proj", body).addEventListener("input", (e) => { d.project = e.target.value; });
+          $("#dr-term", body).addEventListener("input", (e) => { d.term = e.target.value; });
+          $("#dr-po", body).addEventListener("input", (e) => { d.poNo = e.target.value; });
+          $("#dr-pname", body).addEventListener("input", (e) => { d.projectName = e.target.value; });
+          $("#dr-addr", body).addEventListener("input", (e) => { d.address = e.target.value; });
+          $("#dr-delby", body).addEventListener("input", (e) => { d.deliveredBy = e.target.value; });
+          $("#dr-recby", body).addEventListener("input", (e) => { d.receivedBy = e.target.value; });
+
+          $$("[data-di]", body).forEach((s) =>
+            s.addEventListener("change", () => {
+              const l = d.lines[Number(s.dataset.di)];
+              l.item_code = s.value;
+              const it = itemsList.find((x) => x.item_code === s.value);
+              if (it) {
+                l.description = it.item_name;
+                l.uom = String(it.unit || "PCS").toUpperCase();
+                l.unit_price = Number(it.unit_price || 0);
+              }
+              paint();
+            })
+          );
+          $$("[data-ddesc]", body).forEach((inp) => inp.addEventListener("input", () => { d.lines[Number(inp.dataset.ddesc)].description = inp.value; }));
+          $$("[data-dq]", body).forEach((inp) => inp.addEventListener("input", () => { d.lines[Number(inp.dataset.dq)].qty = Number(inp.value) || 0; syncGrand(); }));
+          $$("[data-duom]", body).forEach((inp) => inp.addEventListener("input", () => { d.lines[Number(inp.dataset.duom)].uom = inp.value; }));
+          $$("[data-dpr]", body).forEach((inp) => inp.addEventListener("input", () => { d.lines[Number(inp.dataset.dpr)].unit_price = Number(inp.value) || 0; syncGrand(); }));
+          $$("[data-drm]", body).forEach((b) => b.addEventListener("click", () => { d.lines.splice(Number(b.dataset.drm), 1); paint(); }));
+          $("#btnAddDrLine", body).addEventListener("click", () => {
+            d.lines.push({ item_code: "", description: "", uom: "PCS", qty: 1, unit_price: 0 });
+            paint();
+          });
+          $("#mDrCancel", body).addEventListener("click", closeModal);
+
+          $("#drForm", body).addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              const res = await callMethod("inventory_app.inventory_service.create_delivery_receipt", {
+                dr_number: d.dr_number,
+                client_name: d.clientName,
+                client_city_address: d.clientAddress,
+                project_name: d.projectName,
+                address: d.address,
+                date: d.date,
+                project: d.project,
+                term: d.term,
+                po_number: d.poNo,
+                invoice_number: d.invoiceId || "",
+                delivered_by: d.deliveredBy,
+                received_by: d.receivedBy,
+                items: JSON.stringify(d.lines),
+              });
+              if (res.status === "error") {
+                toast(res.correction_prompt || res.message, "bad");
+                return;
+              }
+              const df = res.document_fields || {};
+              const saved = {
+                id: res.dr_number,
+                dr_number: res.dr_number,
+                invoiceId: d.invoiceId || "",
+                isoDate: d.date,
+                ...df,
+              };
+              const list = readStore(STORE_DRS, []);
+              list.unshift(saved);
+              writeStore(STORE_DRS, list);
+
+              if (d.invoiceId) {
+                const siStore = readStore(STORE_SI_META, {});
+                siStore[d.invoiceId] = { ...(siStore[d.invoiceId] || {}), drNo: saved.id };
+                writeStore(STORE_SI_META, siStore);
+              }
+
+              toast(res.message || `Delivery Receipt ${saved.id} created.`);
+              if (typeof opts.onCreated === "function") await opts.onCreated(saved);
+              openDrPreviewModal(saved);
+            } catch (err) {
+              toast(err.message, "bad");
+            }
+          });
+        }
+        paint();
+      },
+      { wide: true }
+    );
+  }
+
   /* ── VIEWS ─────────────────────────────────────────────────────── */
   const views = {};
 
@@ -380,6 +1287,7 @@
       listResource("RVTI Stock Entry", ["name", "entry_type", "posting_date", "total_qty", "status"]),
       listResource("RVTI AI Recommendation", ["name", "project_type", "status", "modified"]),
     ]);
+    const drs = readStore(STORE_DRS, []);
 
     const items = invRes.items || [];
     const totalUnits = items.reduce((s, i) => s + (Number(i.current_stock) || 0), 0);
@@ -392,6 +1300,7 @@
       ...pos.map((p) => ({ av: "PO", title: `${p.name} (${p.status})`, sub: p.supplier, date: p.order_date || "" })),
       ...grns.map((g) => ({ av: "GR", title: `${g.name} (${g.status})`, sub: `For ${g.purchase_order}`, date: g.received_date || "" })),
       ...invoices.map((i) => ({ av: "SI", title: `${i.name} — ${money(i.total_amount)}`, sub: i.customer, date: i.posting_date || "" })),
+      ...drs.map((d) => ({ av: "DR", title: `${d.id} — ${money(d.total_amount)}`, sub: d.client_name || d.project || "Delivery Receipt", date: d.isoDate || "" })),
       ...stockEntries.map((s) => ({ av: "SE", title: `${s.name} (${s.entry_type})`, sub: `${fmtNum(s.total_qty)} units`, date: s.posting_date || "" })),
       ...recs.map((r) => ({ av: "AI", title: `${r.name} — ${r.project_type}`, sub: `AI Status: ${r.status}`, date: String(r.modified || "").slice(0, 10) })),
     ]
@@ -734,7 +1643,7 @@
     const [suppliers, pos, grns, invRes, warehouses] = await Promise.all([
       listResource("RVTI Supplier", ["name", "supplier_name", "contact_person", "email", "phone", "address", "payment_terms", "tax_id"], "supplier_name asc"),
       listResource("RVTI Purchase Order", ["name", "supplier", "order_date", "status", "total_amount", "warehouse"]),
-      listResource("RVTI Goods Received Note", ["name", "purchase_order", "supplier", "received_date", "status", "has_discrepancy"]),
+      listResource("RVTI Goods Received Note", ["name", "purchase_order", "supplier", "received_date", "delivery_note_no", "status", "has_discrepancy"]),
       callMethod("inventory_app.inventory_service.get_inventory_items"),
       listResource("RVTI Warehouse", ["name", "warehouse_name"]),
     ]);
@@ -745,17 +1654,19 @@
     function render() {
       const supObj = suppliers.find((s) => s.name === selectedSup) || suppliers[0];
       const supPOs = supObj ? pos.filter((p) => p.supplier === supObj.name) : [];
+      const grnMetaStore = readStore(STORE_GRN_META, {});
 
       main.innerHTML = `
         <div class="ph">
           <div>
             <h1>Suppliers &amp; Procurement</h1>
-            <p>Manage RVTI vendors, create Purchase Orders with AI duplicate checks, and acknowledge GRNs.</p>
+            <p>Manage RVTI vendors, create Purchase Orders with AI duplicate checks, and print 18-column Summary GRNs.</p>
           </div>
           <div class="row">
             <button type="button" class="btn" id="btnNewSup">+ Add Supplier</button>
             <button type="button" class="btn pri" id="btnNewPO">+ New Purchase Order</button>
             <button type="button" class="btn" id="btnNewGRN">+ Acknowledge GRN</button>
+            <button type="button" class="btn" id="btnSumGRN" ${grns.length ? "" : "disabled"}>📄 Summary GRN Sheet</button>
           </div>
         </div>
 
@@ -865,25 +1776,39 @@
         body.innerHTML = `
           <div class="tw">
             <table>
-              <thead><tr><th data-sort>GRN #</th><th data-sort>Purchase Order</th><th data-sort>Supplier</th><th data-sort>Received Date</th><th data-sort>Status</th><th>Discrepancy</th></tr></thead>
+              <thead><tr><th data-sort>GRN NO</th><th data-sort>P.O NO.</th><th data-sort>Supplier</th><th data-sort>Delivery Date</th><th>S.I. / D.R. No.</th><th data-sort>Status</th><th>Discrepancy</th><th>Action</th></tr></thead>
               <tbody>
                 ${grns.length
                   ? grns
-                      .map(
-                        (g) => `<tr>
-                          <td class="mono t">${esc(g.name)}</td>
-                          <td class="mono">${esc(g.purchase_order)}</td>
+                      .map((g) => {
+                        const gm = grnMetaStore[g.name] || {};
+                        const siDr = `${gm.siNo || "N/A"} / ${gm.drNo || g.delivery_note_no || "N/A"}`;
+                        return `<tr>
+                          <td class="mono t">${esc(stripDocPrefix(g.name, "GRN-"))}</td>
+                          <td class="mono">${esc(stripDocPrefix(g.purchase_order, "PO-"))}</td>
                           <td>${esc(g.supplier)}</td>
-                          <td>${esc(g.received_date)}</td>
+                          <td>${esc(fmtLongDate(gm.deliveryDate || g.received_date))}</td>
+                          <td class="mono">${esc(siDr)}</td>
                           <td>${statusPill(g.status)}</td>
                           <td>${g.has_discrepancy ? `<span class="pill p-warn">Flagged</span>` : `<span class="pill p-good">Clean</span>`}</td>
-                        </tr>`
-                      )
+                          <td><button type="button" class="btn sm pri" data-open-grn="${esc(g.name)}">Open PDF</button></td>
+                        </tr>`;
+                      })
                       .join("")
-                  : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No GRNs recorded yet.</td></tr>`}
+                  : `<tr><td colspan="8" style="text-align:center;color:var(--muted)">No GRNs recorded yet.</td></tr>`}
               </tbody>
             </table>
           </div>`;
+
+        $$("[data-open-grn]", body).forEach((b) =>
+          b.addEventListener("click", () =>
+            openGrnPreviewModal(b.dataset.openGrn, {
+              itemsList: items,
+              suppliersList: suppliers,
+              onUpdated: () => views.suppliers(main),
+            })
+          )
+        );
       }
 
       $$("[data-tab]", main).forEach((t) =>
@@ -895,6 +1820,7 @@
       $("#btnNewSup", main)?.addEventListener("click", openSupplierModal);
       $("#btnNewPO", main)?.addEventListener("click", openPOModal);
       $("#btnNewGRN", main)?.addEventListener("click", openGRNModal);
+      $("#btnSumGRN", main)?.addEventListener("click", () => openSummaryGrnModal(grns, items, suppliers));
       bindSortableTables(main);
     }
 
@@ -1050,7 +1976,7 @@
       }
       let grnLines = [];
       openModal(
-        "Acknowledge Goods Received Note (GRN)",
+        "Acknowledge Goods Received Note (Official RVTI GRN)",
         `<form id="grnForm" class="form">
           <div class="field"><label>Issued Purchase Order *</label>
             <select name="purchase_order" id="grnPOSelect" required>
@@ -1062,29 +1988,72 @@
               ${warehouses.map((w) => `<option value="${esc(w.name)}">${esc(w.warehouse_name || w.name)}</option>`).join("")}
             </select>
           </div>
+          <div class="field"><label>Delivery Date *</label><input type="date" name="delivery_date" value="${todayStr()}" required></div>
+          <div class="field"><label>S.I. No. (Supplier Invoice #)</label><input type="text" name="si_number" placeholder="e.g. 9620 or N/A"></div>
+          <div class="field"><label>D.R. No. (Supplier Delivery Receipt #)</label><input type="text" name="dr_number" placeholder="e.g. 44609 or N/A"></div>
+          <div class="field"><label>Remarks</label><input type="text" name="remarks" placeholder="Delivery condition / notes"></div>
           <div class="field full" id="grnLinesWrap"><p style="color:var(--muted)">Loading PO items...</p></div>
+          <details class="rvti-details full" style="grid-column:1/-1">
+            <summary>Optional Check Payment Details (for Summary GRN Sheet)</summary>
+            <div class="form" style="margin-top:10px">
+              <div class="field"><label>Check No.</label><input type="text" name="check_no" placeholder="Optional"></div>
+              <div class="field"><label>Check Releasing Date</label><input type="date" name="check_releasing_date"></div>
+              <div class="field"><label>Date of Check</label><input type="date" name="date_of_check"></div>
+            </div>
+          </details>
           <div class="modal-foot full" style="grid-column:1/-1">
             <button type="button" class="btn" id="mCancel">Cancel</button>
-            <button type="submit" class="btn good">Acknowledge &amp; Update Stock</button>
+            <button type="submit" class="btn good">Acknowledge &amp; Preview 18-Col GRN</button>
           </div>
         </form>`,
         (body) => {
+          function syncGrnTotals() {
+            grnLines.forEach((r, i) => {
+              const acc = Number($(`[data-gr="${i}"]`, body)?.value || 0);
+              const cost = Number($(`[data-gc="${i}"]`, body)?.value || 0);
+              const remEl = $(`[data-grem="${i}"]`, body);
+              const totEl = $(`[data-gtot="${i}"]`, body);
+              if (totEl) totEl.textContent = moneyPlain(acc * cost);
+              if (remEl) remEl.textContent = Math.max(0, (r.ordered_qty || 0) - ((r.previously_received || 0) + acc));
+            });
+          }
+
           async function loadPOItems(poName) {
             try {
-              grnLines = await callMethod(
-                "inventory_app.rvti_inventory_app.doctype.rvti_goods_received_note.rvti_goods_received_note.get_po_items",
-                { purchase_order: poName }
-              );
+              const [rows, poDoc] = await Promise.all([
+                callMethod("inventory_app.rvti_inventory_app.doctype.rvti_goods_received_note.rvti_goods_received_note.get_po_items", { purchase_order: poName }),
+                getResource("RVTI Purchase Order", poName).catch(() => ({ items: [] })),
+              ]);
+              grnLines = (rows || []).map((r) => {
+                const poLine = (poDoc.items || []).find((p) => p.name === r.po_item || p.item === r.item) || {};
+                const catItem = items.find((x) => x.item_code === r.item) || {};
+                const unitCost = Number(poLine.rate || catItem.moving_avg_cost || catItem.standard_cost || 0);
+                return {
+                  ...r,
+                  unitCost,
+                  supplierDesc: String(r.item_name || r.item || "").toUpperCase(),
+                };
+              });
               $("#grnLinesWrap", body).innerHTML = grnLines.length
-                ? `<div class="tw"><table><thead><tr><th>Item</th><th class="num">Expected</th><th class="num">Received</th><th class="num">Rejected</th></tr></thead>
+                ? `<div class="tw" style="margin:0"><table><thead><tr><th>Description (Buyer &amp; Supplier)</th><th>UOM</th><th class="num">Total Purch.</th><th class="num">Expected</th><th class="num">Received</th><th class="num">Rejected</th><th class="num">Unit Cost</th><th class="num">Total</th><th class="num">Rem. Bal.</th></tr></thead>
                     <tbody>${grnLines
-                      .map(
-                        (r, i) => `<tr><td>${esc(r.item_name || r.item)}</td><td class="num">${r.ordered_qty - r.previously_received}</td>
+                      .map((r, i) => {
+                        const expected = (r.ordered_qty || 0) - (r.previously_received || 0);
+                        return `<tr>
+                          <td><b>${esc(r.item_name || r.item)}</b><br><input type="text" data-gs="${i}" value="${esc(r.supplierDesc)}" placeholder="Description (Supplier)" style="margin-top:4px;font-size:11.5px;padding:4px 8px"></td>
+                          <td>${esc(String(r.unit || "PCS").toUpperCase())}</td>
+                          <td class="num">${fmtNum(r.ordered_qty)}</td>
+                          <td class="num">${fmtNum(expected)}</td>
                           <td class="num"><input type="number" min="0" step="1" class="qty-input" data-gr="${i}" value="${r.received_qty}"></td>
-                          <td class="num"><input type="number" min="0" step="1" class="qty-input" data-gj="${i}" value="0"></td></tr>`
-                      )
+                          <td class="num"><input type="number" min="0" step="1" class="qty-input" data-gj="${i}" value="0"></td>
+                          <td class="num"><input type="number" min="0" step="0.01" class="qty-input" data-gc="${i}" value="${r.unitCost}"></td>
+                          <td class="num" data-gtot="${i}">${moneyPlain(r.received_qty * r.unitCost)}</td>
+                          <td class="num" data-grem="${i}">${Math.max(0, (r.ordered_qty || 0) - ((r.previously_received || 0) + (r.received_qty || 0)))}</td>
+                        </tr>`;
+                      })
                       .join("")}</tbody></table></div>`
                 : `<p style="color:var(--muted)">All items on this PO are already received.</p>`;
+              $$("[data-gr], [data-gc]", body).forEach((inp) => inp.addEventListener("input", syncGrnTotals));
             } catch (err) {
               toast(err.message, "bad");
             }
@@ -1097,17 +2066,24 @@
             e.preventDefault();
             if (!grnLines.length) return;
             const fd = new FormData(e.target);
+            const linesMeta = {};
             grnLines.forEach((r, i) => {
               r.received_qty = Number($(`[data-gr="${i}"]`, body)?.value || 0);
               r.rejected_qty = Number($(`[data-gj="${i}"]`, body)?.value || 0);
               r.condition = r.rejected_qty > 0 ? "Damaged" : "Good";
+              const supplierDesc = $(`[data-gs="${i}"]`, body)?.value?.trim() || r.supplierDesc;
+              const unitCost = Number($(`[data-gc="${i}"]`, body)?.value || r.unitCost || 0);
+              linesMeta[r.item] = { supplierDesc, unitCost };
             });
             try {
+              const delivDate = fd.get("delivery_date") || todayStr();
+              const drNo = String(fd.get("dr_number") || "").trim();
               const doc = await createResource("RVTI Goods Received Note", {
                 naming_series: "RVTI-GRN-.YYYY.-.####",
                 purchase_order: fd.get("purchase_order"),
                 warehouse: fd.get("warehouse"),
-                received_date: todayStr(),
+                received_date: delivDate,
+                delivery_note_no: drNo,
                 status: "Draft",
                 items: grnLines,
               });
@@ -1115,28 +2091,43 @@
               await updateResource("RVTI Goods Received Note", doc.name, {
                 status: "Acknowledged",
                 resolution: doc.has_discrepancy ? "Confirm Accepted Quantities" : "",
-                discrepancy_note: doc.has_discrepancy ? "Verified on delivery intake." : "",
+                discrepancy_note: doc.has_discrepancy ? fd.get("remarks") || "Verified on delivery intake." : fd.get("remarks") || "",
               });
+
+              const store = readStore(STORE_GRN_META, {});
+              store[doc.name] = {
+                deliveryDate: delivDate,
+                siNo: String(fd.get("si_number") || "").trim(),
+                drNo,
+                checkReleasingDate: String(fd.get("check_releasing_date") || ""),
+                checkNo: String(fd.get("check_no") || "").trim(),
+                dateOfCheck: String(fd.get("date_of_check") || ""),
+                remarks: String(fd.get("remarks") || "").trim(),
+                linesMeta,
+              };
+              writeStore(STORE_GRN_META, store);
+
               toast(`GRN ${doc.name} acknowledged and inventory updated!`);
-              closeModal();
               activeTab = "grns";
-              views.suppliers(main);
+              await views.suppliers(main);
+              openGrnPreviewModal(doc.name, { itemsList: items, suppliersList: suppliers, onUpdated: () => views.suppliers(main) });
             } catch (err) {
               toast(err.message, "bad");
             }
           });
-        }
+        },
+        { wide: true }
       );
     }
 
     render();
   };
 
-  /* 4. CUSTOMERS & SALES INVOICES */
+  /* 4. CUSTOMERS, SALES INVOICES & DELIVERY RECEIPTS */
   views.customers = async function (main) {
     const [customers, invoices, invRes] = await Promise.all([
       listResource("RVTI Customer", ["name", "customer_name", "contact_person", "email", "phone", "billing_address", "shipping_address", "notes"], "customer_name asc"),
-      listResource("RVTI Sales Invoice", ["name", "customer", "posting_date", "status", "total_amount", "stock_deducted"]),
+      listResource("RVTI Sales Invoice", ["name", "customer", "posting_date", "status", "total_amount", "stock_deducted", "remarks"]),
       callMethod("inventory_app.inventory_service.get_inventory_items"),
     ]);
     const items = invRes.items || [];
@@ -1144,14 +2135,18 @@
 
     function render() {
       const q = ($("#globalSearch")?.value || "").toLowerCase().trim();
+      const drs = readStore(STORE_DRS, []);
+      const siMetaStore = readStore(STORE_SI_META, {});
+
       main.innerHTML = `
         <div class="ph">
           <div>
             <h1>Customers &amp; Sales</h1>
-            <p>Manage RVTI customer profiles and issue stock-checked Sales Invoices.</p>
+            <p>Manage RVTI clients, issue 12% VAT Sales Invoices, and generate official Delivery Receipts.</p>
           </div>
           <div class="row">
             <button type="button" class="btn" id="btnNewCust">+ Add Customer</button>
+            <button type="button" class="btn" id="btnNewDR">📦 Create Delivery Receipt</button>
             <button type="button" class="btn pri" id="btnNewInv">+ New Sales Invoice</button>
           </div>
         </div>
@@ -1159,6 +2154,7 @@
         <div class="card">
           <div class="tabs" role="tablist">
             <button type="button" role="tab" data-ctab="invoices" aria-selected="${activeTab === "invoices"}">Sales Invoices (${invoices.length})</button>
+            <button type="button" role="tab" data-ctab="drs" aria-selected="${activeTab === "drs"}">Delivery Receipts (${drs.length})</button>
             <button type="button" role="tab" data-ctab="customers" aria-selected="${activeTab === "customers"}">Customer Directory (${customers.length})</button>
           </div>
           <div id="custTabBody"></div>
@@ -1171,29 +2167,63 @@
         body.innerHTML = `
           <div class="tw">
             <table>
-              <thead><tr><th data-sort>Invoice #</th><th data-sort>Customer</th><th data-sort>Date</th><th data-sort>Status</th><th data-sort class="num">Total</th><th>Actions</th></tr></thead>
+              <thead><tr><th data-sort>Invoice #</th><th data-sort>Customer</th><th data-sort>Date</th><th data-sort>D.R. #</th><th data-sort>Status</th><th data-sort class="num">Total Due</th><th>Actions</th></tr></thead>
               <tbody>
                 ${list.length
                   ? list
-                      .map(
-                        (inv) => `<tr>
-                          <td class="mono t">${esc(inv.name)}</td>
+                      .map((inv) => {
+                        const rMeta = unpackRemarksMeta(inv.remarks).meta;
+                        const sMeta = siMetaStore[inv.name] || {};
+                        const drNo = sMeta.drNo || rMeta.drNo || "-";
+                        return `<tr>
+                          <td class="mono t">${esc(stripDocPrefix(inv.name, "INV-"))}</td>
                           <td>${esc(inv.customer)}</td>
-                          <td>${esc(inv.posting_date)}</td>
+                          <td>${esc(fmtSlashDate(inv.posting_date))}</td>
+                          <td class="mono">${esc(drNo)}</td>
                           <td>${statusPill(inv.status)}</td>
                           <td class="num" data-v="${inv.total_amount || 0}">${money(inv.total_amount)}</td>
                           <td>
-                            ${inv.status === "Draft" ? `<button type="button" class="btn sm pri" data-issue-inv="${esc(inv.name)}">Issue Invoice</button>` : ""}
+                            <button type="button" class="btn sm pri" data-open-inv="${esc(inv.name)}">Open PDF</button>
+                            <button type="button" class="btn sm" data-dr-inv="${esc(inv.name)}">Create DR</button>
+                            ${inv.status === "Draft" ? `<button type="button" class="btn sm good" data-issue-inv="${esc(inv.name)}">Issue</button>` : ""}
                             ${inv.status === "Issued" ? `<button type="button" class="btn sm" data-cancel-inv="${esc(inv.name)}">Cancel</button>` : ""}
                           </td>
-                        </tr>`
-                      )
+                        </tr>`;
+                      })
                       .join("")
-                  : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No sales invoices recorded yet.</td></tr>`}
+                  : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No sales invoices recorded yet.</td></tr>`}
               </tbody>
             </table>
           </div>`;
 
+        $$("[data-open-inv]", body).forEach((b) =>
+          b.addEventListener("click", () =>
+            openInvoicePreviewModal(b.dataset.openInv, {
+              customersList: customers,
+              itemsList: items,
+              invoicesList: invoices,
+              onDrCreated: () => {
+                activeTab = "drs";
+                views.customers(main);
+              },
+            })
+          )
+        );
+        $$("[data-dr-inv]", body).forEach((b) =>
+          b.addEventListener("click", async () => {
+            const fullInv = await getResource("RVTI Sales Invoice", b.dataset.drInv).catch(() => invoices.find((x) => x.name === b.dataset.drInv));
+            openDrCreateModal({
+              prefillInvoice: fullInv,
+              customersList: customers,
+              itemsList: items,
+              invoicesList: invoices,
+              onCreated: () => {
+                activeTab = "drs";
+                views.customers(main);
+              },
+            });
+          })
+        );
         $$("[data-issue-inv]", body).forEach((b) =>
           b.addEventListener("click", async () => {
             try {
@@ -1214,6 +2244,38 @@
             } catch (err) {
               toast(err.message, "bad");
             }
+          })
+        );
+      } else if (activeTab === "drs") {
+        const list = drs.filter((r) => !q || `${r.id} ${r.client_name || ""} ${r.project || ""}`.toLowerCase().includes(q));
+        body.innerHTML = `
+          <div class="tw">
+            <table>
+              <thead><tr><th data-sort>DR No.</th><th data-sort>Date</th><th data-sort>Client Name</th><th data-sort>Project</th><th data-sort>Term</th><th data-sort class="num">Total Amount</th><th>Action</th></tr></thead>
+              <tbody>
+                ${list.length
+                  ? list
+                      .map(
+                        (r) => `<tr>
+                          <td class="mono t">${esc(r.dr_number || r.id)}</td>
+                          <td>${esc(r.date || fmtSlashDate(r.isoDate))}</td>
+                          <td>${esc(r.client_name || r.clientName)}</td>
+                          <td>${esc(r.project || r.project_name || "-")}</td>
+                          <td>${esc(r.term || "-")}</td>
+                          <td class="num" data-v="${r.total_amount || 0}">${money(r.total_amount)}</td>
+                          <td><button type="button" class="btn sm pri" data-open-dr="${esc(r.id)}">Open PDF</button></td>
+                        </tr>`
+                      )
+                      .join("")
+                  : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No Delivery Receipts yet. Click "📦 Create Delivery Receipt" to issue one.</td></tr>`}
+              </tbody>
+            </table>
+          </div>`;
+
+        $$("[data-open-dr]", body).forEach((b) =>
+          b.addEventListener("click", () => {
+            const dr = drs.find((x) => x.id === b.dataset.openDr);
+            if (dr) openDrPreviewModal(dr);
           })
         );
       } else {
@@ -1248,6 +2310,17 @@
         })
       );
       $("#btnNewCust", main)?.addEventListener("click", openCustomerModal);
+      $("#btnNewDR", main)?.addEventListener("click", () =>
+        openDrCreateModal({
+          customersList: customers,
+          itemsList: items,
+          invoicesList: invoices,
+          onCreated: () => {
+            activeTab = "drs";
+            views.customers(main);
+          },
+        })
+      );
       $("#btnNewInv", main)?.addEventListener("click", openInvoiceModal);
       bindSortableTables(main);
     }
@@ -1286,26 +2359,111 @@
     }
 
     function openInvoiceModal() {
+      const c0 = customers[0] || {};
+      const actor = BOOT.userFullname || BOOT.currentUser || "";
+      const state = {
+        customer: c0.name || "",
+        posting_date: todayStr(),
+        soldTo: {
+          companyName: c0.customer_name || c0.name || "",
+          address: c0.billing_address || "",
+          contactPerson: c0.contact_person || "",
+          contactNo: c0.phone || "",
+        },
+        deliverTo: {
+          address: c0.shipping_address || c0.billing_address || "",
+          contactPerson: c0.contact_person || "",
+          contactNo: c0.phone || "",
+        },
+        poNo: "",
+        drNo: "",
+        terms: "30 DAYS",
+        salesPerson: actor,
+        taxType: "VATable",
+        preparedBy: actor,
+        checkedBy: "",
+        approvedBy: "",
+      };
       const lines = [{ item: items[0]?.item_code || "", qty: 1, rate: items[0]?.unit_price || 0 }];
+
       openModal(
-        "Generate Sales Invoice",
+        "Generate Sales Invoice (Official RVTI Format)",
         `<form id="invForm" class="form">
-          <div class="field full"><label>Customer *</label>
-            <select name="customer" required>
-              ${customers.map((c) => `<option value="${esc(c.name)}">${esc(c.customer_name)}</option>`).join("")}
+          <div class="field"><label>Customer (Master Record) *</label>
+            <select name="customer" id="siCustSelect" required>
+              ${customers.map((c) => `<option value="${esc(c.name)}" ${state.customer === c.name ? "selected" : ""}>${esc(c.customer_name)}</option>`).join("")}
             </select>
           </div>
+          <div class="field"><label>Invoice Date *</label><input type="date" id="siDate" value="${esc(state.posting_date)}" required></div>
+
+          <div class="field"><label>Sold To — Company Name</label><input id="siSoldCo" value="${esc(state.soldTo.companyName)}"></div>
+          <div class="field"><label>Sold To — Address</label><input id="siSoldAddr" value="${esc(state.soldTo.address)}"></div>
+          <div class="field"><label>Sold To — Contact Person</label><input id="siSoldCp" value="${esc(state.soldTo.contactPerson)}"></div>
+          <div class="field"><label>Sold To — Contact Number</label><input id="siSoldPh" value="${esc(state.soldTo.contactNo)}"></div>
+
+          <div class="field"><label>Deliver To — Address</label><input id="siDelAddr" value="${esc(state.deliverTo.address)}"></div>
+          <div class="field"><label>Deliver To — Contact &amp; Phone</label>
+            <div style="display:flex;gap:8px">
+              <input id="siDelCp" value="${esc(state.deliverTo.contactPerson)}" placeholder="Contact Person">
+              <input id="siDelPh" value="${esc(state.deliverTo.contactNo)}" placeholder="Contact Number">
+            </div>
+          </div>
+
+          <div class="field"><label>P.O. # &amp; D.R. #</label>
+            <div style="display:flex;gap:8px">
+              <input id="siPoNo" value="${esc(state.poNo)}" placeholder="P.O. # (e.g. 25-0263)">
+              <input id="siDrNo" value="${esc(state.drNo)}" placeholder="D.R. # (Optional)">
+            </div>
+          </div>
+          <div class="field"><label>Terms &amp; Sales Person</label>
+            <div style="display:flex;gap:8px">
+              <input id="siTerms" value="${esc(state.terms)}" placeholder="30 DAYS" style="max-width:130px">
+              <input id="siSalesPerson" value="${esc(state.salesPerson)}" placeholder="Sales Person">
+            </div>
+          </div>
+
           <div class="field full">
             <label>Invoice Items (Checked Against Live Stock)</label>
             <div id="invLinesBox"></div>
             <button type="button" class="btn sm" id="btnAddInvLine" style="margin-top:8px;align-self:flex-start">+ Add Item</button>
           </div>
+
+          <div class="field"><label>Tax Classification</label>
+            <select id="siTaxType">
+              <option value="VATable" selected>VATable Sales (12% VAT Inclusive)</option>
+              <option value="VAT Exempt">VAT Exempt Sales</option>
+              <option value="Zero Rated">Zero Rated Sales</option>
+            </select>
+            <span class="hint" id="siTaxPreview"></span>
+          </div>
+          <div class="field"><label>Signatories (Prepared / Checked / Approved)</label>
+            <div style="display:flex;gap:8px">
+              <input id="siPrep" value="${esc(state.preparedBy)}" placeholder="Prepared by">
+              <input id="siChk" value="${esc(state.checkedBy)}" placeholder="Checked by">
+              <input id="siApp" value="${esc(state.approvedBy)}" placeholder="Approved by">
+            </div>
+          </div>
+
           <div class="modal-foot full" style="grid-column:1/-1">
             <button type="button" class="btn" id="mCancel">Cancel</button>
-            <button type="submit" class="btn pri">Save &amp; Issue Invoice</button>
+            <button type="submit" class="btn pri">Save, Issue &amp; Preview Invoice</button>
           </div>
         </form>`,
         (body) => {
+          function syncTaxHint() {
+            const total = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.rate) || 0), 0);
+            const taxType = $("#siTaxType", body).value;
+            const hint = $("#siTaxPreview", body);
+            if (!hint) return;
+            if (taxType === "VATable") {
+              const vatable = Math.round((total / 1.12) * 100) / 100;
+              const vat = Math.round((total - vatable) * 100) / 100;
+              hint.textContent = `Total Due: ${money(total)} | VATable: ${money(vatable)} | VAT (12%): ${money(vat)}`;
+            } else {
+              hint.textContent = `${taxType}: ${money(total)}`;
+            }
+          }
+
           function paintLines() {
             $("#invLinesBox", body).innerHTML = lines
               .map((l, i) => {
@@ -1316,8 +2474,8 @@
                   <select data-ii="${i}" style="flex:2;min-width:200px">
                     ${items.map((x) => `<option value="${esc(x.item_code)}" ${l.item === x.item_code ? "selected" : ""}>${esc(x.item_name)} (Avail: ${fmtNum(x.current_stock)} ${esc(x.unit)})</option>`).join("")}
                   </select>
-                  <input type="number" min="1" step="1" data-iq="${i}" value="${l.qty}" class="qty-input">
-                  <input type="number" min="0" step="0.01" data-ir="${i}" value="${l.rate}" class="qty-input">
+                  <input type="number" min="1" step="1" data-iq="${i}" value="${l.qty}" class="qty-input" title="Qty">
+                  <input type="number" min="0" step="0.01" data-ir="${i}" value="${l.rate}" class="qty-input" title="Rate">
                   ${over ? `<span class="pill p-bad">Max ${avail}</span>` : `<span class="pill p-good">OK</span>`}
                   ${lines.length > 1 ? `<button type="button" class="btn sm" data-irm="${i}">✕</button>` : ""}
                 </div>`;
@@ -1340,12 +2498,33 @@
               })
             );
             $$("[data-ir]", body).forEach((inp) =>
-              inp.addEventListener("input", () => { lines[Number(inp.dataset.ir)].rate = Number(inp.value) || 0; })
+              inp.addEventListener("input", () => {
+                lines[Number(inp.dataset.ir)].rate = Number(inp.value) || 0;
+                syncTaxHint();
+              })
             );
             $$("[data-irm]", body).forEach((b) =>
-              b.addEventListener("click", () => { lines.splice(Number(b.dataset.irm), 1); paintLines(); })
+              b.addEventListener("click", () => {
+                lines.splice(Number(b.dataset.irm), 1);
+                paintLines();
+              })
             );
+            syncTaxHint();
           }
+
+          $("#siCustSelect", body).addEventListener("change", (e) => {
+            const c = customers.find((x) => x.name === e.target.value);
+            if (!c) return;
+            $("#siSoldCo", body).value = c.customer_name || c.name || "";
+            $("#siSoldAddr", body).value = c.billing_address || "";
+            $("#siSoldCp", body).value = c.contact_person || "";
+            $("#siSoldPh", body).value = c.phone || "";
+            $("#siDelAddr", body).value = c.shipping_address || c.billing_address || "";
+            $("#siDelCp", body).value = c.contact_person || "";
+            $("#siDelPh", body).value = c.phone || "";
+          });
+          $("#siTaxType", body).addEventListener("change", syncTaxHint);
+
           paintLines();
           $("#btnAddInvLine", body).addEventListener("click", () => {
             lines.push({ item: items[0]?.item_code || "", qty: 1, rate: items[0]?.unit_price || 0 });
@@ -1354,25 +2533,74 @@
           $("#mCancel", body).addEventListener("click", closeModal);
           $("#invForm", body).addEventListener("submit", async (e) => {
             e.preventDefault();
-            const fd = new FormData(e.target);
+            const cust = $("#siCustSelect", body).value;
+            const total = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.rate) || 0), 0);
+            const taxType = $("#siTaxType", body).value;
+            let vatableSales = 0, vatExemptSales = 0, zeroRatedSales = 0, vatAmount = 0;
+            if (taxType === "VAT Exempt") vatExemptSales = total;
+            else if (taxType === "Zero Rated") zeroRatedSales = total;
+            else {
+              vatableSales = Math.round((total / 1.12) * 100) / 100;
+              vatAmount = Math.round((total - vatableSales) * 100) / 100;
+            }
+            const siMeta = {
+              soldTo: {
+                companyName: $("#siSoldCo", body).value.trim(),
+                address: $("#siSoldAddr", body).value.trim(),
+                contactPerson: $("#siSoldCp", body).value.trim(),
+                contactNo: $("#siSoldPh", body).value.trim(),
+              },
+              deliverTo: {
+                address: $("#siDelAddr", body).value.trim(),
+                contactPerson: $("#siDelCp", body).value.trim(),
+                contactNo: $("#siDelPh", body).value.trim(),
+              },
+              poNo: $("#siPoNo", body).value.trim(),
+              drNo: $("#siDrNo", body).value.trim(),
+              terms: $("#siTerms", body).value.trim() || "30 DAYS",
+              salesPerson: $("#siSalesPerson", body).value.trim(),
+              taxType,
+              vatableSales,
+              vatExemptSales,
+              zeroRatedSales,
+              vatAmount,
+              preparedBy: $("#siPrep", body).value.trim(),
+              checkedBy: $("#siChk", body).value.trim(),
+              approvedBy: $("#siApp", body).value.trim(),
+            };
             try {
               const doc = await createResource("RVTI Sales Invoice", {
                 naming_series: "RVTI-SI-.YYYY.-.####",
-                customer: fd.get("customer"),
-                posting_date: todayStr(),
+                customer: cust,
+                posting_date: $("#siDate", body).value || todayStr(),
                 status: "Draft",
+                remarks: packRemarksMeta("", siMeta),
                 items: lines.map((l) => ({ item: l.item, qty: l.qty, rate: l.rate })),
               });
               await updateResource("RVTI Sales Invoice", doc.name, { status: "Issued" });
+
+              const store = readStore(STORE_SI_META, {});
+              store[doc.name] = siMeta;
+              writeStore(STORE_SI_META, store);
+
               toast(`Invoice ${doc.name} issued & inventory deducted.`);
-              closeModal();
               activeTab = "invoices";
-              views.customers(main);
+              await views.customers(main);
+              openInvoicePreviewModal(doc.name, {
+                customersList: customers,
+                itemsList: items,
+                invoicesList: invoices,
+                onDrCreated: () => {
+                  activeTab = "drs";
+                  views.customers(main);
+                },
+              });
             } catch (err) {
               toast(err.message, "bad");
             }
           });
-        }
+        },
+        { wide: true }
       );
     }
 
@@ -1516,56 +2744,129 @@
 
   /* 6. DOCUMENTS HUB */
   views.documents = async function (main) {
-    const [pos, grns, invs, stockEntries, recs] = await Promise.all([
+    const [pos, grns, invs, stockEntries, recs, customers, suppliers, invRes] = await Promise.all([
       listResource("RVTI Purchase Order", ["name", "supplier", "order_date", "status", "total_amount"]),
       listResource("RVTI Goods Received Note", ["name", "purchase_order", "received_date", "status"]),
       listResource("RVTI Sales Invoice", ["name", "customer", "posting_date", "status", "total_amount"]),
       listResource("RVTI Stock Entry", ["name", "entry_type", "posting_date", "status", "total_value"]),
       listResource("RVTI AI Recommendation", ["name", "project_type", "status", "total_estimated_cost", "modified"]),
+      listResource("RVTI Customer", ["name", "customer_name", "contact_person", "phone", "billing_address", "shipping_address"]),
+      listResource("RVTI Supplier", ["name", "supplier_name"]),
+      callMethod("inventory_app.inventory_service.get_inventory_items"),
     ]);
-
-    const docs = [
-      ...pos.map((d) => ({ id: d.name, type: "Purchase Order", party: d.supplier, date: d.order_date, status: d.status, val: d.total_amount })),
-      ...grns.map((d) => ({ id: d.name, type: "Goods Received Note", party: d.purchase_order, date: d.received_date, status: d.status, val: null })),
-      ...invs.map((d) => ({ id: d.name, type: "Sales Invoice", party: d.customer, date: d.posting_date, status: d.status, val: d.total_amount })),
-      ...stockEntries.map((d) => ({ id: d.name, type: `Stock Entry (${d.entry_type})`, party: "-", date: d.posting_date, status: d.status, val: d.total_value })),
-      ...recs.map((d) => ({ id: d.name, type: "AI Material Plan", party: d.project_type, date: String(d.modified || "").slice(0, 10), status: d.status, val: d.total_estimated_cost })),
-    ].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const items = invRes.items || [];
+    let selectedKind = "All";
 
     function render() {
+      const drs = readStore(STORE_DRS, []);
+      const docs = [
+        ...pos.map((d) => ({ id: d.name, kind: "Purchase Orders", type: "Purchase Order", party: d.supplier, date: d.order_date, status: d.status, val: d.total_amount })),
+        ...grns.map((d) => ({ id: d.name, kind: "GRNs", type: "Goods Received Note", party: d.purchase_order, date: d.received_date, status: d.status, val: null })),
+        ...invs.map((d) => ({ id: d.name, kind: "Sales Invoices", type: "Sales Invoice", party: d.customer, date: d.posting_date, status: d.status, val: d.total_amount })),
+        ...drs.map((d) => ({ id: d.id, kind: "Delivery Receipts", type: "Delivery Receipt", party: d.client_name || d.project || "-", date: d.isoDate || d.date, status: "Issued", val: d.total_amount, drObj: d })),
+        ...stockEntries.map((d) => ({ id: d.name, kind: "Stock Entries", type: `Stock Entry (${d.entry_type})`, party: "-", date: d.posting_date, status: d.status, val: d.total_value })),
+        ...recs.map((d) => ({ id: d.name, kind: "AI Plans", type: "AI Material Plan", party: d.project_type, date: String(d.modified || "").slice(0, 10), status: d.status, val: d.total_estimated_cost })),
+      ].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+      const kinds = ["All", "GRNs", "Sales Invoices", "Delivery Receipts", "Purchase Orders", "Stock Entries", "AI Plans"];
       const q = ($("#globalSearch")?.value || "").toLowerCase().trim();
-      const filtered = docs.filter((d) => !q || `${d.id} ${d.type} ${d.party} ${d.status}`.toLowerCase().includes(q));
+      const filtered = docs.filter(
+        (d) =>
+          (selectedKind === "All" || d.kind === selectedKind) &&
+          (!q || `${d.id} ${d.type} ${d.party} ${d.status}`.toLowerCase().includes(q))
+      );
+
       main.innerHTML = `
         <div class="ph">
           <div>
-            <h1>Documents &amp; Audit Records</h1>
-            <p>Unified register across Purchase Orders, GRNs, Sales Invoices, Stock Entries, and AI Plans.</p>
+            <h1>Documents &amp; Official RVTI Forms</h1>
+            <p>Unified register across Purchase Orders, 18-Column GRNs, 12% VAT Sales Invoices, Delivery Receipts, Stock Entries, and AI Plans.</p>
+          </div>
+          <div class="row">
+            <button type="button" class="btn" id="btnDocSumGrn" ${grns.length ? "" : "disabled"}>📄 Summary GRN Sheet</button>
+            <button type="button" class="btn pri" id="btnDocNewDr">📦 Create Delivery Receipt</button>
           </div>
         </div>
         <div class="card">
+          <div class="toolbar">
+            <div class="chips">
+              ${kinds
+                .map((k) => {
+                  const cnt = k === "All" ? docs.length : docs.filter((d) => d.kind === k).length;
+                  return `<button type="button" class="chip" data-kind="${esc(k)}" aria-pressed="${selectedKind === k}">${esc(k)} <b>${cnt}</b></button>`;
+                })
+                .join("")}
+            </div>
+          </div>
           <div class="tw">
             <table>
-              <thead><tr><th data-sort>Document ID</th><th data-sort>Type</th><th data-sort>Reference / Party</th><th data-sort>Date</th><th data-sort>Status</th><th data-sort class="num">Value</th></tr></thead>
+              <thead><tr><th data-sort>Document ID</th><th data-sort>Type</th><th data-sort>Reference / Party</th><th data-sort>Date</th><th data-sort>Status</th><th data-sort class="num">Value</th><th>Action</th></tr></thead>
               <tbody>
                 ${filtered.length
                   ? filtered
-                      .map(
-                        (d) => `<tr>
+                      .map((d) => {
+                        let actionBtn = "";
+                        if (d.kind === "GRNs") actionBtn = `<button type="button" class="btn sm pri" data-doc-grn="${esc(d.id)}">Open PDF</button>`;
+                        else if (d.kind === "Sales Invoices") actionBtn = `<button type="button" class="btn sm pri" data-doc-si="${esc(d.id)}">Open PDF</button>`;
+                        else if (d.kind === "Delivery Receipts") actionBtn = `<button type="button" class="btn sm pri" data-doc-dr="${esc(d.id)}">Open PDF</button>`;
+                        return `<tr>
                           <td class="mono t">${esc(d.id)}</td>
                           <td>${esc(d.type)}</td>
                           <td>${esc(d.party)}</td>
                           <td>${esc(d.date || "-")}</td>
                           <td>${statusPill(d.status)}</td>
                           <td class="num">${d.val != null ? money(d.val) : "-"}</td>
-                        </tr>`
-                      )
+                          <td>${actionBtn}</td>
+                        </tr>`;
+                      })
                       .join("")
-                  : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No documents recorded yet.</td></tr>`}
+                  : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No documents recorded yet.</td></tr>`}
               </tbody>
             </table>
           </div>
         </div>
       `;
+
+      $$("[data-kind]", main).forEach((b) =>
+        b.addEventListener("click", () => {
+          selectedKind = b.dataset.kind;
+          render();
+        })
+      );
+      $("#btnDocSumGrn", main)?.addEventListener("click", () => openSummaryGrnModal(grns, items, suppliers));
+      $("#btnDocNewDr", main)?.addEventListener("click", () =>
+        openDrCreateModal({
+          customersList: customers,
+          itemsList: items,
+          invoicesList: invs,
+          onCreated: () => render(),
+        })
+      );
+      $$("[data-doc-grn]", main).forEach((b) =>
+        b.addEventListener("click", () =>
+          openGrnPreviewModal(b.dataset.docGrn, {
+            itemsList: items,
+            suppliersList: suppliers,
+            onUpdated: () => render(),
+          })
+        )
+      );
+      $$("[data-doc-si]", main).forEach((b) =>
+        b.addEventListener("click", () =>
+          openInvoicePreviewModal(b.dataset.docSi, {
+            customersList: customers,
+            itemsList: items,
+            invoicesList: invs,
+            onDrCreated: () => render(),
+          })
+        )
+      );
+      $$("[data-doc-dr]", main).forEach((b) =>
+        b.addEventListener("click", () => {
+          const dr = drs.find((x) => x.id === b.dataset.docDr);
+          if (dr) openDrPreviewModal(dr);
+        })
+      );
       bindSortableTables(main);
     }
     render();

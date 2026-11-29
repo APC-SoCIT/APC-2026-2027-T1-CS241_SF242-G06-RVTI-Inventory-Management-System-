@@ -106,16 +106,59 @@ dl.facts dt{font-size:12.5px;color:var(--muted)}dl.facts dd{margin:2px 0 0;font-
 .banner.good{background:var(--good-bg);border:1px solid color-mix(in srgb,var(--good) 30%,transparent);color:var(--good)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);z-index:50;display:grid;place-items:center;padding:20px;overflow-y:auto}
 .modal-backdrop[hidden]{display:none}
-.modal-box{width:100%;max-width:680px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.modal-box{width:100%;max-width:720px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.modal-box.wide{max-width:1120px}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .modal-head h2{margin:0;font-size:17px}
 .modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .toast-wrap{position:fixed;top:18px;right:18px;z-index:80;display:flex;flex-direction:column;gap:8px;max-width:360px}
 .toast{padding:11px 14px;border-radius:var(--r);background:var(--sb-bg);color:#fff;font-size:13.5px;font-weight:500;box-shadow:0 10px 25px rgba(0,0,0,.25);border-left:4px solid var(--accent)}
 .toast.good{border-left-color:var(--c4)}.toast.bad{border-left-color:#ef4444}.toast.warn{border-left-color:var(--c3)}
+/* official RVTI PDF template previews (GRN, Sales Invoice, Delivery Receipt) */
+.rvti-paper-scroll{overflow-x:auto;border-radius:calc(var(--r) - 2px);border:1px solid var(--line);background:#ffffff}
+.rvti-paper{background:#ffffff;color:#111111;padding:22px 24px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.35}
+.rvti-paper table{width:100%;border-collapse:collapse;color:#111111}
+.rvti-paper th,.rvti-paper td{color:#111111;background:transparent;text-transform:none;letter-spacing:normal;white-space:normal;font-size:11px;padding:5px 7px;border:1px solid #111111}
+.rvti-paper tbody tr:hover{background:transparent}
+.rvti-paper .num{text-align:right;font-variant-numeric:tabular-nums}
+.rvti-paper .ctr{text-align:center}
+.rvti-si-head,.rvti-dr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+.rvti-brand-block{display:flex;align-items:flex-start;gap:10px}
+.rvti-brand-logo{width:64px;height:auto;object-fit:contain;flex-shrink:0}
+.rvti-company-title{font-size:13px;font-weight:800;text-decoration:underline;color:#111111}
+.rvti-company-sub{font-size:10.5px;font-weight:700;color:#111111}
+.rvti-company-meta{font-size:10.5px;color:#111111}
+.rvti-si-title{font-size:20px;font-weight:800;font-style:italic;text-align:right;color:#111111}
+.rvti-si-no{font-size:15px;font-weight:700;color:#c00000;text-align:center;margin-top:4px}
+.rvti-party-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:12px}
+.rvti-bar{background:#0d0d0d;color:#ffffff;font-weight:700;font-size:11px;padding:2px 6px;margin-bottom:4px}
+.rvti-kv{display:grid;grid-template-columns:115px 1fr;gap:2px 6px;font-size:11px;color:#111111}
+.rvti-kv strong{font-weight:700}
+.rvti-dark-th th{background:#2b2b2b!important;color:#ffffff!important;font-weight:700;text-align:center;border:1px solid #111111;padding:5px 6px;text-transform:uppercase}
+.rvti-nothing{text-align:center;font-weight:600;letter-spacing:.2px}
+.rvti-si-footer{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;margin-top:12px;align-items:start}
+.rvti-sig-table td{width:50%;height:54px;vertical-align:top;font-size:10.5px}
+.rvti-sig-name{text-align:center;font-weight:600;margin-top:12px;font-size:11px}
+.rvti-tax-grid{width:100%;border-collapse:collapse}
+.rvti-tax-grid td{border:0!important;padding:2px 4px;font-size:11px}
+.rvti-tax-grid td.val{border-bottom:1px solid #111111!important;text-align:right;min-width:110px;font-variant-numeric:tabular-nums}
+.rvti-tax-grid tr.due td.lbl{font-weight:800;padding-top:8px;border-top:2px solid #111111!important}
+.rvti-tax-grid tr.due td.val{font-weight:800;padding-top:8px;border-top:2px solid #111111!important;border-bottom:3px double #111111!important}
+.rvti-payee{text-align:right;margin-top:18px;font-size:11px;font-style:italic;color:#111111}
+.rvti-payee strong{display:block;font-weight:800;font-style:italic}
+.rvti-dr-center{text-align:center;flex:1;color:#111111}
+.rvti-dr-center .co{font-size:17px;font-weight:800}
+.rvti-dr-no{font-size:15px;font-weight:800;margin-top:10px;text-align:right;color:#111111}
+.rvti-dr-meta{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin:12px 0}
+.rvti-grn-table{min-width:1220px}
+.rvti-grn-table th{font-size:9.5px;font-weight:700;text-align:center;border:1px solid #111111;padding:5px 4px}
+.rvti-grn-table th.red-hd{color:#dc2626!important}
+.rvti-grn-table td{font-size:10px;padding:5px 4px;border:1px solid #111111}
+details.rvti-details{margin-top:14px;border:1px solid var(--line);border-radius:calc(var(--r) - 2px);padding:10px 14px;background:var(--surface-2)}
+details.rvti-details summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--accent)}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){.app{grid-template-columns:1fr}.sb{position:fixed;inset:0 auto 0 0;width:270px;z-index:20;transform:translateX(-100%);transition:transform .2s}
-body.nav-open .sb{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}.burger{display:grid}.g2,.g21,.g12,.form,.split{grid-template-columns:1fr}.ct{padding:18px}.tb{padding:10px 16px}.tb .search{display:none}}
+body.nav-open .sb{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}.burger{display:grid}.g2,.g21,.g12,.form,.split,.rvti-party-grid,.rvti-si-footer,.rvti-dr-meta{grid-template-columns:1fr}.ct{padding:18px}.tb{padding:10px 16px}.tb .search{display:none}}
 @media (max-width:560px){.g4,.g3{grid-template-columns:1fr}.ph .row{flex-wrap:wrap}}
 @media print{.sb,.tb,.no-print{display:none!important}.app{display:block}.card{box-shadow:none;border-color:#ddd}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
