@@ -16,61 +16,76 @@ from datetime import timedelta
 LOOKBACK_DAYS = 14
 
 
-def check_duplicate_po_for_recommendation(recommendation_doc):
+def _collect_duplicate_matches(item_set, cutoff_date):
     """
-    Check if items in an AI recommendation overlap with recently created
-    purchase orders or stock entries of type 'Receipt'.
-
-    Args:
-        recommendation_doc: RVTI AI Recommendation document object.
-
-    Returns:
-        dict with:
-          - has_duplicates (bool)
-          - details (str): Human-readable warning text
-          - matches (list): List of matching recent entries
+    Scan both active/recent RVTI Purchase Orders and recent RVTI Stock Entries
+    (Receipt / Material Receipt) within the lookback window for overlapping items.
     """
-    if not recommendation_doc.items:
-        return {"has_duplicates": False, "details": "", "matches": []}
+    matches = []
 
-    # Collect item codes from the recommendation
-    rec_items = set()
-    for row in recommendation_doc.items:
-        item_code = row.item if isinstance(row.item, str) else getattr(row, "item", None)
-        if item_code:
-            rec_items.add(item_code)
+    # 1. Check recent RVTI Purchase Orders (Draft / Pending Approval / Issued / Completed)
+    try:
+        recent_pos = frappe.get_all(
+            "RVTI Purchase Order",
+            filters={
+                "status": ["in", ["Draft", "Pending Approval", "Issued", "Completed"]],
+                "order_date": [">=", cutoff_date],
+            },
+            fields=["name", "order_date", "supplier", "status"],
+        ) or []
+    except Exception:
+        recent_pos = []
 
-    if not rec_items:
-        return {"has_duplicates": False, "details": "", "matches": []}
+    for po in recent_pos:
+        try:
+            po_items = frappe.get_all(
+                "RVTI Purchase Order Item",
+                filters={"parent": po["name"]},
+                fields=["item", "item_name", "qty", "unit"],
+            ) or []
+        except Exception:
+            po_items = []
 
-    cutoff_date = frappe.utils.add_days(frappe.utils.today(), -LOOKBACK_DAYS)
+        overlapping = [pi for pi in po_items if pi.get("item") in item_set]
+        if overlapping:
+            matches.append({
+                "source_doctype": "RVTI Purchase Order",
+                "entry_name": po["name"],
+                "posting_date": str(po.get("order_date", "")),
+                "supplier": po.get("supplier", ""),
+                "status": po.get("status", ""),
+                "overlapping_items": [
+                    {
+                        "item": oi["item"],
+                        "item_name": oi.get("item_name", ""),
+                        "qty": oi.get("qty", 0),
+                        "unit": oi.get("unit", ""),
+                    }
+                    for oi in overlapping
+                ],
+            })
 
-    # Search recent stock entries of type 'Receipt' for overlapping items
+    # 2. Check recent stock entries of type 'Receipt' / 'Material Receipt'
     recent_entries = frappe.get_all(
         "RVTI Stock Entry",
         filters={
-            "entry_type": "Receipt",
+            "entry_type": ["in", ["Receipt", "Material Receipt"]],
             "posting_date": [">=", cutoff_date],
         },
         fields=["name", "posting_date", "supplier", "status"],
-    )
-
-    matches = []
+    ) or []
 
     for entry in recent_entries:
         entry_items = frappe.get_all(
             "RVTI Stock Entry Item",
             filters={"parent": entry["name"]},
             fields=["item", "item_name", "qty", "unit"],
-        )
+        ) or []
 
-        overlapping = []
-        for ei in entry_items:
-            if ei.get("item") in rec_items:
-                overlapping.append(ei)
-
+        overlapping = [ei for ei in entry_items if ei.get("item") in item_set]
         if overlapping:
             matches.append({
+                "source_doctype": "RVTI Stock Entry",
                 "entry_name": entry["name"],
                 "posting_date": str(entry.get("posting_date", "")),
                 "supplier": entry.get("supplier", ""),
@@ -86,19 +101,46 @@ def check_duplicate_po_for_recommendation(recommendation_doc):
                 ],
             })
 
+    return matches
+
+
+def check_duplicate_po_for_recommendation(recommendation_doc):
+    """
+    Check if items in an AI recommendation overlap with recently created
+    purchase orders or stock entries of type 'Receipt' / 'Material Receipt'.
+    """
+    if not recommendation_doc.items:
+        return {"has_duplicates": False, "details": "", "matches": []}
+
+    # Collect item codes from the recommendation
+    rec_items = set()
+    for row in recommendation_doc.items:
+        item_code = row.item if isinstance(row.item, str) else getattr(row, "item", None)
+        if item_code:
+            rec_items.add(item_code)
+
+    if not rec_items:
+        return {"has_duplicates": False, "details": "", "matches": []}
+
+    cutoff_date = frappe.utils.add_days(frappe.utils.today(), -LOOKBACK_DAYS)
+    matches = _collect_duplicate_matches(rec_items, cutoff_date)
+
     if not matches:
         return {"has_duplicates": False, "details": "", "matches": []}
 
     # Build human-readable warning
     lines = [
-        "⚠️ DUPLICATE ORDER WARNING: The following items were already received within the last {0} days:".format(
+        "⚠️ DUPLICATE ORDER WARNING: The following items appear in recent POs or receipts within the last {0} days:".format(
             LOOKBACK_DAYS
         ),
         "",
     ]
     for m in matches:
+        label = "PO" if m.get("source_doctype") == "RVTI Purchase Order" else "Entry"
         lines.append(
-            "• Entry {entry_name} (Date: {posting_date}, Supplier: {supplier}):".format(**m)
+            "• {label} {entry_name} (Date: {posting_date}, Supplier: {supplier}, Status: {status}):".format(
+                label=label, **m
+            )
         )
         for oi in m["overlapping_items"]:
             lines.append(
@@ -121,12 +163,6 @@ def check_duplicate_po(items_json):
 
     Can be called from the frontend for any arbitrary list of items
     (e.g., when manually creating a purchase order).
-
-    Args:
-        items_json: JSON string of item codes, e.g. '["ITEM-001", "ITEM-002"]'
-
-    Returns:
-        dict with has_duplicates, details, and matches.
     """
     import json
 
@@ -139,44 +175,14 @@ def check_duplicate_po(items_json):
         return {"has_duplicates": False, "details": "", "matches": []}
 
     cutoff_date = frappe.utils.add_days(frappe.utils.today(), -LOOKBACK_DAYS)
-
-    recent_entries = frappe.get_all(
-        "RVTI Stock Entry",
-        filters={
-            "entry_type": "Receipt",
-            "posting_date": [">=", cutoff_date],
-        },
-        fields=["name", "posting_date", "supplier", "status"],
-    )
-
-    item_set = set(item_codes)
-    matches = []
-
-    for entry in recent_entries:
-        entry_items = frappe.get_all(
-            "RVTI Stock Entry Item",
-            filters={"parent": entry["name"]},
-            fields=["item", "item_name", "qty", "unit"],
-        )
-
-        overlapping = [ei for ei in entry_items if ei.get("item") in item_set]
-
-        if overlapping:
-            matches.append({
-                "entry_name": entry["name"],
-                "posting_date": str(entry.get("posting_date", "")),
-                "supplier": entry.get("supplier", ""),
-                "overlapping_items": [
-                    {"item": oi["item"], "item_name": oi.get("item_name", ""), "qty": oi.get("qty", 0)}
-                    for oi in overlapping
-                ],
-            })
+    matches = _collect_duplicate_matches(set(item_codes), cutoff_date)
 
     has_dups = len(matches) > 0
     details = ""
     if has_dups:
-        details = "{0} recent receipt(s) contain items matching your order. Review before proceeding.".format(
-            len(matches)
+        details = "{0} recent purchase order/receipt(s) contain matching items ({1}). Review before proceeding.".format(
+            len(matches),
+            ", ".join(m["entry_name"] for m in matches[:3]),
         )
 
     return {"has_duplicates": has_dups, "details": details, "matches": matches}

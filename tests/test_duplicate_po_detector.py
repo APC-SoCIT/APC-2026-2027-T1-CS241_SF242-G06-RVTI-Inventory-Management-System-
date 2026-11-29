@@ -21,6 +21,8 @@ class MockDB:
     def __init__(self):
         self.stock_entries = []
         self.stock_entry_items = {}  # parent -> [items]
+        self.purchase_orders = []
+        self.purchase_order_items = {}  # parent -> [items]
 
     def commit(self):
         pass
@@ -36,11 +38,27 @@ class MockFrappe:
         raise ValueError(msg)
 
     def get_all(self, doctype, filters=None, fields=None, pluck=None):
+        if doctype == "RVTI Purchase Order":
+            results = list(self.db.purchase_orders)
+            if filters and "status" in filters:
+                st = filters["status"]
+                if isinstance(st, list) and st[0] == "in":
+                    results = [r for r in results if r.get("status") in st[1]]
+                else:
+                    results = [r for r in results if r.get("status") == st]
+            return results
+        if doctype == "RVTI Purchase Order Item":
+            parent = filters.get("parent") if filters else None
+            return self.db.purchase_order_items.get(parent, [])
         if doctype == "RVTI Stock Entry":
             results = list(self.db.stock_entries)
             if filters:
                 if "entry_type" in filters:
-                    results = [r for r in results if r.get("entry_type") == filters["entry_type"]]
+                    et = filters["entry_type"]
+                    if isinstance(et, list) and et[0] == "in":
+                        results = [r for r in results if r.get("entry_type") in et[1]]
+                    else:
+                        results = [r for r in results if r.get("entry_type") == et]
             return results
         if doctype == "RVTI Stock Entry Item":
             parent = filters.get("parent") if filters else None
@@ -70,7 +88,10 @@ sys.modules["frappe.utils"] = utils_mod
 
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "inventory_app")))
-from inventory_app.ai.duplicate_po_detector import check_duplicate_po_for_recommendation
+from inventory_app.ai.duplicate_po_detector import (
+    check_duplicate_po,
+    check_duplicate_po_for_recommendation,
+)
 
 
 # =====================================================================
@@ -95,6 +116,8 @@ class TestDuplicatePODetector(unittest.TestCase):
     def setUp(self):
         mock_frappe.db.stock_entries = []
         mock_frappe.db.stock_entry_items = {}
+        mock_frappe.db.purchase_orders = []
+        mock_frappe.db.purchase_order_items = {}
 
     # ── Test 1: No recent entries → No duplicates ──
     def test_01_no_recent_entries(self):
@@ -222,6 +245,41 @@ class TestDuplicatePODetector(unittest.TestCase):
         self.assertIn("Portland Cement", result["details"])
         self.assertIn("verify", result["details"].lower())
         print("  -> Warning text contains entry name, supplier, item name, and actionable advice ✓")
+
+    # ── Test 8: Open RVTI Purchase Orders trigger duplicate PO warning ──
+    def test_08_open_purchase_order_detected(self):
+        mock_frappe.db.purchase_orders = [
+            {
+                "name": "RVTI-PO-2026-0009",
+                "order_date": "2026-11-15",
+                "supplier": "JHELET GENERAL MERCHANDISING INC.",
+                "status": "Pending Approval",
+            }
+        ]
+        mock_frappe.db.purchase_order_items["RVTI-PO-2026-0009"] = [
+            {"item": "SYN-RAD-001", "item_name": "RADMYX - INTEGRAL WATERPROOFING", "qty": 100, "unit": "kg"},
+        ]
+
+        res_rec = check_duplicate_po_for_recommendation(MockRecommendationDoc(["SYN-RAD-001"]))
+        self.assertTrue(res_rec["has_duplicates"])
+        self.assertEqual(res_rec["matches"][0]["source_doctype"], "RVTI Purchase Order")
+        self.assertEqual(res_rec["matches"][0]["entry_name"], "RVTI-PO-2026-0009")
+
+        res_api = check_duplicate_po('["SYN-RAD-001"]')
+        self.assertTrue(res_api["has_duplicates"])
+        self.assertIn("RVTI-PO-2026-0009", res_api["details"])
+
+    # ── Test 9: Material Receipt stock entries also trigger duplicate check ──
+    def test_09_material_receipt_entry_detected(self):
+        mock_frappe.db.stock_entries = [
+            {"name": "RVTI-SE-2026-0012", "entry_type": "Material Receipt", "posting_date": "2026-11-14", "supplier": "EEI", "status": "Submitted"},
+        ]
+        mock_frappe.db.stock_entry_items["RVTI-SE-2026-0012"] = [
+            {"item": "AGG-CMN-001", "item_name": "Portland Cement", "qty": 50, "unit": "bags"},
+        ]
+        res = check_duplicate_po(["AGG-CMN-001"])
+        self.assertTrue(res["has_duplicates"])
+        self.assertEqual(res["matches"][0]["entry_name"], "RVTI-SE-2026-0012")
 
 
 if __name__ == "__main__":

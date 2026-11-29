@@ -17,7 +17,7 @@
    "fieldname": "project_type",
    "fieldtype": "Select",
    "label": "Project Type",
-   "options": "Foundation / Footing\nStructural Framing\nMasonry / Blockwork\nWaterproofing\nFlooring / Tiling\nRoofing\nPlumbing Rough-In\nElectrical Rough-In\nPainting / Finishing\nRoad / Pavement\nGeneral Construction\nCustom",
+   "options": "Foundation / Footing\nStructural Framing\nMasonry / Blockwork\nWaterproofing\nFlooring / Tiling\nRoofing\nPlumbing Rough-In\nElectrical Rough-In\nPainting / Finishing\nRoad / Pavement\nGeneral Construction\nInventory Restock\nCustom",
    "reqd": 1,
    "in_list_view": 1,
    "in_filter": 1,
@@ -55,7 +55,7 @@
    "fieldname": "category_filter",
    "fieldtype": "Select",
    "label": "Material Category Filter",
-   "options": "\nAggregates\nFluids\nSynthetic Materials\nOther",
+   "options": "\nAggregates\nFluids\nSynthetics\nOther",
    "description": "Optionally limit suggestions to a specific material category."
   },
   {
@@ -204,13 +204,43 @@
    "write": 1
   },
   {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Employee"
+  },
+  {
    "create": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RVTI Employee",
+   "role": "RVTI Purchasing",
    "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Warehousing",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Sales"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Accounting"
   }
  ],
  "creation": "2026-11-16 00:00:00.000000",

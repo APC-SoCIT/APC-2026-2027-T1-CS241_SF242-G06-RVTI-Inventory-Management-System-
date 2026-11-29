@@ -22,6 +22,7 @@ import unittest
 class MockDB:
     def __init__(self):
         self.items = []
+        self.recommendations = {}
 
     def exists(self, doctype, name):
         if doctype == "RVTI Item":
@@ -53,22 +54,36 @@ class MockDoc:
     def save(self, ignore_permissions=False):
         pass
 
+    def insert(self, ignore_permissions=False):
+        if not getattr(self, "name", None):
+            self.name = "RVTI-AIR-TEST-001"
+        return self
+
 
 class MockFrappe:
     def __init__(self):
         self.db = MockDB()
         self.session = type("Session", (), {"user": "Administrator"})()
         self.PermissionError = Exception
+        self.DoesNotExistError = type("DoesNotExistError", (Exception,), {})
 
     def throw(self, msg, exc=None):
         raise ValueError(msg)
 
+    def new_doc(self, doctype):
+        return MockDoc(doctype=doctype, name="RVTI-AIR-TEST-001", items=[])
+
     def get_all(self, doctype, filters=None, fields=None, order_by=None, pluck=None):
         if doctype == "RVTI Item":
             results = list(self.db.items)
-            if filters and "category" in filters:
-                cat = filters["category"]
-                results = [i for i in results if i.get("category") == cat]
+            if filters:
+                if "category" in filters:
+                    cat = filters["category"]
+                    results = [i for i in results if i.get("category") == cat]
+                if "reorder_level" in filters:
+                    op_val = filters["reorder_level"]
+                    if isinstance(op_val, list) and op_val[0] == ">":
+                        results = [i for i in results if (i.get("reorder_level") or 0) > op_val[1]]
             if fields:
                 mapped = []
                 for item in results:
@@ -89,6 +104,8 @@ class MockFrappe:
         return []
 
     def get_doc(self, doctype, name=None):
+        if doctype == "RVTI AI Recommendation":
+            return self.db.recommendations.get(name, MockDoc(name=name))
         if doctype == "RVTI Item":
             for i in self.db.items:
                 if i.get("name") == name:
@@ -111,10 +128,11 @@ sys.modules["frappe.model.document"] = type("mod", (), {"Document": object})()
 
 # Mock frappe.utils
 utils_mod = type("utils", (), {
-    "add_days": lambda date, days: date,
-    "today": lambda: "2026-11-16",
-    "now_datetime": lambda: "2026-11-16 12:00:00",
+    "add_days": staticmethod(lambda date, days: date),
+    "today": staticmethod(lambda: "2026-11-16"),
+    "now_datetime": staticmethod(lambda: "2026-11-16 12:00:00"),
 })()
+mock_frappe.utils = utils_mod
 sys.modules["frappe.utils"] = utils_mod
 
 # Stub the _ function
@@ -127,6 +145,9 @@ from inventory_app.ai.material_recommender import (
     _get_matching_items,
     _calculate_suggestions,
     _calculate_confidence,
+    parse_project_prompt,
+    suggest_materials,
+    generate_restock_recommendation,
     PROJECT_MATERIAL_RATIOS,
 )
 
@@ -394,6 +415,99 @@ class TestMaterialRecommender(unittest.TestCase):
         for s in suggestions:
             self.assertEqual(s["approved_qty"], s["suggested_qty"])
         print(f"  -> All {len(suggestions)} items have approved_qty == suggested_qty ✓")
+
+    # ── Test 13: Prompt parsing extracts dimensions and flags off-domain prompts ──
+    def test_13_prompt_parsing_and_domain_warning(self):
+        parsed = parse_project_prompt("6 meter x 6 meter ckicken coop")
+        self.assertEqual(parsed["area_sqm"], 36.0)
+        self.assertEqual(parsed["inferred_type"], "General Construction")
+        self.assertTrue(len(parsed["domain_warning"]) > 0)
+
+        doc = MockDoc(
+            project_type="General Construction",
+            project_description="6 meter x 6 meter ckicken coop",
+            volume_cum=0,
+            area_sqm=0,
+            length_m=0,
+        )
+        self.assertEqual(_get_primary_dimension(doc), 36.0)
+
+        wp = parse_project_prompt("50 sq.m roof deck waterproofing")
+        self.assertEqual(wp["area_sqm"], 50.0)
+        self.assertEqual(wp["inferred_type"], "Waterproofing")
+        self.assertEqual(wp["domain_warning"], "")
+
+    # ── Test 14: Live catalog 'liters' & 'Synthetics' yield realistic coating quantities ──
+    def test_14_realistic_chemical_ratios(self):
+        chemical_items = [
+            {
+                "item_code": "FLD-PRM-001",
+                "item_name": "EPOXY PRIMER CLEAR",
+                "category": "Fluids",
+                "unit": "liters",
+                "unit_price": 2100.0,
+                "current_stock": 45,
+                "reorder_level": 15,
+                "warehouse": "Main Warehouse",
+            },
+            {
+                "item_code": "SYN-PUW-001",
+                "item_name": "PU WATERPROOFING DECKSEAL",
+                "category": "Synthetics",
+                "unit": "pcs",
+                "unit_price": 5200.0,
+                "current_stock": 75,
+                "reorder_level": 20,
+                "warehouse": "Main Warehouse",
+            },
+        ]
+        suggestions = _calculate_suggestions("General Construction", 36.0, chemical_items)
+        by_code = {s["item"]: s["suggested_qty"] for s in suggestions}
+        self.assertLess(by_code["FLD-PRM-001"], 50.0)
+        self.assertLess(by_code["SYN-PUW-001"], 20.0)
+
+    # ── Test 15: Restock recommender builds Pending Review plan from low-stock items ──
+    def test_15_generate_restock_recommendation(self):
+        from unittest.mock import patch
+        import inventory_app.ai.low_stock_alert as lsa
+        import inventory_app.ai.duplicate_po_detector as dpd
+
+        with patch.object(lsa, "frappe", mock_frappe), patch.object(dpd, "frappe", mock_frappe):
+            res = generate_restock_recommendation()
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(res["recommendation_id"], "RVTI-AIR-TEST-001")
+        # In SAMPLE_ITEMS, RVTI-SAND-001 (0 <= 15) and RVTI-PAINT-001 (5 <= 20) are low stock
+        self.assertEqual(res["total_items"], 2)
+
+    # ── Test 16: suggest_materials parses '6 meter x 6 meter ckicken coop' safely ──
+    def test_16_suggest_materials_with_free_text_prompt(self):
+        from unittest.mock import patch
+        import inventory_app.ai.low_stock_alert as lsa
+        import inventory_app.ai.duplicate_po_detector as dpd
+
+        doc = MockDoc(
+            name="AIR-COOP-1",
+            status="Draft",
+            project_type="General Construction",
+            project_description="6 meter x 6 meter ckicken coop",
+            category_filter="",
+            area_sqm=0,
+            volume_cum=0,
+            length_m=0,
+            items=[],
+            items_in_stock=0,
+            items_shortage=0,
+            total_estimated_cost=0,
+        )
+        mock_frappe.db.recommendations["AIR-COOP-1"] = doc
+
+        with patch.object(lsa, "frappe", mock_frappe), patch.object(dpd, "frappe", mock_frappe):
+            res = suggest_materials("AIR-COOP-1")
+
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(res["parsed_dimension"], 36.0)
+        self.assertTrue(len(res["domain_warning"]) > 0)
+        self.assertLessEqual(res["ai_confidence"], 40.0)
 
 
 if __name__ == "__main__":
