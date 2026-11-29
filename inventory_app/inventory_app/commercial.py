@@ -30,20 +30,17 @@ PO_STATUS_ROLES = {
 }
 
 # ── GRN workflow ─────────────────────────────────────────────────
-# Draft -> Pending Sign-off -> Acknowledged (or Rejected)
+# Draft -> Pending Sign-off -> Acknowledged
 GRN_TRANSITIONS = {
     "Draft": ["Pending Sign-off"],
-    "Pending Sign-off": ["Acknowledged", "Rejected", "Draft"],
+    "Pending Sign-off": ["Acknowledged"],
     "Acknowledged": [],
-    "Rejected": [],
 }
 
 # The Head of Purchasing handles the GRN, not Warehousing.
 GRN_STATUS_ROLES = {
     "Pending Sign-off": [ROLE_PURCHASING, ROLE_ADMIN],
-    "Draft": [ROLE_PURCHASING, ROLE_ADMIN],
     "Acknowledged": [ROLE_PURCHASING, ROLE_ADMIN],
-    "Rejected": [ROLE_PURCHASING, ROLE_ADMIN],
 }
 
 # How the Head of Purchasing settles a mismatch before sign-off
@@ -55,15 +52,13 @@ GRN_RESOLUTIONS = [
 
 # ── Sales invoice workflow ───────────────────────────────────────
 SI_TRANSITIONS = {
-    "Draft": ["Issued", "Cancelled"],
-    "Issued": ["Cancelled"],
-    "Cancelled": [],
+    "Draft": ["Issued"],
+    "Issued": [],
 }
 
 # Sales and Accounting both issue invoices (UC-05)
 SI_STATUS_ROLES = {
     "Issued": [ROLE_SALES, ROLE_ACCOUNTING, ROLE_ADMIN],
-    "Cancelled": [ROLE_SALES, ROLE_ACCOUNTING, ROLE_ADMIN],
 }
 
 
@@ -171,3 +166,9 @@ def find_stock_shortages(lines, stock_lookup):
         if qty > available:
             shortages.append({"item": item, "needed": qty, "available": available})
     return shortages
+
+
+# ── Document numbering ───────────────────────────────────────────
+def format_document_number(year, count):
+    """RVTI convention from the sales invoice sample: YY-#### (example 25-0026)."""
+    return f"{int(year) % 100:02d}-{int(count):04d}"

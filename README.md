@@ -72,11 +72,11 @@ All 8 test cases verify:
 - **Administrator**: Full system access, bench settings, and developer tools.
 - **RVTI Admin**: Full CRUD permissions across all RVTI DocTypes.
 - **RVTI Employee**: Read-only access across RVTI DocTypes.
-- **RVTI Purchasing**: POs, GRNs (the Head of Purchasing acknowledges them), inventory, reports.
-- **RVTI Warehousing**: Inventory records (UC-03) and reports.
+- **RVTI Purchasing**: POs, GRNs (the Head of Purchasing acknowledges them), inventory records (add, edit, delete), reports.
+- **RVTI Warehousing**: Inventory records (add, edit, delete, UC-03) and reports.
 - **RVTI Sales**: Invoices and reports.
 - **RVTI Accounting**: Invoices (UC-05) and reports. Not read-only.
 
-Login (UC-01): 3 wrong passwords lock the account for 5 minutes, idle sessions expire after 30 minutes, and logout clears the user's server cache and the browser storage. These are applied to System Settings on install and migrate.
+Login (UC-01): an invalid login is denied and the user retries, with no lockout. Idle sessions expire after 30 minutes, and logout clears the user's server cache and the browser storage. These are applied to System Settings on install and migrate.
 
 The permission table lives in `RBAC_MATRIX` in `inventory_app/auth.py`. The DocType JSON files must match it.

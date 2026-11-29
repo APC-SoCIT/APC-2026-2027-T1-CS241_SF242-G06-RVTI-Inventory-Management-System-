@@ -23,11 +23,7 @@ frappe.ui.form.on("RVTI Goods Received Note", {
         };
 
         if (frm.doc.status === "Draft") move("Send for Sign-off", "Pending Sign-off");
-        if (frm.doc.status === "Pending Sign-off") {
-            move("Acknowledge (Sign-off)", "Acknowledged");
-            move("Reject Delivery", "Rejected");
-            move("Return to Draft", "Draft");
-        }
+        if (frm.doc.status === "Pending Sign-off") move("Acknowledge (Sign-off)", "Acknowledged");
 
         if (frm.doc.has_discrepancy && frm.doc.status !== "Acknowledged") {
             frm.dashboard.set_headline_alert(
