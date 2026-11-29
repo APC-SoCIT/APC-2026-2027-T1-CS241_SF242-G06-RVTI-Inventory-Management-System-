@@ -297,6 +297,33 @@ class TestHITLController(unittest.TestCase):
         print(f"  -> Reviewed by: {doc.reviewed_by} ✓")
         print(f"  -> Review date: {doc.review_date} ✓")
 
+    # ── Test 13: Inventory Restock approval queues PO without creating Material Issue ──
+    def test_13_restock_approval_skips_dispatch(self):
+        doc = make_test_recommendation(name="AIR-RESTOCK")
+        doc.project_type = "Inventory Restock"
+        result = approve_recommendation("AIR-RESTOCK", reviewer_remarks="Order restock")
+        self.assertEqual(result["items_dispatched"], 0)
+        self.assertIsNone(result["stock_entry"])
+        self.assertEqual(result["items_needing_po"], 3)
+
+    # ── Test 14: Unauthorized roles cannot approve/reject/edit HITL recommendations ──
+    def test_14_hitl_role_enforcement(self):
+        make_test_recommendation(name="AIR-RBAC")
+        mock_frappe.get_roles = lambda u=None: ["RVTI Sales"]
+        try:
+            with self.assertRaises(ValueError):
+                approve_recommendation("AIR-RBAC")
+            with self.assertRaises(ValueError):
+                reject_recommendation("AIR-RBAC", "nope")
+            with self.assertRaises(ValueError):
+                update_recommendation_item("AIR-RBAC", 1, 10)
+            mock_frappe.get_roles = lambda u=None: ["RVTI Purchasing"]
+            res = approve_recommendation("AIR-RBAC", "Approved by Purchasing")
+            self.assertEqual(res["status"], "success")
+        finally:
+            if hasattr(mock_frappe, "get_roles"):
+                delattr(mock_frappe, "get_roles")
+
 
 if __name__ == "__main__":
     print("=" * 65)

@@ -17,7 +17,7 @@
    "fieldname": "project_type",
    "fieldtype": "Select",
    "label": "Project Type",
-   "options": "Foundation / Footing\nStructural Framing\nMasonry / Blockwork\nWaterproofing\nFlooring / Tiling\nRoofing\nPlumbing Rough-In\nElectrical Rough-In\nPainting / Finishing\nRoad / Pavement\nGeneral Construction\nCustom",
+   "options": "Foundation / Footing\nStructural Framing\nMasonry / Blockwork\nWaterproofing\nFlooring / Tiling\nRoofing\nPlumbing Rough-In\nElectrical Rough-In\nPainting / Finishing\nRoad / Pavement\nGeneral Construction\nInventory Restock\nCustom",
    "reqd": 1,
    "in_list_view": 1,
    "in_filter": 1,
@@ -204,13 +204,11 @@
    "write": 1
   },
   {
-   "create": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RVTI Employee",
-   "write": 1
+   "role": "RVTI Employee"
   },
   {
    "create": 1,

@@ -14,32 +14,24 @@ stock movements or purchase orders are created.
 """
 
 import frappe
+import re
 import time
 from frappe import _
 
 
-# ─────────────────────────────────────────────────────────────────────
-# Construction Material Ratio Tables
-# ─────────────────────────────────────────────────────────────────────
-# These ratios define how much of each material category is typically
-# needed per unit of measurement (sq.m, cu.m, or linear meter) for
-# common Philippine construction project types.
-#
-# Format: { "item_category": { "unit": ratio_per_unit } }
-# The engine matches items from the RVTI Item catalog by category.
-#
-# Sources: Philippine construction estimating standards (DPWH guidelines),
-# adapted for RVTI's product catalog (Aggregates, Fluids, Synthetics).
-# ─────────────────────────────────────────────────────────────────────
+RESTOCK_PROJECT_TYPE = "Inventory Restock"
 
+# Note: "L" represents bulk water ratio in unit tests (e.g. mixing water),
+# while "liters" represents packaged construction chemical coatings/primers
+# in RVTI's live catalog (Boysen, Optimastic, Epoxy Primer).
 PROJECT_MATERIAL_RATIOS = {
     "Foundation / Footing": {
         "description": "Concrete foundations and column footings",
         "primary_unit": "volume_cum",
         "ratios": {
             "Aggregates": {"bags": 9.0, "m³": 0.5, "tons": 0.9, "kg": 40.0},
-            "Fluids": {"L": 180.0, "liters": 180.0},
-            "Synthetics": {"pcs": 12.0, "kg": 8.0},
+            "Fluids": {"L": 180.0, "liters": 1.5},
+            "Synthetics": {"pcs": 0.25, "kg": 0.5},
         },
     },
     "Structural Framing": {
@@ -47,7 +39,7 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.6, "m³": 0.04, "tons": 0.05},
-            "Synthetics": {"pcs": 3.0, "kg": 2.5},
+            "Synthetics": {"pcs": 0.2, "kg": 0.3},
         },
     },
     "Masonry / Blockwork": {
@@ -55,16 +47,16 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.5, "m³": 0.02, "pcs": 12.5, "tons": 0.04},
-            "Fluids": {"L": 8.0, "liters": 8.0},
+            "Fluids": {"L": 8.0, "liters": 0.4},
         },
     },
     "Waterproofing": {
         "description": "Waterproofing membranes and coatings",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Aggregates": {"bags": 0.4, "tons": 0.1},
-            "Fluids": {"L": 1.5, "liters": 1.5},
-            "Synthetics": {"pcs": 0.3, "kg": 0.5},
+            "Aggregates": {"bags": 0.4, "tons": 0.05},
+            "Fluids": {"L": 1.5, "liters": 0.6},
+            "Synthetics": {"pcs": 0.15, "kg": 0.5},
         },
     },
     "Flooring / Tiling": {
@@ -72,37 +64,37 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.3, "m³": 0.01, "tons": 0.02},
-            "Synthetics": {"pcs": 1.1, "kg": 0.5},
-            "Fluids": {"L": 0.5, "liters": 0.5},
+            "Synthetics": {"pcs": 0.2, "kg": 0.3},
+            "Fluids": {"L": 0.5, "liters": 0.4},
         },
     },
     "Roofing": {
         "description": "Roof sheeting, trusses, and flashings",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Synthetics": {"pcs": 1.2, "kg": 0.8},
+            "Synthetics": {"pcs": 0.2, "kg": 0.4},
         },
     },
     "Plumbing Rough-In": {
         "description": "PVC piping and fittings for plumbing",
         "primary_unit": "length_m",
         "ratios": {
-            "Synthetics": {"pcs": 1.0, "kg": 0.5},
-            "Fluids": {"L": 0.3, "liters": 0.3},
+            "Synthetics": {"pcs": 0.5, "kg": 0.25},
+            "Fluids": {"L": 0.3, "liters": 0.2},
         },
     },
     "Electrical Rough-In": {
         "description": "Electrical conduit, wiring, and fittings",
         "primary_unit": "length_m",
         "ratios": {
-            "Synthetics": {"pcs": 1.5, "kg": 0.5},
+            "Synthetics": {"pcs": 0.5, "kg": 0.2},
         },
     },
     "Painting / Finishing": {
         "description": "Interior and exterior painting and finishing",
         "primary_unit": "area_sqm",
         "ratios": {
-            "Fluids": {"L": 0.3, "liters": 0.3},
+            "Fluids": {"L": 0.3, "liters": 0.25},
             "Synthetics": {"pcs": 0.05, "kg": 0.1},
         },
     },
@@ -111,7 +103,7 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.8, "m³": 0.15, "tons": 0.3},
-            "Fluids": {"L": 20.0, "liters": 20.0},
+            "Fluids": {"L": 20.0, "liters": 1.0},
         },
     },
     "General Construction": {
@@ -119,8 +111,8 @@ PROJECT_MATERIAL_RATIOS = {
         "primary_unit": "area_sqm",
         "ratios": {
             "Aggregates": {"bags": 0.4, "m³": 0.03, "tons": 0.05},
-            "Fluids": {"L": 5.0, "liters": 5.0},
-            "Synthetics": {"pcs": 2.0, "kg": 1.0},
+            "Fluids": {"L": 5.0, "liters": 0.35},
+            "Synthetics": {"pcs": 0.15, "kg": 0.3},
         },
     },
 }
@@ -129,16 +121,105 @@ CATEGORY_ALIASES = {
     "Synthetic Materials": "Synthetics",
 }
 
+PROJECT_KEYWORDS = [
+    ("Waterproofing", ("waterproof", "deckseal", "radmyx", "vandex", "sealant", "membrane", "leak", "tank lining", "roof deck", "moisture")),
+    ("Painting / Finishing", ("paint", "painting", "latex", "primer", "boysen", "coating", "finish")),
+    ("Foundation / Footing", ("foundation", "footing", "slab", "concrete pour", "concrete mix", "buhos")),
+    ("Masonry / Blockwork", ("masonry", "chb", "block", "concrete wall", "plaster", "hollow block")),
+    ("Flooring / Tiling", ("floor", "tile", "tiling", "screed", "leveling")),
+    ("Roofing", ("roof", "roofing", "truss", "flashing")),
+    ("Plumbing Rough-In", ("plumb", "pipe", "pvc", "drain")),
+    ("Electrical Rough-In", ("electr", "conduit", "wire", "wiring")),
+    ("Road / Pavement", ("road", "pavement", "asphalt", "driveway", "pathway")),
+    ("Structural Framing", ("structural", "framing", "beam", "column", "rebar", "steel")),
+]
+
+RVTI_DOMAIN_TERMS = tuple(
+    kw for _, kws in PROJECT_KEYWORDS for kw in kws
+) + ("cement", "gravel", "sand", "epoxy", "aggregate", "building", "warehouse", "renovation", "construction")
+
 
 def _normalize_category(category):
     """Map legacy category labels (e.g. 'Synthetic Materials') to catalog name ('Synthetics')."""
     return CATEGORY_ALIASES.get(category, category)
 
 
+def parse_project_prompt(description):
+    """
+    Parse free-text scope/prompt strings (e.g. '6 meter x 6 meter chicken coop' or
+    '50 sq.m roof deck waterproofing') into structured dimensions and inferred type.
+    """
+    text = (description or "").strip()
+    lower = text.lower()
+
+    parsed = {
+        "area_sqm": 0.0,
+        "volume_cum": 0.0,
+        "length_m": 0.0,
+        "inferred_type": None,
+        "domain_warning": "",
+    }
+    if not text:
+        return parsed
+
+    # 1. Check 3D dimensions (e.g. 6m x 6m x 0.2m)
+    m3d = re.search(
+        r"(\d+(?:\.\d+)?)\s*(?:m|meter|meters)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:m|meter|meters)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:m|meter|meters)?",
+        lower,
+    )
+    if m3d:
+        l_val, w_val, h_val = float(m3d.group(1)), float(m3d.group(2)), float(m3d.group(3))
+        parsed["length_m"] = round(l_val, 2)
+        parsed["area_sqm"] = round(l_val * w_val, 2)
+        parsed["volume_cum"] = round(l_val * w_val * h_val, 2)
+    else:
+        # 2. Check 2D dimensions (e.g. '6 meter x 6 meter' -> 36.0 sq.m)
+        m2d = re.search(
+            r"(\d+(?:\.\d+)?)\s*(?:m|meter|meters)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:m|meter|meters)?",
+            lower,
+        )
+        if m2d:
+            parsed["area_sqm"] = round(float(m2d.group(1)) * float(m2d.group(2)), 2)
+
+    # 3. Check explicit units if not already populated
+    if not parsed["volume_cum"]:
+        mv = re.search(r"(\d+(?:\.\d+)?)\s*(?:cu\.?\s*m|cum|cubic\s*meters?|m3|m³)", lower)
+        if mv:
+            parsed["volume_cum"] = round(float(mv.group(1)), 2)
+
+    if not parsed["area_sqm"]:
+        ma = re.search(r"(\d+(?:\.\d+)?)\s*(?:sq\.?\s*m|sqm|square\s*meters?|m2|m²)", lower)
+        if ma:
+            parsed["area_sqm"] = round(float(ma.group(1)), 2)
+
+    if not parsed["length_m"]:
+        ml = re.search(r"(\d+(?:\.\d+)?)\s*(?:linear\s*m|meters?|m\b)", lower)
+        if ml and not parsed["area_sqm"] and not parsed["volume_cum"]:
+            parsed["length_m"] = round(float(ml.group(1)), 2)
+
+    # 4. Infer project type from construction keywords
+    for proj_type, keywords in PROJECT_KEYWORDS:
+        if any(kw in lower for kw in keywords):
+            parsed["inferred_type"] = proj_type
+            break
+
+    # 5. Flag prompts outside RVTI's construction chemical / material domain
+    if not any(term in lower for term in RVTI_DOMAIN_TERMS):
+        parsed["domain_warning"] = (
+            "Scope '{0}' does not mention RVTI construction chemical applications "
+            "(waterproofing, coatings, epoxies, or concrete). Review/edit line quantities "
+            "or reject before approval."
+        ).format(text[:80])
+        if not parsed["inferred_type"]:
+            parsed["inferred_type"] = "General Construction"
+
+    return parsed
+
+
 def _get_primary_dimension(doc):
     """
     Determine the primary dimensional value from the recommendation document.
-    Falls back through volume → area → length → default of 1.0.
+    Checks explicit numeric fields first, then parses project_description, then defaults to 1.0.
     """
     project_type = doc.get("project_type", "General Construction")
     ratios = PROJECT_MATERIAL_RATIOS.get(project_type, PROJECT_MATERIAL_RATIOS["General Construction"])
@@ -148,9 +229,19 @@ def _get_primary_dimension(doc):
     if value > 0:
         return value
 
-    # Fallback chain
+    # Fallback chain across explicit numeric fields
     for field in ("volume_cum", "area_sqm", "length_m"):
         v = doc.get(field) or 0
+        if v > 0:
+            return v
+
+    # Fallback to parsing dimensions from free-text project_description
+    prompt_info = parse_project_prompt(doc.get("project_description", ""))
+    p_val = prompt_info.get(primary_unit) or 0
+    if p_val > 0:
+        return p_val
+    for field in ("volume_cum", "area_sqm", "length_m"):
+        v = prompt_info.get(field) or 0
         if v > 0:
             return v
 
@@ -301,6 +392,17 @@ def suggest_materials(recommendation_id):
     if not project_type:
         frappe.throw(_("Please select a Project Type before generating suggestions."))
 
+    prompt_info = parse_project_prompt(getattr(doc, "project_description", ""))
+    if project_type == "Custom" and prompt_info.get("inferred_type"):
+        project_type = prompt_info["inferred_type"]
+        doc.project_type = project_type
+
+    # Persist parsed dimensions onto the doc when fields are blank
+    if not (doc.get("volume_cum") or doc.get("area_sqm") or doc.get("length_m")):
+        for dim_field in ("area_sqm", "volume_cum", "length_m"):
+            if prompt_info.get(dim_field, 0) > 0:
+                setattr(doc, dim_field, prompt_info[dim_field])
+
     # Get dimensional parameter
     dimension_value = _get_primary_dimension(doc)
 
@@ -326,19 +428,25 @@ def suggest_materials(recommendation_id):
     # Calculate confidence
     ratios = PROJECT_MATERIAL_RATIOS.get(project_type, PROJECT_MATERIAL_RATIOS["General Construction"])
     total_categories = len(ratios.get("ratios", {}))
-    doc.ai_confidence = _calculate_confidence(suggestions, total_categories)
+    confidence = _calculate_confidence(suggestions, total_categories)
+    if prompt_info.get("domain_warning"):
+        confidence = min(confidence, 40.0)
+    doc.ai_confidence = confidence
 
     # Set metadata
     elapsed_ms = int((time.time() - start_time) * 1000)
     doc.ai_generation_time_ms = elapsed_ms
-    doc.ai_model_version = "rvti-recommender-v1"
+    doc.ai_model_version = "rvti-recommender-v2"
     doc.status = "Pending Review"
 
     # Run low-stock alert check
     from inventory_app.ai.low_stock_alert import check_low_stock_for_recommendation
     low_stock_warnings = check_low_stock_for_recommendation(doc)
-    if low_stock_warnings:
-        doc.low_stock_alerts = "\n".join(low_stock_warnings)
+    notes = []
+    if prompt_info.get("domain_warning"):
+        notes.append("ℹ️ " + prompt_info["domain_warning"])
+    notes.extend(low_stock_warnings or [])
+    doc.low_stock_alerts = "\n".join(notes)
 
     # Run duplicate PO detection
     from inventory_app.ai.duplicate_po_detector import check_duplicate_po_for_recommendation
@@ -358,6 +466,94 @@ def suggest_materials(recommendation_id):
         "total_estimated_cost": doc.total_estimated_cost,
         "ai_confidence": doc.ai_confidence,
         "generation_time_ms": elapsed_ms,
+        "parsed_dimension": dimension_value,
+        "domain_warning": prompt_info.get("domain_warning", ""),
+    }
+
+
+@frappe.whitelist()
+def generate_restock_recommendation():
+    """
+    Create a Pending Review HITL recommendation specifically for low-stock items
+    that need replenishment (aligned with UC-03 / UC-04 Restock & PO Advisor).
+    """
+    start_time = time.time()
+    from inventory_app.ai.low_stock_alert import get_low_stock_items, check_low_stock_for_recommendation
+    from inventory_app.ai.duplicate_po_detector import check_duplicate_po_for_recommendation
+
+    alerts_res = get_low_stock_items()
+    low_items = (
+        list(alerts_res.get("critical", []))
+        + list(alerts_res.get("warning", []))
+        + list(alerts_res.get("notice", []))
+    )
+
+    if not low_items:
+        return {
+            "status": "empty",
+            "message": _("All inventory items are currently above reorder levels. No restock PO needed."),
+        }
+
+    # Fetch catalog prices for cost estimation
+    catalog = {it["item_code"]: it for it in _get_matching_items()}
+
+    doc = frappe.new_doc("RVTI AI Recommendation")
+    doc.naming_series = "RVTI-AIR-.YYYY.-.####"
+    doc.project_type = RESTOCK_PROJECT_TYPE
+    doc.project_description = (
+        "AI Reorder Plan — {0} item(s) at or below reorder threshold".format(len(low_items))
+    )
+    doc.status = "Pending Review"
+    doc.ai_model_version = "rvti-restock-v1"
+    doc.items = []
+
+    for alert in low_items:
+        code = alert["item_code"]
+        current_stock = float(alert.get("current_stock") or 0)
+        reorder_level = float(alert.get("reorder_level") or 0)
+        order_qty = max(10.0, round((reorder_level * 2) - current_stock, 2))
+        unit_price = float(catalog.get(code, {}).get("unit_price") or 0)
+        stock_status = "Shortage" if current_stock <= 0 else "Partial"
+
+        doc.append("items", {
+            "item": code,
+            "item_name": alert.get("item_name", ""),
+            "category": alert.get("category", ""),
+            "suggested_qty": order_qty,
+            "approved_qty": order_qty,
+            "unit": alert.get("unit", ""),
+            "current_stock": current_stock,
+            "warehouse": alert.get("warehouse", ""),
+            "stock_status": stock_status,
+            "shortage_qty": order_qty,
+            "unit_price": unit_price,
+            "estimated_cost": round(order_qty * unit_price, 2),
+            "source": "AI Suggested",
+        })
+
+    doc.ai_confidence = 95.0
+    doc.ai_generation_time_ms = int((time.time() - start_time) * 1000)
+
+    low_warnings = check_low_stock_for_recommendation(doc)
+    doc.low_stock_alerts = "\n".join(low_warnings) if low_warnings else ""
+
+    dup_result = check_duplicate_po_for_recommendation(doc)
+    if dup_result.get("has_duplicates"):
+        doc.duplicate_po_warning = 1
+        doc.duplicate_po_details = dup_result.get("details", "")
+    else:
+        doc.duplicate_po_warning = 0
+        doc.duplicate_po_details = ""
+
+    doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "recommendation_id": doc.name,
+        "total_items": len(doc.items),
+        "has_duplicate_po": bool(getattr(doc, "duplicate_po_warning", 0)),
+        "generation_time_ms": doc.ai_generation_time_ms,
     }
 
 
