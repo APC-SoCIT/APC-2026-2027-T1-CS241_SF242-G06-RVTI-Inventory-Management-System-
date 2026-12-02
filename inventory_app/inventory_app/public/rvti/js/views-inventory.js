@@ -14,7 +14,7 @@
   /* ---------------- Overview ---------------- */
   R.views.dashboard = async function (root, ctx) {
     const u = ctx.user;
-    const [items, flags, pos, invoices, grns, drs] = await Promise.all([R.api.items.list(), R.api.flags.list(), R.api.pos.list(), R.api.invoices.list(), R.api.grns.list(), R.api.drs.list()]);
+    const [items, flags, pos, invoices, grns, drs, incidents] = await Promise.all([R.api.items.list(), R.api.flags.list(), R.api.pos.list(), R.api.invoices.list(), R.api.grns.list(), R.api.drs.list(), R.api.incidents.list()]);
     const monthKey = new Date().toISOString().slice(0, 7);
     const monthInv = invoices.filter(i => i.date.startsWith(monthKey));
     const awaiting = pos.filter(p => ['Submitted', 'Partially Received'].includes(p.status));
@@ -30,6 +30,7 @@
       ...grns.map(g => ({ date: g.date, text: `GRN NO. ${g.grnNo || g.id} acknowledged for PO ${g.poNo || g.po}` })),
       ...invoices.map(i => ({ date: i.date, text: `SI No. ${i.id} issued to ${i.customer}` })),
       ...drs.map(d => ({ date: d.date, text: `DR ${d.id} created for ${d.clientName}` })),
+      ...incidents.map(ir => ({ date: ir.date, text: `Incident Report ${ir.controlNo || ir.id} filed (${ir.where})` })),
       ...pos.map(p => ({ date: p.date, text: `${p.id} ${p.status.toLowerCase()}` }))
     ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
 

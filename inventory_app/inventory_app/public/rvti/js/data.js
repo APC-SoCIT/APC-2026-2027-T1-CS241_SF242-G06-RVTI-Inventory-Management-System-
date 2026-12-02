@@ -12,10 +12,10 @@
   };
   // Role-based access control (UC-01). Edit here to change who sees what.
   R.PERMS = {
-    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'dr', 'reports'],
-    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'dr', 'reports'],
-    sales: ['dashboard', 'invoice', 'dr', 'reports'],
-    accounting: ['dashboard', 'invoice', 'dr', 'reports']
+    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'dr', 'incident', 'reports'],
+    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'dr', 'incident', 'reports'],
+    sales: ['dashboard', 'invoice', 'dr', 'incident', 'reports'],
+    accounting: ['dashboard', 'invoice', 'dr', 'incident', 'reports']
   };
   R.can = (user, perm) => {
     if (!user) return false;
@@ -145,6 +145,25 @@
           deliveredBy: 'Miguel Santos', receivedBy: '',
           total: 6300, by: 'accounting@rvti.test',
           lines: [{ code: 'SYN-WST-001', name: 'RX101 - BENTONITE WATERSTOP 5M/ROLL', uom: 'ROLL', qty: 2, price: 3150 }]
+        }
+      ],
+      incidents: [
+        {
+          id: `IR-${yy}-0001`,
+          controlNo: `IR-${yy}-0001`,
+          date: daysAgo(3),
+          what: '2 pails of RADMYX - INTEGRAL WATERPROOFING (20kg) (AGG-RDX-001) were found with dented lids and minor leakage during warehouse pallet transfer.',
+          who: 'Miguel Santos (Warehousing Officer), Paolo Reyes (Head of Purchasing)',
+          when: `${daysAgo(3)} at 2:15 PM`,
+          where: 'RVTI Warehouse — Bay B, RM 102 WC Bldg., Mandaluyong City',
+          why: 'Pallet strap shifted during forklift movement, causing the top two pails to tip against the steel rack.',
+          how: 'Affected pails were immediately isolated in the quarantine area, resealed to prevent further spillage, and logged for supplier/quality inspection.',
+          itemCode: 'AGG-RDX-001',
+          qtyAffected: 2,
+          preparedBy: 'Miguel Santos',
+          receivedBy: 'Paolo Reyes',
+          by: 'warehouse@rvti.test',
+          createdAt: new Date(Date.now() - 3 * 864e5).toISOString()
         }
       ],
       dismissed: []
@@ -482,6 +501,61 @@
           if (inv && !inv.drNo) inv.drNo = rec.id;
         }
         persist(); return clone(rec);
+      }
+    },
+
+    incidents: {
+      async list() { return clone(db().incidents || []).sort((a, b) => (b.controlNo || b.id).localeCompare(a.controlNo || a.id)); },
+      async get(id) {
+        const rec = (db().incidents || []).find(x => x.id === id || x.controlNo === id);
+        return rec ? clone(rec) : null;
+      },
+      async create(payload, user) {
+        const d = db(); d.incidents = d.incidents || [];
+        const {
+          controlNo = '', date = '', what = '', who = '', when = '',
+          where = '', why = '', how = '', itemCode = '', qtyAffected = 0,
+          preparedBy = '', receivedBy = ''
+        } = payload || {};
+        const reqFields = [
+          ['what', 'What / Anong Nangyari'],
+          ['who', 'Who / Sino ang Kasangkot'],
+          ['when', 'When (Date & Time) / Kailan at Anong Oras Nangyari'],
+          ['where', 'Where / Saan Nangyari'],
+          ['why', 'Why / Bakit Nangyari'],
+          ['how', 'How / Paano Nangyari']
+        ];
+        for (const [k, label] of reqFields) {
+          if (!String(payload[k] || '').trim()) fail(`Complete "${label}".`);
+        }
+        const yy = String(new Date().getFullYear()).slice(-2);
+        const prefix = `IR-${yy}-`;
+        const n = d.incidents.filter(x => (x.controlNo || x.id || '').startsWith(prefix)).length + 1;
+        const resolvedNo = String(controlNo || '').trim() || (prefix + pad(n));
+        if (d.incidents.some(x => x.id === resolvedNo || x.controlNo === resolvedNo)) {
+          fail(`Control No. ${resolvedNo} already exists.`);
+        }
+        const actorName = (user && (user.name || user.email)) || '';
+        const rec = {
+          id: resolvedNo,
+          controlNo: resolvedNo,
+          date: date || today(),
+          what: String(what).trim(),
+          who: String(who).trim(),
+          when: String(when).trim(),
+          where: String(where).trim(),
+          why: String(why).trim(),
+          how: String(how).trim(),
+          itemCode: String(itemCode || '').trim(),
+          qtyAffected: Number(qtyAffected) || 0,
+          preparedBy: String(preparedBy || actorName).trim(),
+          receivedBy: String(receivedBy || '').trim(),
+          by: (user && user.email) || '',
+          createdAt: nowIso()
+        };
+        d.incidents.push(rec);
+        persist();
+        return clone(rec);
       }
     },
 
