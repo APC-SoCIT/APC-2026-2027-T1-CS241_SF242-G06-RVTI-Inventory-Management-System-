@@ -41,7 +41,7 @@ Run the Auth & RBAC verification test suite:
 python tests/test_auth_rbac.py
 \
 All 17 test cases verify:
-1. User registration & default `RVTI Employee` role assignment
+1. User registration & unassigned default (no business access until role assignment)
 2. Duplicate email rejection
 3. Required field validations
 4. Login audit logging hooks
@@ -50,7 +50,7 @@ All 17 test cases verify:
 7. Role switching & role replacement (`set_user_role` replaces previous role)
 8. User hard-deletion & successful email re-registration (`delete_user` frees email)
 9. A non-admin cannot add users
-10. Guest self-registration always gets `RVTI Employee`
+10. Guest self-registration starts unassigned (no role)
 11. `RVTI Admin` also gets `System Manager`
 12. Admin can create accounts for each of the four job roles, and only RVTI roles
 13. A guest cannot pick a job role
@@ -74,7 +74,7 @@ All 17 test cases verify:
 
 ## 👥 Roles & Access Control
 
-New sign-ups get **RVTI Employee**, which has no access to business data. An admin then assigns a job role in `/rvti-roles`.
+New sign-ups start **Unassigned** (no access to business data). An admin then assigns one of the **5 RVTI roles** in `/rvti-roles`.
 
 | Role | Who | Can do |
 |---|---|---|
@@ -83,7 +83,6 @@ New sign-ups get **RVTI Employee**, which has no access to business data. An adm
 | **RVTI Warehousing** | Warehousing Officer | Inventory records and reports |
 | **RVTI Sales** | Head of Sales | Sales invoices, customers, check stock, reports |
 | **RVTI Accounting** | Head of Accounting | Sales invoices, customers, read access to purchasing and stock records, reports |
-| **RVTI Employee** | New user | Nothing until a job role is assigned |
 
 The full table lives in `RBAC_MATRIX` in `inventory_app/inventory_app/auth.py`. After changing it, run:
 
