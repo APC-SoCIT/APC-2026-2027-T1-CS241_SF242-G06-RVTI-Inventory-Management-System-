@@ -10,9 +10,7 @@ from datetime import datetime
 class MockFrappeDB:
     def __init__(self):
         self.users = {}
-        self.settings = {}
-        # roles created by setup_rbac() on install/migrate
-        self.roles = {r: True for r in ["RVTI Admin", "RVTI Employee", "RVTI Purchasing", "RVTI Warehousing", "RVTI Sales", "RVTI Accounting"]}
+        self.roles = {"RVTI Admin": True, "RVTI Employee": True}
     def exists(self, doctype, name):
         if doctype == "User":
             return name in self.users
@@ -30,12 +28,6 @@ class MockFrappeDB:
 
     def commit(self):
         pass
-
-    def get_single_value(self, doctype, fieldname):
-        return self.settings.get((doctype, fieldname))
-
-    def set_single_value(self, doctype, fieldname, value):
-        self.settings[(doctype, fieldname)] = value
 
 
 
@@ -91,13 +83,8 @@ class MockFrappe:
     def __init__(self):
         self.db = MockFrappeDB()
         self.logs = []
-        self.cleared_cache_for = []
-        self.role_map = {}  # user -> list of roles, used by get_roles() in tests
         self.session = type("Session", (), {"user": "test.employee@rvti.com"})()
-        self.PermissionError = PermissionError
-
-    def clear_cache(self, user=None):
-        self.cleared_cache_for.append(user)
+        self.PermissionError = Exception
 
     def throw(self, msg, exc=None):
         raise ValueError(msg)
@@ -130,8 +117,6 @@ class MockFrappe:
 
     def get_roles(self, user=None):
         target = user or getattr(self.session, "user", None)
-        if target in self.role_map:
-            return self.role_map[target]
         if target == "employee@rvti.com":
             return ["RVTI Employee"]
         return ["Administrator", "RVTI Admin"]
@@ -161,12 +146,7 @@ sys.modules['frappe.utils.password'] = password_module
 # 2. Import auth methods to test
 # =====================================================================
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'inventory_app')))
-from inventory_app import auth
-from inventory_app.auth import (
-    register_user, on_login, on_logout, set_user_role, delete_user,
-    RBAC_MATRIX, permission_rows, require_role, has_any_role, set_session_timeout, SESSION_TIMEOUT,
-    ROLE_ADMIN, ROLE_EMPLOYEE, ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING, BUSINESS_ROLES,
-)
+from inventory_app.auth import register_user, on_login, on_logout, set_user_role, delete_user
 
 
 # =====================================================================
@@ -176,11 +156,7 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
 
     def setUp(self):
         mock_frappe.db.users.clear()
-        mock_frappe.db.settings.clear()
         mock_frappe.logs.clear()
-        mock_frappe.cleared_cache_for.clear()
-        mock_frappe.role_map.clear()
-        mock_frappe.session.user = "test.employee@rvti.com"
 
     # ── Test 1: Successful Registration & Automatic Role Assignment ──
     def test_01_registration_and_rbac_role_assignment(self):
@@ -255,26 +231,39 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         self.assertIn("test.employee@rvti.com", mock_frappe.logs[0]["message"])
         print(f"  -> Audit Log recorded: {mock_frappe.logs[0]['title']}")
 
-    # ── Test 6: DocType permission files match the RBAC matrix ──
+    # ── Test 6: Verify DocType Permissions Matrix (RBAC Verification) ──
     def test_06_doctype_permissions_matrix(self):
-        print("\n[TEST 6] Checking DocType permission files against the RBAC matrix...")
+        print("\n[TEST 6] Auditing DocType Permissions (RBAC Enforcement)...")
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'inventory_app', 'inventory_app', 'rvti_inventory_app', 'doctype'))
-        checked = []
-        for doctype in RBAC_MATRIX:
-            folder = doctype.lower().replace(" ", "_")
-            json_path = os.path.join(base_dir, folder, f"{folder}.json")
-            if not os.path.exists(json_path):
-                continue  # this DocType is built in a later step
+        
+        doctypes = ["rvti_item", "rvti_warehouse", "rvti_stock_entry", "rvti_supplier", "rvti_customer"]
+        
+        for dt in doctypes:
+            json_path = os.path.join(base_dir, dt, f"{dt}.json")
+            self.assertTrue(os.path.exists(json_path), f"Missing {json_path}")
+            
             with open(json_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-            self.assertEqual(data.get("permissions"), permission_rows(doctype),
-                             f"{doctype}: permissions in the .json are out of date. Run scripts/sync_doctype_permissions.py")
-            perms = {p["role"]: p for p in data["permissions"]}
-            self.assertEqual(perms[ROLE_ADMIN].get("delete"), 1, f"{doctype}: Admin should have full access")
-            self.assertNotIn(ROLE_EMPLOYEE, perms, f"{doctype}: a new user (RVTI Employee) must have no access")
-            checked.append(doctype)
-        self.assertGreaterEqual(len(checked), 5)
-        print(f"  -> {len(checked)} DocTypes match the matrix: {', '.join(checked)} [PASS]")
+                
+            perms = {p["role"]: p for p in data.get("permissions", [])}
+            
+            # Check RVTI Admin has Full CRUD
+            self.assertIn("RVTI Admin", perms, f"{dt} missing RVTI Admin")
+            admin_perm = perms["RVTI Admin"]
+            self.assertEqual(admin_perm.get("create"), 1, f"{dt}: Admin should have create=1")
+            self.assertEqual(admin_perm.get("write"), 1, f"{dt}: Admin should have write=1")
+            self.assertEqual(admin_perm.get("read"), 1, f"{dt}: Admin should have read=1")
+            self.assertEqual(admin_perm.get("delete"), 1, f"{dt}: Admin should have delete=1")
+
+            # Check RVTI Employee has Read-Only (no create, no write, no delete)
+            self.assertIn("RVTI Employee", perms, f"{dt} missing RVTI Employee")
+            emp_perm = perms["RVTI Employee"]
+            self.assertEqual(emp_perm.get("read"), 1, f"{dt}: Employee should have read=1")
+            self.assertEqual(emp_perm.get("create", 0), 0, f"{dt}: Employee must NOT have create permission")
+            self.assertEqual(emp_perm.get("write", 0), 0, f"{dt}: Employee must NOT have write permission")
+            self.assertEqual(emp_perm.get("delete", 0), 0, f"{dt}: Employee must NOT have delete permission")
+
+            print(f"  -> {dt:<18}: RVTI Admin=[CRUD] | RVTI Employee=[READ-ONLY] [PASS]")
 
     # ── Test 7: Role Modification UI/API Replaces Current Role ──
     def test_07_set_user_role_replaces_role(self):
@@ -365,91 +354,6 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         self.assertIn("RVTI Admin", juan_roles)
         self.assertIn("System Manager", juan_roles)
         print("  -> Promoted RVTI Admin also received 'System Manager' via set_user_role [PASS]")
-
-    # ── Test 12: Admin can create an account for each job role, but only RVTI roles ──
-    def test_12_admin_can_assign_each_job_role(self):
-        print("\n[TEST 12] Admin creating accounts for each job role...")
-        mock_frappe.session.user = "Administrator"
-        for i, role in enumerate(BUSINESS_ROLES):
-            res = register_user(f"User {i}", f"user{i}@rvti.com", "Password123!", role=role)
-            self.assertEqual(res["role"], role)
-            roles = [getattr(r, "role", r) for r in mock_frappe.db.users[f"user{i}@rvti.com"].roles]
-            self.assertIn(role, roles)
-        with self.assertRaises(ValueError):
-            register_user("Odd Role", "odd@rvti.com", "Password123!", role="System Manager")
-        print("  -> Four job roles assignable; non-RVTI role rejected [PASS]")
-
-    # ── Test 13: Guests can never pick a job role ──
-    def test_13_guest_cannot_pick_job_role(self):
-        print("\n[TEST 13] Guest tries to self-register as Head of Purchasing...")
-        mock_frappe.session.user = "Guest"
-        res = register_user("Sneaky", "sneaky@rvti.com", "Password123!", role=ROLE_PURCHASING)
-        self.assertEqual(res["role"], ROLE_EMPLOYEE)
-        print("  -> Guest was given RVTI Employee only [PASS]")
-
-    # ── Test 14: Who can do what (matrix) ──
-    def test_14_permission_matrix_follows_the_agreed_roles(self):
-        print("\n[TEST 14] Checking the agreed permissions...")
-        m = RBAC_MATRIX
-        # Purchasing: POs, GRNs, inventory
-        self.assertIn("c", m["RVTI Purchase Order"][ROLE_PURCHASING])
-        self.assertIn("c", m["RVTI GRN"][ROLE_PURCHASING])
-        self.assertIn("w", m["RVTI Item"][ROLE_PURCHASING])
-        self.assertNotIn(ROLE_PURCHASING, m["RVTI Sales Invoice"])
-        # Warehousing: inventory records only. No GRN, no PO, no invoices
-        self.assertIn("w", m["RVTI Item"][ROLE_WAREHOUSING])
-        for dt in ("RVTI GRN", "RVTI Purchase Order", "RVTI Sales Invoice"):
-            self.assertNotIn(ROLE_WAREHOUSING, m[dt], f"Warehousing must not touch {dt}")
-        # Sales and Accounting both create invoices; Accounting is not read-only
-        self.assertIn("c", m["RVTI Sales Invoice"][ROLE_SALES])
-        self.assertIn("c", m["RVTI Sales Invoice"][ROLE_ACCOUNTING])
-        # Sales can check stock but not change it
-        self.assertEqual(m["RVTI Item"][ROLE_SALES], "r")
-        # Sales cannot see purchasing documents
-        for dt in ("RVTI Purchase Order", "RVTI GRN", "RVTI Supplier"):
-            self.assertNotIn(ROLE_SALES, m[dt])
-        # Nobody but Admin can delete an invoice, a GRN or a stock log
-        for dt in ("RVTI Sales Invoice", "RVTI GRN", "RVTI Stock Entry"):
-            for role, flags in m[dt].items():
-                if role != ROLE_ADMIN:
-                    self.assertNotIn("d", flags, f"{role} must not delete {dt}")
-        print("  -> Matrix matches the agreed roles [PASS]")
-
-    # ── Test 15: require_role blocks the wrong role ──
-    def test_15_require_role(self):
-        print("\n[TEST 15] Testing require_role()...")
-        mock_frappe.role_map["head.purchasing@rvti.com"] = [ROLE_PURCHASING]
-        mock_frappe.role_map["officer@rvti.com"] = [ROLE_WAREHOUSING]
-        mock_frappe.session.user = "head.purchasing@rvti.com"
-        require_role(ROLE_PURCHASING)  # no error
-        mock_frappe.session.user = "officer@rvti.com"
-        with self.assertRaises(ValueError) as ctx:  # the mock's frappe.throw raises ValueError
-            require_role(ROLE_PURCHASING)
-        self.assertIn("Head of Purchasing", str(ctx.exception))
-        mock_frappe.session.user = "Administrator"
-        require_role(ROLE_PURCHASING)  # Administrator always passes
-        self.assertTrue(has_any_role(ROLE_SALES, user="Administrator"))
-        print("  -> Right role passes, wrong role blocked, Administrator passes [PASS]")
-
-    # ── Test 16: Logout clears cached data ──
-    def test_16_logout_clears_cache(self):
-        print("\n[TEST 16] Logout clears the user's cache...")
-        mock_frappe.session.user = "juan@rvti.com"
-        on_logout()
-        self.assertEqual(mock_frappe.cleared_cache_for, ["juan@rvti.com"])
-        print("  -> Cache cleared for the logged-out user [PASS]")
-
-    # ── Test 17: Session timeout is set once and does not override a custom value ──
-    def test_17_session_timeout(self):
-        print("\n[TEST 17] Testing the 15-minute idle timeout setting...")
-        key = ("System Settings", "session_expiry")
-        mock_frappe.db.settings[key] = "06:00"  # Frappe default
-        set_session_timeout()
-        self.assertEqual(mock_frappe.db.settings[key], SESSION_TIMEOUT)
-        mock_frappe.db.settings[key] = "01:00"  # someone chose a custom value
-        set_session_timeout()
-        self.assertEqual(mock_frappe.db.settings[key], "01:00")
-        print("  -> Default replaced with 15 minutes; custom value left alone [PASS]")
 
 
 if __name__ == '__main__':

@@ -5,22 +5,19 @@ app_description = "RVTI Inventory and Supply Management System"
 app_email = "cedencom@rvti.com"
 app_license = "mit"
 
-# ── Custom Roles ─────────────────────────────────────────────────
-# The roles themselves are created by inventory_app.auth.setup_rbac (see below).
-# Job roles: Head of Purchasing, Warehousing Officer, Head of Sales, Head of Accounting.
-# New sign-ups start as "RVTI Employee" (no data access) until an admin assigns a job role.
+# ── Custom Roles (created automatically on install) ──────────────
 roles = [
-    {"role_name": "RVTI Admin", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Employee", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Purchasing", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Warehousing", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Sales", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Accounting", "desk_access": 1, "is_custom": 1},
+    {
+        "role_name": "RVTI Admin",
+        "desk_access": 1,
+        "is_custom": 1,
+    },
+    {
+        "role_name": "RVTI Employee",
+        "desk_access": 1,
+        "is_custom": 1,
+    },
 ]
-
-# ── Create the roles and set the 15-minute idle timeout ──────────
-after_install = "inventory_app.auth.setup_rbac"
-after_migrate = "inventory_app.auth.setup_rbac"
 
 # ── Login / Logout Audit Hooks ───────────────────────────────────
 on_login  = "inventory_app.auth.on_login"

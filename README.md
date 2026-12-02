@@ -40,24 +40,15 @@ Run the Auth & RBAC verification test suite:
 \\ash
 python tests/test_auth_rbac.py
 \
-All 17 test cases verify:
+All 8 test cases verify:
 1. User registration & default `RVTI Employee` role assignment
 2. Duplicate email rejection
 3. Required field validations
 4. Login audit logging hooks
 5. Logout audit logging hooks
-6. DocType permission files match the RBAC matrix (new users have no access)
+6. RBAC DocType permissions matrix (`RVTI Admin` has Full CRUD; `RVTI Employee` has Read-Only)
 7. Role switching & role replacement (`set_user_role` replaces previous role)
 8. User hard-deletion & successful email re-registration (`delete_user` frees email)
-9. A non-admin cannot add users
-10. Guest self-registration always gets `RVTI Employee`
-11. `RVTI Admin` also gets `System Manager`
-12. Admin can create accounts for each of the four job roles, and only RVTI roles
-13. A guest cannot pick a job role
-14. The agreed permissions (Purchasing, Warehousing, Sales, Accounting)
-15. `require_role()` allows the right role and blocks the wrong one
-16. Logout clears the user's cache
-17. The 15-minute idle timeout is applied without overriding a custom value
 
 ---
 
@@ -74,22 +65,6 @@ All 17 test cases verify:
 
 ## 👥 Roles & Access Control
 
-New sign-ups get **RVTI Employee**, which has no access to business data. An admin then assigns a job role in `/rvti-roles`.
-
-| Role | Who | Can do |
-|---|---|---|
-| **RVTI Admin** | System admin | Everything, including users and roles |
-| **RVTI Purchasing** | Head of Purchasing | Purchase orders, GRNs, inventory, suppliers, reports |
-| **RVTI Warehousing** | Warehousing Officer | Inventory records and reports |
-| **RVTI Sales** | Head of Sales | Sales invoices, customers, check stock, reports |
-| **RVTI Accounting** | Head of Accounting | Sales invoices, customers, read access to purchasing and stock records, reports |
-| **RVTI Employee** | New user | Nothing until a job role is assigned |
-
-The full table lives in `RBAC_MATRIX` in `inventory_app/inventory_app/auth.py`. After changing it, run:
-
-```bash
-python scripts/sync_doctype_permissions.py
-bench --site mysite.localhost migrate
-```
-
-Session rules (UC-01): idle timeout is 15 minutes, set on install/migrate unless an admin already changed it in System Settings. Logout and timeout both clear the user's cached data and the browser's stored data.
+- **Administrator**: Full system access, bench settings, and developer tools.
+- **RVTI Admin**: Full CRUD permissions across all RVTI DocTypes.
+- **RVTI Employee**: Read-only access across RVTI DocTypes.
