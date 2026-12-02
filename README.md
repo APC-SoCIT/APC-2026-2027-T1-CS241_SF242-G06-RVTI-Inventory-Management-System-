@@ -35,10 +35,11 @@ When you open this repository in GitHub Codespaces, the development container au
 
 ## 🧪 Running Automated Tests
 
-Run the Auth & RBAC verification test suite:
+Run the Auth & RBAC verification test suite, then the commercial workflow suite (purchase orders, GRNs, sales invoices):
 
 \\ash
 python tests/test_auth_rbac.py
+python tests/test_commercial_workflows.py
 \
 All 17 test cases verify:
 1. User registration & unassigned default (no business access until role assignment)
@@ -69,6 +70,12 @@ All 17 test cases verify:
 - **vti_stock_entry_item\**: Item child table for stock entry lines.
 - **vti_supplier\**: Vendor management.
 - **vti_customer\**: Customer profiles.
+- **rvti_supplier_contact**: Contact persons table on the supplier.
+- **rvti_purchase_order** (+ `rvti_purchase_order_item`): Draft → Pending Approval → Issued → Completed, plus Rejected.
+- **rvti_grn** (+ `rvti_grn_item`): Goods Received Note with automatic comparison to the PO, mismatch flag and Head of Purchasing sign-off.
+- **rvti_sales_invoice** (+ `rvti_sales_invoice_item`): Invoice with stock check, stock deduction and a print format.
+
+Shared logic: `inventory_app/rules.py` (pure rules, no Frappe) and `inventory_app/stock.py` (stock changes and stock logs).
 
 ---
 
@@ -92,3 +99,18 @@ bench --site mysite.localhost migrate
 ```
 
 Session rules (UC-01): idle timeout is 15 minutes, set on install/migrate unless an admin already changed it in System Settings. Logout and timeout both clear the user's cached data and the browser's stored data.
+
+
+---
+
+## 🧾 Commercial Workflows (UC-02, UC-04, UC-05)
+
+**Purchase order** (`RVTI Purchase Order`): Purchasing creates it as Draft, sends it for approval, and the Head of Purchasing approves (Issued) or rejects it with a reason (Rejected). Who approved and when is recorded. Only Draft orders can be edited. The order becomes Completed automatically when GRNs cover every line, or the Head of Purchasing can close it by hand.
+
+**GRN** (`RVTI GRN`): Created from an Issued PO ("Create GRN" button). Items are prefilled from the PO; enter what actually arrived. The system compares each line with the PO and flags **Shortage**, **Over-delivery** and **Damaged** (rejected quantity or Damaged condition). The Head of Purchasing then acknowledges the GRN, and for a mismatch must choose *Confirmed as Delivered* or *Resolved with Supplier* and write a note. On acknowledgment the GRN is timestamped, stock goes up by the **accepted** quantities only, a Receipt stock log is written, and the PO's received quantities are updated.
+
+**Sales invoice** (`RVTI Sales Invoice`): Sales or Accounting creates a Draft and presses *Issue Invoice*. Stock is checked first and the sale is blocked, with a list of what is short, if any item lacks stock. Otherwise the invoice is recorded, stock is deducted and a Dispatch stock log is written. *Print Invoice* uses the `RVTI Sales Invoice` print format. Accounting can cancel an issued invoice, which puts the stock back.
+
+**Open questions for the team:** RVTI's real invoice numbering convention (the invoice currently uses `RVTI-SI-YYYY-####`), and who approves a PO (currently the Head of Purchasing, set in `PO_APPROVER_ROLES` in `auth.py`).
+
+ERD changes (customer table, GRN and invoice tables): `docs/MSYADD1/ERD/ERD_UPDATE_commercial.md`.

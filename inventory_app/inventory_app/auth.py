@@ -67,6 +67,16 @@ RBAC_MATRIX = {
 }
 
 
+# =====================================================================
+# Who may run each workflow action (checked on the server with require_role)
+#   Admin always passes. See the DocType controllers for where these are used.
+# =====================================================================
+PO_APPROVER_ROLES = (ROLE_PURCHASING,)        # Pending Approval -> Issued / Rejected (UC-04)
+GRN_ACKNOWLEDGER_ROLES = (ROLE_PURCHASING,)   # Head of Purchasing signs off the GRN (UC-02)
+INVOICE_ISSUER_ROLES = (ROLE_SALES, ROLE_ACCOUNTING)   # UC-05: both are primary actors
+INVOICE_CANCEL_ROLES = (ROLE_ACCOUNTING,)     # cancelling an issued invoice puts stock back
+
+
 def permission_rows(doctype):
     """Builds the 'permissions' list for a DocType .json file from RBAC_MATRIX."""
     rows = []

@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"type\":\"header\",\"data\":{\"text\":\"RVTI Inventory System\",\"level\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RVTI Items\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Stock Entries\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Warehouses\"}},{\"type\":\"card\",\"data\":{\"card_name\":\"Inventory Masters\"}}]",
+ "content": "[{\"type\":\"header\",\"data\":{\"text\":\"RVTI Inventory System\",\"level\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RVTI Items\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Stock Entries\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Warehouses\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Purchase Orders\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Goods Received (GRN)\"}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Sales Invoices\"}},{\"type\":\"card\",\"data\":{\"card_name\":\"Inventory Masters\"}}]",
  "creation": "2026-09-30 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -62,9 +62,39 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchase Orders",
+   "link_count": 0,
+   "link_to": "RVTI Purchase Order",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Goods Received (GRN)",
+   "link_count": 0,
+   "link_to": "RVTI GRN",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Invoices",
+   "link_count": 0,
+   "link_to": "RVTI Sales Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-02 05:38:41.195517",
+ "modified": "2026-12-02 14:07:17.423274",
  "modified_by": "Administrator",
  "module": "RVTI Inventory App",
  "name": "RVTI Inventory",
@@ -114,6 +144,27 @@
    "doc_view": "List",
    "label": "Warehouses",
    "link_to": "RVTI Warehouse",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Purchase Orders",
+   "link_to": "RVTI Purchase Order",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Goods Received (GRN)",
+   "link_to": "RVTI GRN",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Sales Invoices",
+   "link_to": "RVTI Sales Invoice",
    "type": "DocType"
   },
   {
