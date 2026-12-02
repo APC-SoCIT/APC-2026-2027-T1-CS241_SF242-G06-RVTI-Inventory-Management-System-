@@ -710,6 +710,12 @@
   </div>
 
   <script>
+    // UC-01: arriving here means the user logged out or timed out, so clear anything cached in the browser.
+    try {
+      sessionStorage.clear();
+      Object.keys(localStorage).filter(k => k.toLowerCase().startsWith('rvti')).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+
     // Initialize CSRF Token from Jinja context
     window.csrf_token = "{{ csrf_token or '' }}";
 
@@ -970,6 +976,11 @@
         btn.classList.remove('loading');
         btn.disabled = false;
       }
+    }
+
+    // Shown when the session ended because of inactivity
+    if (new URLSearchParams(window.location.search).get('timeout') === '1') {
+      showToast('You were signed out after 15 minutes of inactivity. Please sign in again.', 'info');
     }
   </script>
 </body>
