@@ -1,6 +1,146 @@
 import frappe
 from datetime import datetime
 
+
+# =====================================================================
+# Roles (5 total: 1 Admin + 4 SRS Department Roles)
+# =====================================================================
+ROLE_ADMIN = "RVTI Admin"
+ROLE_PURCHASING = "RVTI Purchasing"    # Head of Purchasing
+ROLE_WAREHOUSING = "RVTI Warehousing"  # Warehousing Officer
+ROLE_SALES = "RVTI Sales"              # Head of Sales
+ROLE_ACCOUNTING = "RVTI Accounting"    # Head of Accounting
+
+BUSINESS_ROLES = [ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING]
+ASSIGNABLE_ROLES = [ROLE_ADMIN] + BUSINESS_ROLES
+
+ROLE_LABELS = {
+    ROLE_ADMIN: "Administrator",
+    ROLE_PURCHASING: "Head of Purchasing",
+    ROLE_WAREHOUSING: "Warehousing Officer",
+    ROLE_SALES: "Head of Sales",
+    ROLE_ACCOUNTING: "Head of Accounting",
+}
+
+# Idle session timeout (hh:mm). Frappe signs the user out after this much inactivity.
+SESSION_TIMEOUT = "00:15"
+_FRAPPE_DEFAULT_SESSION_EXPIRY = ("", "06:00", "06:00:00")
+
+
+# =====================================================================
+# Permission matrix (single source of truth)
+#   r = read, w = write, c = create, d = delete
+#   Whoever is not listed for a DocType has no access to it.
+#   The permissions in each DocType .json file are generated from this table
+#   (see scripts/sync_doctype_permissions.py) and checked by the tests.
+# =====================================================================
+RBAC_MATRIX = {
+    "RVTI Item": {  # inventory records (UC-03); Sales/Accounting read it to check stock
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwcd",
+        ROLE_SALES: "r", ROLE_ACCOUNTING: "r",
+    },
+    "RVTI Warehouse": {
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "r", ROLE_WAREHOUSING: "rwc",
+        ROLE_SALES: "r", ROLE_ACCOUNTING: "r",
+    },
+    "RVTI Stock Entry": {  # stock logs; only Admin can delete one
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwc", ROLE_WAREHOUSING: "rwc",
+        ROLE_ACCOUNTING: "r",
+    },
+    "RVTI Supplier": {
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd",
+        ROLE_WAREHOUSING: "r", ROLE_ACCOUNTING: "r",
+    },
+    "RVTI Customer": {
+        ROLE_ADMIN: "rwcd", ROLE_SALES: "rwcd", ROLE_ACCOUNTING: "rwc",
+    },
+    # --- Commercial workflows (DocTypes are added in the next steps) ---
+    "RVTI Purchase Order": {
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd", ROLE_ACCOUNTING: "r",
+    },
+    "RVTI GRN": {  # the Head of Purchasing acknowledges the GRN, not Warehousing
+        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwc", ROLE_ACCOUNTING: "r",
+    },
+    "RVTI Sales Invoice": {  # Sales and Accounting both issue invoices (UC-05)
+        ROLE_ADMIN: "rwcd", ROLE_SALES: "rwc", ROLE_ACCOUNTING: "rwc",
+    },
+}
+
+
+def permission_rows(doctype):
+    """Builds the 'permissions' list for a DocType .json file from RBAC_MATRIX."""
+    rows = []
+    for role, flags in RBAC_MATRIX[doctype].items():
+        row = {"role": role, "read": 1, "export": 1, "print": 1, "report": 1}
+        if "w" in flags:
+            row["write"] = 1
+        if "c" in flags:
+            row["create"] = 1
+        if "d" in flags:
+            row["delete"] = 1
+        if role == ROLE_ADMIN:
+            row["email"] = 1
+            row["share"] = 1
+        rows.append(row)
+    return rows
+
+
+def has_any_role(*roles, user=None):
+    """True if the user holds one of the roles. Admins always pass."""
+    user = user or frappe.session.user
+    if user == "Administrator":
+        return True
+    held = frappe.get_roles(user)
+    return any(r in held for r in roles) or ROLE_ADMIN in held or "System Manager" in held
+
+
+def require_role(*roles, message=None):
+    """Stops the action with a clear message unless the user holds one of the roles.
+    Use at the top of workflow actions (e.g. acknowledging a GRN)."""
+    if not has_any_role(*roles):
+        names = " or ".join(ROLE_LABELS.get(r, r) for r in roles)
+        frappe.throw(message or f"Not permitted. Only {names} can do this.", frappe.PermissionError)
+
+
+# =====================================================================
+# Install / migrate setup
+# =====================================================================
+def ensure_roles():
+    """Creates any missing RVTI roles (5 roles) and removes legacy 'RVTI Employee' if present."""
+    for role in ASSIGNABLE_ROLES:
+        if not frappe.db.exists("Role", role):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role,
+                "desk_access": 1,
+                "is_custom": 1,
+            }).insert(ignore_permissions=True)
+
+    # Clean up legacy 'RVTI Employee' role if left over from an earlier migration
+    if frappe.db.exists("Role", "RVTI Employee"):
+        try:
+            frappe.db.delete("Has Role", {"role": "RVTI Employee"})
+            frappe.delete_doc("Role", "RVTI Employee", force=True, ignore_permissions=True)
+        except Exception:
+            pass
+
+    frappe.db.commit()
+
+
+def set_session_timeout():
+    """Sets the idle timeout to SESSION_TIMEOUT, but only if nobody changed it from Frappe's default."""
+    current = frappe.db.get_single_value("System Settings", "session_expiry")
+    if not current or current in _FRAPPE_DEFAULT_SESSION_EXPIRY:
+        frappe.db.set_single_value("System Settings", "session_expiry", SESSION_TIMEOUT)
+        frappe.db.commit()
+
+
+def setup_rbac():
+    """Runs after install and after every migrate (see hooks.py)."""
+    ensure_roles()
+    set_session_timeout()
+
+
 def on_login(login_manager):
     user = login_manager.user
     if user in ("Administrator", "Guest"):
@@ -13,6 +153,7 @@ def on_login(login_manager):
     # from inventory_app.ai.review_queue import flag_for_review
     # flag_for_review(event="login", user=user)
 
+
 def on_logout():
     user = frappe.session.user
     if user in ("Administrator", "Guest"):
@@ -21,6 +162,11 @@ def on_logout():
         title="[RVTI] User Logout",
         message=f"User '{user}' logged out at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
     )
+    # UC-01 6a: clear this user's cached data (permissions, boot info) so nothing lingers after logout.
+    try:
+        frappe.clear_cache(user=user)
+    except Exception:
+        pass
 
 
 @frappe.whitelist(allow_guest=True)
@@ -42,11 +188,14 @@ def get_csrf():
 
 
 @frappe.whitelist(allow_guest=True)
-def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
+def register_user(full_name, email, password, role="", **kwargs):
     """
     Registers a new user in RVTI Inventory App:
-    - Public / guest self-registration: strictly defaults to role 'RVTI Employee'.
-    - Authenticated user adding another user: Only Admins can add new users (RVTI Employee cannot).
+    - Public / guest self-registration: created unassigned (no RVTI role / no business data access)
+      until an Admin assigns one of the 5 RVTI roles (Admin, Purchasing, Warehousing, Sales, Accounting).
+    - Duplicate emails are blocked.
+    - Authenticated user adding another user: Only Admins can add new users, and only with one of the
+      5 RVTI roles (or left unassigned).
     - When role is 'RVTI Admin', automatically grants 'System Manager' so the user has the
       abilities of the default administrator in Frappe.
     """
@@ -64,10 +213,12 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
         # Logged-in user is attempting to add a user:
         if not is_rvti_admin(caller):
             frappe.throw("Not permitted. Only Admins can add new users.", frappe.PermissionError)
-        role = role.strip() if (role and str(role).strip()) else "RVTI Employee"
+        role = role.strip() if (role and str(role).strip()) else ""
+        if role and role not in ASSIGNABLE_ROLES:
+            frappe.throw(f"'{role}' is not an RVTI role. Choose one of: {', '.join(ASSIGNABLE_ROLES)}.")
     else:
-        # Public self-registration (guest): strictly enforce default role 'RVTI Employee'
-        role = "RVTI Employee"
+        # Public self-registration (guest): starts unassigned (no data access) until an Admin assigns a role.
+        role = ""
 
     if frappe.db.exists("User", email):
         frappe.throw(f"An account with email '{email}' already exists. Please log in.")
@@ -78,8 +229,8 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
         if frappe.session.user != "Administrator":
             frappe.set_user("Administrator")
 
-        # Ensure role exists in database before user creation
-        if not frappe.db.exists("Role", role):
+        # Ensure selected RVTI role exists in database before user creation
+        if role and not frappe.db.exists("Role", role):
             frappe.get_doc({
                 "doctype": "Role",
                 "role_name": role,
@@ -88,19 +239,20 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
             }).insert(ignore_permissions=True)
             frappe.db.commit()
 
-        # Create new Frappe User with initial role
+        # Create new Frappe User
         user = frappe.new_doc("User")
         user.email = email
         user.first_name = full_name
         user.send_welcome_email = 0
         user.enabled = 1
         user.user_type = "System User"
-        user.append("roles", {"doctype": "Has Role", "role": role})
 
-        # Give RVTI Admin the abilities of default Administrator (System Manager)
-        if role == "RVTI Admin":
-            if not any(getattr(r, "role", r) == "System Manager" for r in user.roles):
-                user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
+        if role:
+            user.append("roles", {"doctype": "Has Role", "role": role})
+            # Give RVTI Admin the abilities of default Administrator (System Manager)
+            if role == ROLE_ADMIN:
+                if not any(getattr(r, "role", r) == "System Manager" for r in user.roles):
+                    user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
 
         user.insert(ignore_permissions=True)
 
@@ -111,11 +263,17 @@ def register_user(full_name, email, password, role="RVTI Employee", **kwargs):
         if frappe.session.user != original_user:
             frappe.set_user(original_user)
 
+    assigned_label = role if role else "Unassigned"
+    msg = (
+        f"Account for {full_name} created successfully with role '{role}'!"
+        if role
+        else f"Account for {full_name} created! Waiting for an Admin to assign a role."
+    )
     return {
         "status": "success",
-        "message": f"Account for {full_name} created successfully with role '{role}'!",
+        "message": msg,
         "user": email,
-        "role": role,
+        "role": assigned_label,
     }
 
 
@@ -165,10 +323,11 @@ def get_rvti_users():
         user["roles"] = assigned_roles
 
         # RVTI primary role helper for badge coloring
-        if "RVTI Admin" in assigned_roles:
-            user["rvti_role"] = "RVTI Admin"
-        elif "RVTI Employee" in assigned_roles:
-            user["rvti_role"] = "RVTI Employee"
+        business = [r for r in BUSINESS_ROLES if r in assigned_roles]
+        if ROLE_ADMIN in assigned_roles:
+            user["rvti_role"] = ROLE_ADMIN
+        elif business:
+            user["rvti_role"] = business[0]
         else:
             user["rvti_role"] = assigned_roles[0] if assigned_roles else "None"
 
@@ -398,5 +557,3 @@ def delete_user(email):
         "status": "success",
         "message": f"User '{display_name}' ({email}) has been permanently deleted and freed for re-registration.",
     }
-
-

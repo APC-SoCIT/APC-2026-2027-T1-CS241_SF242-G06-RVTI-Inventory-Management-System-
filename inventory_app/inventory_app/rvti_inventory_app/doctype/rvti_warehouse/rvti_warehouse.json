@@ -32,32 +32,55 @@
    "fieldname": "capacity_unit",
    "fieldtype": "Select",
    "label": "Capacity Unit",
-   "options": "m\u00b3\ntons\npcs\nbags"
+   "options": "m³\ntons\npcs\nbags"
   }
  ],
  "permissions": [
   {
+   "role": "RVTI Admin",
+   "read": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "write": 1,
    "create": 1,
    "delete": 1,
    "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "RVTI Admin",
-   "share": 1,
-   "write": 1
+   "share": 1
   },
   {
+   "role": "RVTI Purchasing",
+   "read": 1,
    "export": 1,
    "print": 1,
+   "report": 1
+  },
+  {
+   "role": "RVTI Warehousing",
    "read": 1,
+   "export": 1,
+   "print": 1,
    "report": 1,
-   "role": "RVTI Employee"
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "RVTI Sales",
+   "read": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "RVTI Accounting",
+   "read": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-09-27 00:00:00.000000",
+ "modified": "2026-12-02 04:22:59.927673",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

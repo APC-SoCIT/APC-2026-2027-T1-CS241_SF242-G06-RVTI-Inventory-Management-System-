@@ -64,7 +64,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-09-30 00:00:00.000000",
+ "modified": "2026-12-02 05:38:41.195517",
  "modified_by": "Administrator",
  "module": "RVTI Inventory App",
  "name": "RVTI Inventory",
@@ -78,7 +78,16 @@
    "role": "RVTI Admin"
   },
   {
-   "role": "RVTI Employee"
+   "role": "RVTI Purchasing"
+  },
+  {
+   "role": "RVTI Warehousing"
+  },
+  {
+   "role": "RVTI Sales"
+  },
+  {
+   "role": "RVTI Accounting"
   },
   {
    "role": "System Manager"

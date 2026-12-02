@@ -137,7 +137,7 @@
     }
     .stat-icon.total { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
     .stat-icon.admin { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
-    .stat-icon.employee { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .stat-icon.dept { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
     .stat-icon.unassigned { background: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }
     .stat-info .num { font-family: 'Outfit', sans-serif; font-size: 22px; font-weight: 800; line-height: 1; }
     .stat-info .label { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; font-weight: 500; }
@@ -199,7 +199,7 @@
       font-family: 'Outfit', sans-serif;
     }
     .avatar-admin    { background: linear-gradient(135deg, #b45309, #f59e0b); color: #fff; box-shadow: 0 0 10px rgba(245,158,11,0.3); }
-    .avatar-employee { background: linear-gradient(135deg, #15803d, #22c55e); color: #fff; box-shadow: 0 0 10px rgba(34,197,94,0.25); }
+    .avatar-dept { background: linear-gradient(135deg, #15803d, #22c55e); color: #fff; box-shadow: 0 0 10px rgba(34,197,94,0.25); }
     .avatar-other    { background: linear-gradient(135deg, #0369a1, #38bdf8); color: #fff; }
     .avatar-none     { background: rgba(51,65,85,0.6); color: #94a3b8; }
 
@@ -220,7 +220,7 @@
       letter-spacing: 0.01em; line-height: 1.3;
     }
     .chip-admin    { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
-    .chip-employee { background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .chip-dept { background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
     .chip-frappe   { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
     .chip-none     { background: rgba(100,116,139,0.18); color: #94a3b8; border: 1px solid rgba(100,116,139,0.25); }
     
@@ -1078,10 +1078,10 @@
               </div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon employee">👷</div>
+              <div class="stat-icon dept">🏢</div>
               <div class="stat-info">
-                <div class="num" id="empCount">0</div>
-                <div class="label">RVTI Employees</div>
+                <div class="num" id="deptCount">0</div>
+                <div class="label">Department Users</div>
               </div>
             </div>
             <div class="stat-card">
@@ -1108,7 +1108,7 @@
             <div class="filter-tabs">
               <button class="tab-btn active" onclick="setFilter('all', this)">All</button>
               <button class="tab-btn" onclick="setFilter('RVTI Admin', this)">Admins</button>
-              <button class="tab-btn" onclick="setFilter('RVTI Employee', this)">Employees</button>
+              <button class="tab-btn" onclick="setFilter('Department', this)">Departments</button>
               <button class="tab-btn" onclick="setFilter('None', this)">Unassigned</button>
             </div>
           </div>
@@ -1223,9 +1223,10 @@
         const roles = Array.isArray(u.roles) ? u.roles : (u.rvti_role && u.rvti_role !== 'None' ? [u.rvti_role] : []);
         const isSelf = (currentUser && u.name.toLowerCase() === currentUser.toLowerCase());
 
+        const DEPT_ROLES = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
         let avatarClass = 'avatar-none';
         if (roles.includes('RVTI Admin')) avatarClass = 'avatar-admin';
-        else if (roles.includes('RVTI Employee')) avatarClass = 'avatar-employee';
+        else if (roles.some(r => DEPT_ROLES.includes(r))) avatarClass = 'avatar-dept';
         else if (roles.length) avatarClass = 'avatar-other';
 
         // Render chips for all assigned roles
@@ -1237,7 +1238,10 @@
             let chipClass = 'chip-frappe';
             let icon = '🛡️';
             if (r === 'RVTI Admin') { chipClass = 'chip-admin'; icon = '👑'; }
-            else if (r === 'RVTI Employee') { chipClass = 'chip-employee'; icon = '👷'; }
+            else if (r === 'RVTI Purchasing') { chipClass = 'chip-dept'; icon = '🛒'; }
+            else if (r === 'RVTI Warehousing') { chipClass = 'chip-dept'; icon = '📦'; }
+            else if (r === 'RVTI Sales') { chipClass = 'chip-dept'; icon = '🧾'; }
+            else if (r === 'RVTI Accounting') { chipClass = 'chip-dept'; icon = '📊'; }
             else if (r === 'System Manager') { chipClass = 'chip-admin'; icon = '⚡'; }
 
             const removeAction = (!isViewerAdmin || isSelf) ? '' :
@@ -1283,9 +1287,10 @@
     }
 
     function updateStats(users) {
+      const deptRoles = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
       document.getElementById('totalCount').textContent = users.length;
       document.getElementById('adminCount').textContent = users.filter(u => (u.roles || []).includes('RVTI Admin')).length;
-      document.getElementById('empCount').textContent   = users.filter(u => (u.roles || []).includes('RVTI Employee')).length;
+      document.getElementById('deptCount').textContent  = users.filter(u => (u.roles || []).some(r => deptRoles.includes(r))).length;
       document.getElementById('allRolesCount').textContent = masterRoles.length;
     }
 
@@ -1304,6 +1309,9 @@
       if (currentFilter !== 'all') {
         if (currentFilter === 'None') {
           list = list.filter(u => !u.roles || u.roles.length === 0);
+        } else if (currentFilter === 'Department') {
+          const deptRoles = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
+          list = list.filter(u => (u.roles || []).some(r => deptRoles.includes(r)));
         } else {
           list = list.filter(u => (u.roles || []).includes(currentFilter));
         }
@@ -1521,7 +1529,7 @@
         return `
           <label class="role-checkbox-item">
             <input type="checkbox" value="${escHtml(r)}" ${isChecked ? 'checked' : ''} />
-            <span>${r === 'RVTI Admin' ? '👑' : r === 'RVTI Employee' ? '👷' : '🛡️'} ${escHtml(r)}</span>
+            <span>${r === 'RVTI Admin' ? '👑' : r === 'RVTI Purchasing' ? '🛒' : r === 'RVTI Warehousing' ? '📦' : r === 'RVTI Sales' ? '🧾' : r === 'RVTI Accounting' ? '📊' : '🛡️'} ${escHtml(r)}</span>
           </label>
         `;
       }).join('');
@@ -1606,12 +1614,31 @@
       document.getElementById('logoutModal').classList.remove('open');
     }
 
-    async function confirmLogout() {
+    function clearBrowserData() {
       try {
-        await fetch('/api/method/logout', { method: 'POST' });
-      } catch {}
-      window.location.href = '/rvti-login';
+        sessionStorage.clear();
+        Object.keys(localStorage).filter(k => k.toLowerCase().startsWith('rvti')).forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
     }
+
+    async function confirmLogout(reason) {
+      try {
+        await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': csrfToken || '' } });
+      } catch {}
+      clearBrowserData();
+      window.location.href = reason === 'timeout' ? '/rvti-login?timeout=1' : '/rvti-login';
+    }
+
+    // UC-01 6a: sign out after 15 minutes without activity
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    let idleTimer = null;
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => confirmLogout('timeout'), IDLE_LIMIT_MS);
+    }
+    ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev =>
+      document.addEventListener(ev, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
 
     async function handleLogout() {
       openLogoutModal();
@@ -1639,19 +1666,20 @@
       document.getElementById('addUserForm').reset();
       const select = document.getElementById('newUserRole');
       
-      const rvtiRoles = ['RVTI Employee', 'RVTI Admin'];
-      const otherRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
-      
+      // Admin-created accounts can only get one of the 5 RVTI roles (or stay unassigned)
       select.innerHTML = `
-        <optgroup label="RVTI Custom Roles">
-          <option value="RVTI Employee" selected>👷 RVTI Employee (Default)</option>
-          <option value="RVTI Admin">👑 RVTI Admin</option>
+        <optgroup label="Department Roles">
+          <option value="RVTI Purchasing">🛒 Head of Purchasing</option>
+          <option value="RVTI Warehousing">📦 Warehousing Officer</option>
+          <option value="RVTI Sales">🧾 Head of Sales</option>
+          <option value="RVTI Accounting">📊 Head of Accounting</option>
         </optgroup>
-        <optgroup label="Frappe Default Roles">
-          ${otherRoles.map(r => `<option value="${escHtml(r)}">🛡️ ${escHtml(r)}</option>`).join('')}
+        <optgroup label="Administration">
+          <option value="RVTI Admin">👑 Administrator</option>
+          <option value="" selected>⚪ Unassigned (assign role later)</option>
         </optgroup>
       `;
-      
+
       document.getElementById('addUserModal').classList.add('open');
       setTimeout(() => document.getElementById('newUserName').focus(), 120);
     }
@@ -1696,7 +1724,7 @@
         const data = await resp.json();
 
         if (resp.ok && data.message && data.message.status === 'success') {
-          showToast(`✓ Created account for ${fullName} (${role})`, 'success');
+          showToast(`✓ Created account for ${fullName} (${role || 'Unassigned'})`, 'success');
           closeAddUserModal();
           await loadUsers();
         } else {
