@@ -1238,6 +1238,10 @@
             let icon = '🛡️';
             if (r === 'RVTI Admin') { chipClass = 'chip-admin'; icon = '👑'; }
             else if (r === 'RVTI Employee') { chipClass = 'chip-employee'; icon = '👷'; }
+            else if (r === 'RVTI Purchasing') { chipClass = 'chip-employee'; icon = '🛒'; }
+            else if (r === 'RVTI Warehousing') { chipClass = 'chip-employee'; icon = '📦'; }
+            else if (r === 'RVTI Sales') { chipClass = 'chip-employee'; icon = '🧾'; }
+            else if (r === 'RVTI Accounting') { chipClass = 'chip-employee'; icon = '📊'; }
             else if (r === 'System Manager') { chipClass = 'chip-admin'; icon = '⚡'; }
 
             const removeAction = (!isViewerAdmin || isSelf) ? '' :
@@ -1606,12 +1610,31 @@
       document.getElementById('logoutModal').classList.remove('open');
     }
 
-    async function confirmLogout() {
+    function clearBrowserData() {
       try {
-        await fetch('/api/method/logout', { method: 'POST' });
-      } catch {}
-      window.location.href = '/rvti-login';
+        sessionStorage.clear();
+        Object.keys(localStorage).filter(k => k.toLowerCase().startsWith('rvti')).forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
     }
+
+    async function confirmLogout(reason) {
+      try {
+        await fetch('/api/method/logout', { method: 'POST', headers: { 'X-Frappe-CSRF-Token': csrfToken || '' } });
+      } catch {}
+      clearBrowserData();
+      window.location.href = reason === 'timeout' ? '/rvti-login?timeout=1' : '/rvti-login';
+    }
+
+    // UC-01 6a: sign out after 15 minutes without activity
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    let idleTimer = null;
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => confirmLogout('timeout'), IDLE_LIMIT_MS);
+    }
+    ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev =>
+      document.addEventListener(ev, resetIdleTimer, { passive: true }));
+    resetIdleTimer();
 
     async function handleLogout() {
       openLogoutModal();
@@ -1639,19 +1662,20 @@
       document.getElementById('addUserForm').reset();
       const select = document.getElementById('newUserRole');
       
-      const rvtiRoles = ['RVTI Employee', 'RVTI Admin'];
-      const otherRoles = masterRoles.filter(r => !rvtiRoles.includes(r));
-      
+      // Admin-created accounts can only get an RVTI role (job roles, new user, or admin)
       select.innerHTML = `
-        <optgroup label="RVTI Custom Roles">
-          <option value="RVTI Employee" selected>👷 RVTI Employee (Default)</option>
-          <option value="RVTI Admin">👑 RVTI Admin</option>
+        <optgroup label="Job roles">
+          <option value="RVTI Purchasing">🛒 Head of Purchasing</option>
+          <option value="RVTI Warehousing">📦 Warehousing Officer</option>
+          <option value="RVTI Sales">🧾 Head of Sales</option>
+          <option value="RVTI Accounting">📊 Head of Accounting</option>
         </optgroup>
-        <optgroup label="Frappe Default Roles">
-          ${otherRoles.map(r => `<option value="${escHtml(r)}">🛡️ ${escHtml(r)}</option>`).join('')}
+        <optgroup label="Other">
+          <option value="RVTI Employee" selected>👷 New user (no access until a role is assigned)</option>
+          <option value="RVTI Admin">👑 Administrator</option>
         </optgroup>
       `;
-      
+
       document.getElementById('addUserModal').classList.add('open');
       setTimeout(() => document.getElementById('newUserName').focus(), 120);
     }
