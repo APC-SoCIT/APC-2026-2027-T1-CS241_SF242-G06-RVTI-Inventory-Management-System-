@@ -17,7 +17,15 @@ roles = [
         "desk_access": 1,
         "is_custom": 1,
     },
+    {"role_name": "RVTI Purchasing", "desk_access": 1, "is_custom": 1},
+    {"role_name": "RVTI Warehousing", "desk_access": 1, "is_custom": 1},
+    {"role_name": "RVTI Sales", "desk_access": 1, "is_custom": 1},
+    {"role_name": "RVTI Accounting", "desk_access": 1, "is_custom": 1},
 ]
+
+# Create the department roles on install and after every migrate
+after_install = "inventory_app.auth.ensure_rvti_roles"
+after_migrate = "inventory_app.auth.ensure_rvti_roles"
 
 # ── Login / Logout Audit Hooks ───────────────────────────────────
 on_login  = "inventory_app.auth.on_login"

@@ -1,6 +1,105 @@
 import frappe
 from datetime import datetime
 
+from inventory_app.commercial import (
+    ROLE_ADMIN,
+    ROLE_PURCHASING,
+    ROLE_WAREHOUSING,
+    ROLE_SALES,
+    ROLE_ACCOUNTING,
+)
+
+# ── RBAC for the commercial workflows ────────────────────────────
+RVTI_DEPARTMENT_ROLES = [ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING]
+
+# role -> doctype -> permissions. The DocType JSON files must match this table.
+# Purchasing : POs, GRNs (acknowledges them), inventory records, reports
+# Warehousing: inventory records (UC-03) and reports
+# Sales      : invoices and reports
+# Accounting : invoices (UC-05) and reports. Not read-only.
+# Each role matches the use case diagram: no access to use cases it is not linked to.
+_FULL = ["read", "write", "create", "report", "print", "export"]
+_VIEW = ["read", "report", "print", "export"]
+_INVENTORY = _FULL + ["delete"]  # UC-03: view, add, edit and delete inventory records
+
+RBAC_MATRIX = {
+    ROLE_PURCHASING: {
+        "RVTI Purchase Order": _FULL,
+        "RVTI Goods Received Note": _FULL,
+        "RVTI Supplier": _FULL,
+        "RVTI Item": _INVENTORY,
+        "RVTI Warehouse": ["read"],
+        "RVTI Stock Entry": _VIEW,
+    },
+    ROLE_WAREHOUSING: {
+        "RVTI Item": _INVENTORY,
+        "RVTI Warehouse": _FULL,
+        "RVTI Stock Entry": _VIEW,
+    },
+    ROLE_SALES: {
+        "RVTI Sales Invoice": _FULL,
+        "RVTI Customer": _FULL,
+        "RVTI Item": _VIEW,
+    },
+    ROLE_ACCOUNTING: {
+        "RVTI Sales Invoice": _FULL,
+        "RVTI Customer": _FULL,
+        "RVTI Item": _VIEW,
+    },
+}
+
+# ── UC-01 login rules ────────────────────────────────────────────
+# Invalid login is denied and the user retries. There is no lockout.
+LOGIN_RETRY_LIMIT = 0         # 0 turns off the Frappe lockout
+SESSION_TIMEOUT = "00:30:00"  # idle session expiry (HH:MM:SS)
+
+
+def apply_session_settings():
+    """Set session timeout and unlimited login retry in System Settings."""
+    try:
+        frappe.db.set_single_value("System Settings", "session_expiry", SESSION_TIMEOUT)
+        frappe.db.set_single_value("System Settings", "allow_consecutive_login_attempts", LOGIN_RETRY_LIMIT)
+    except Exception:
+        frappe.log_error(title="[RVTI] Could not apply session settings", message=frappe.get_traceback())
+
+
+def ensure_rvti_roles():
+    """Create the department roles if they are missing (install and migrate)."""
+    for role in ["RVTI Admin", "RVTI Employee"] + RVTI_DEPARTMENT_ROLES:
+        if not frappe.db.exists("Role", role):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role,
+                "desk_access": 1,
+                "is_custom": 1,
+            }).insert(ignore_permissions=True)
+    apply_session_settings()
+    frappe.db.commit()
+
+
+def has_rvti_role(*roles, user=None):
+    """True if the user has one of the roles. Admins always pass."""
+    user = user or frappe.session.user
+    if user == "Administrator":
+        return True
+    have = set(frappe.get_roles(user))
+    if "RVTI Admin" in have or "System Manager" in have:
+        return True
+    return bool(have & set(roles))
+
+
+def get_user_roles(user=None):
+    return frappe.get_roles(user or frappe.session.user)
+
+
+@frappe.whitelist()
+def check_stock_availability(item, qty=1):
+    """Any RVTI role with item access can check stock availability."""
+    if not has_rvti_role(ROLE_SALES, ROLE_ACCOUNTING, ROLE_PURCHASING, ROLE_WAREHOUSING, "RVTI Employee"):
+        frappe.throw("Not permitted to check stock.", frappe.PermissionError)
+    current = frappe.db.get_value("RVTI Item", item, "current_stock") or 0
+    return {"item": item, "available": current, "enough": float(current) >= float(qty or 0)}
+
 def on_login(login_manager):
     user = login_manager.user
     if user in ("Administrator", "Guest"):
@@ -21,6 +120,11 @@ def on_logout():
         title="[RVTI] User Logout",
         message=f"User '{user}' logged out at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
     )
+    # Clear cached data for this user so nothing stays after logout
+    try:
+        frappe.clear_cache(user=user)
+    except Exception:
+        pass
 
 
 @frappe.whitelist(allow_guest=True)
@@ -167,6 +271,8 @@ def get_rvti_users():
         # RVTI primary role helper for badge coloring
         if "RVTI Admin" in assigned_roles:
             user["rvti_role"] = "RVTI Admin"
+        elif any(r in assigned_roles for r in RVTI_DEPARTMENT_ROLES):
+            user["rvti_role"] = next(r for r in RVTI_DEPARTMENT_ROLES if r in assigned_roles)
         elif "RVTI Employee" in assigned_roles:
             user["rvti_role"] = "RVTI Employee"
         else:

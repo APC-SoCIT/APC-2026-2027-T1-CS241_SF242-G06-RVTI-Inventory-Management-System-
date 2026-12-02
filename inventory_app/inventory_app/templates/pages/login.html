@@ -860,6 +860,13 @@
       }
     }
 
+    // Show a notice when the session timed out
+    window.addEventListener('load', () => {
+      if (new URLSearchParams(window.location.search).get('timeout') === '1') {
+        showToast("Your session timed out. Please sign in again.", "error");
+      }
+    });
+
     // Handle Login Submit
     async function handleLogin(e) {
       e.preventDefault();
@@ -898,7 +905,10 @@
           return;
         } else {
           const errorMsg = parseFrappeError(data, "Invalid credentials. Please verify your email and password.");
+          // Invalid login: deny access and let the user retry
           showToast(errorMsg, "error");
+          document.getElementById('loginPwd').value = '';
+          document.getElementById('loginPwd').focus();
         }
       } catch (err) {
         showToast("Unable to connect to server. Please check your connection.", "error");

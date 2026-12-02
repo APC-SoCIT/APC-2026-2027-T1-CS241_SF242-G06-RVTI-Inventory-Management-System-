@@ -39,6 +39,7 @@ Run the Auth & RBAC verification test suite:
 
 \\ash
 python tests/test_auth_rbac.py
+python tests/test_commercial_workflows.py
 \
 All 8 test cases verify:
 1. User registration & default `RVTI Employee` role assignment
@@ -58,8 +59,11 @@ All 8 test cases verify:
 - **vti_warehouse\**: Storage locations and warehouses.
 - **vti_stock_entry\**: Stock movement and reconciliation transactions.
 - **vti_stock_entry_item\**: Item child table for stock entry lines.
-- **vti_supplier\**: Vendor management.
-- **vti_customer\**: Customer profiles.
+- **vti_supplier\**: Vendor catalog with payment terms (COD, Net 15 to Net 60) and a contact persons table.
+- **vti_customer\**: Customer profiles with billing and shipping addresses.
+- **rvti_purchase_order**: Draft, Pending Approval, Issued, Completed, plus Rejected.
+- **rvti_goods_received_note**: GRN intake (UC-02). Compares received vs ordered quantity and flags shortages, over-delivery and rejected or damaged goods. The Head of Purchasing picks a resolution and writes a note before sign-off.
+- **rvti_sales_invoice**: Draft, Issued, Cancelled. Issuing deducts stock.
 
 ---
 
@@ -68,3 +72,11 @@ All 8 test cases verify:
 - **Administrator**: Full system access, bench settings, and developer tools.
 - **RVTI Admin**: Full CRUD permissions across all RVTI DocTypes.
 - **RVTI Employee**: Read-only access across RVTI DocTypes.
+- **RVTI Purchasing**: POs, GRNs (the Head of Purchasing acknowledges them), inventory records (add, edit, delete), reports.
+- **RVTI Warehousing**: Inventory records (add, edit, delete, UC-03) and reports.
+- **RVTI Sales**: Invoices and reports.
+- **RVTI Accounting**: Invoices (UC-05) and reports. Not read-only.
+
+Login (UC-01): an invalid login is denied and the user retries, with no lockout. Idle sessions expire after 30 minutes, and logout clears the user's server cache and the browser storage. These are applied to System Settings on install and migrate.
+
+The permission table lives in `RBAC_MATRIX` in `inventory_app/auth.py`. The DocType JSON files must match it.

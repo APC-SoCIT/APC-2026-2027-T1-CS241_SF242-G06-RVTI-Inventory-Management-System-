@@ -1606,12 +1606,37 @@
       document.getElementById('logoutModal').classList.remove('open');
     }
 
-    async function confirmLogout() {
+    // Clear everything stored in the browser for this session
+    async function clearClientCache() {
+      try { localStorage.clear(); } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
+      try {
+        if (window.caches) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
+    }
+
+    async function confirmLogout(reason) {
       try {
         await fetch('/api/method/logout', { method: 'POST' });
       } catch {}
-      window.location.href = '/rvti-login';
+      await clearClientCache();
+      window.location.href = reason === 'timeout' ? '/rvti-login?timeout=1' : '/rvti-login';
     }
+
+    // Session timeout: sign out after 30 minutes without activity (matches the server setting)
+    const IDLE_LIMIT_MS = 30 * 60 * 1000;
+    let idleTimer = null;
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => confirmLogout('timeout'), IDLE_LIMIT_MS);
+    }
+    ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev =>
+      document.addEventListener(ev, resetIdleTimer, { passive: true })
+    );
+    resetIdleTimer();
 
     async function handleLogout() {
       openLogoutModal();

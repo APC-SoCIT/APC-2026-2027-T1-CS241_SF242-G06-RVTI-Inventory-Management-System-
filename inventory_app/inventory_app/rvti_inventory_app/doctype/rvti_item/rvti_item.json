@@ -44,7 +44,7 @@
    "fieldname": "unit",
    "fieldtype": "Select",
    "label": "Unit",
-   "options": "kg\nm\u00b3\nL\npcs\nbags\ntons",
+   "options": "kg\nm³\nL\npcs\nbags\ntons",
    "reqd": 1
   },
   {
@@ -120,6 +120,40 @@
    "read": 1,
    "report": 1,
    "role": "RVTI Employee"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Purchasing",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Warehousing",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Sales"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RVTI Accounting"
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
