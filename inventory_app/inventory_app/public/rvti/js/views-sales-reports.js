@@ -585,7 +585,9 @@
     sales: { label: 'Sales invoices', roles: ['purchasing', 'sales', 'accounting'], filters: ['date', 'search'],
       cols: [['Invoice No.', 'id'], ['Date', 'date'], ['Customer', 'customer'], ['D.R. #', 'drNo'], ['VATable Sales', 'vatableSales', 1, 'money'], ['VAT Amount', 'vatAmount', 1, 'money'], ['Total', 'total', 1, 'money'], ['Issued by', 'by']] },
     dr: { label: 'Delivery receipts', roles: ['purchasing', 'sales', 'accounting', 'warehouse'], filters: ['date', 'search'],
-      cols: [['DR No.', 'id'], ['Date', 'date'], ['Client Name', 'clientName'], ['Project', 'project'], ['Term', 'term'], ['Total Amount', 'total', 1, 'money']] }
+      cols: [['DR No.', 'id'], ['Date', 'date'], ['Client Name', 'clientName'], ['Project', 'project'], ['Term', 'term'], ['Total Amount', 'total', 1, 'money']] },
+    incident: { label: 'Incident reports', roles: ['purchasing', 'sales', 'accounting', 'warehouse'], filters: ['date', 'search'],
+      cols: [['Control No.', 'controlNo'], ['Date', 'date'], ['What / Anong Nangyari', 'what'], ['Where / Saan', 'where'], ['Prepared By', 'preparedBy']] }
   };
 
   R.views.reports = async function (root, ctx) {
@@ -614,7 +616,7 @@
     }
 
     async function collect() {
-      const [items, sups, pos, grns, invs, drs] = await Promise.all([R.api.items.list(), R.api.suppliers.list(), R.api.pos.list(), R.api.grns.list(), R.api.invoices.list(), R.api.drs.list()]);
+      const [items, sups, pos, grns, invs, drs, incidents] = await Promise.all([R.api.items.list(), R.api.suppliers.list(), R.api.pos.list(), R.api.grns.list(), R.api.invoices.list(), R.api.drs.list(), R.api.incidents.list()]);
       const sn = id => (sups.find(s => s.id === id) || {}).name || '';
       const inRange = d => (!st.from || d >= st.from) && (!st.to || d <= st.to);
       const q = st.search.trim().toLowerCase(), has = o => !q || Object.values(o).join(' ').toLowerCase().includes(q);
@@ -664,6 +666,11 @@
           project: r.project || r.projectName || '-',
           term: r.term || '-'
         })).filter(r => inRange(r.date) && has(r)); break;
+        case 'incident': rows = incidents.map(r => ({
+          ...r,
+          controlNo: r.controlNo || r.id,
+          preparedBy: r.preparedBy || '-'
+        })).filter(r => inRange(r.date) && has(r)); break;
         default: rows = invs.map(i => ({
           ...i,
           drNo: i.drNo || '-',
@@ -698,6 +705,8 @@
         const by = {}; rows.forEach(r => r.lines.forEach(l => { by[l.name] = (by[l.name] || 0) + l.qty; })); const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0]; if (best) out.push(`${best[0]} is the best seller with ${best[1]} units.`);
       } else if (st.type === 'dr') {
         const tot = rows.reduce((s, r) => s + (r.total || 0), 0); out.push(`${rows.length} delivery receipt${rows.length === 1 ? '' : 's'} totalling ${money(tot)}.`);
+      } else if (st.type === 'incident') {
+        out.push(`${rows.length} incident report${rows.length === 1 ? '' : 's'} filed in the selected period.`);
       } else if (st.type === 'po') { const ai = rows.filter(r => r.source === 'AI').length; out.push(`${ai} of ${rows.length} orders began as AI suggestions; all were approved by a person.`); }
       else if (st.type === 'grn') { const d = rows.filter(r => r.discrepancy === 'Yes').length; out.push(d ? `${d} GRN${d === 1 ? '' : 's'} recorded a quantity discrepancy.` : 'No quantity discrepancies were recorded.'); }
       return out;

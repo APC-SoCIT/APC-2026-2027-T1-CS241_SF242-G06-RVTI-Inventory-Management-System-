@@ -8,6 +8,7 @@
     { id: 'purchase-orders', label: 'Purchase orders', perm: 'po' },
     { id: 'invoices', label: 'Sales invoices', perm: 'invoice' },
     { id: 'delivery-receipts', label: 'Delivery receipts', perm: 'dr' },
+    { id: 'incidents', label: 'Incident reports', perm: 'incident' },
     { id: 'reports', label: 'Reports', perm: 'reports' }
   ];
   const app = () => $('#app');

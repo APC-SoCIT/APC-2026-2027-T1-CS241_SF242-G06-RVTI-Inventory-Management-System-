@@ -129,6 +129,26 @@
       .rvti-grn-table th{font-size:9px;font-weight:700;text-align:center;padding:4px 3px}
       .rvti-grn-table th.red-hd{color:#dc2626;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       .rvti-grn-table td{font-size:9.5px;padding:4px 3px}
+      .rvti-ir{padding:10px 18px;color:#111;font-family:Arial,Helvetica,sans-serif}
+      .rvti-ir-head{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:14px}
+      .rvti-ir-logo{width:84px;height:auto;object-fit:contain}
+      .rvti-ir-co{text-align:center}
+      .rvti-ir-co-name{font-size:16px;font-weight:800;color:#17365d;letter-spacing:0.02em;line-height:1.2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-ir-co-meta{font-size:11.5px;color:#111;line-height:1.3}
+      .rvti-ir-title-wrap{text-align:center;margin:8px 0 18px}
+      .rvti-ir-title{font-size:20px;font-weight:800;letter-spacing:0.02em}
+      .rvti-ir-sub{font-size:14px;font-weight:700;margin-top:2px}
+      .rvti-ir-meta{display:flex;justify-content:space-between;gap:24px;margin-bottom:16px;font-size:12px;font-weight:700}
+      .rvti-ir-meta-item{display:flex;align-items:baseline;gap:8px;flex:1}
+      .rvti-ir-meta-item .line{flex:1;border-bottom:1px solid #111;min-height:16px;padding:0 4px;font-weight:600}
+      .rvti-ir-sec{margin-bottom:12px}
+      .rvti-ir-q{font-size:11.5px;font-weight:800;margin-left:16px;margin-bottom:4px}
+      .rvti-ir-lines{min-height:88px;line-height:22px;font-size:11.5px;padding:0 4px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 21px,#111 21px,#111 22px);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rvti-ir-text{white-space:pre-wrap;word-break:break-word}
+      .rvti-ir-sigs{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:28px}
+      .rvti-ir-sig-lbl{font-size:11.5px;font-weight:800;margin-bottom:24px}
+      .rvti-ir-sig-space{border-bottom:1px solid #111;min-height:18px;text-align:center;font-weight:700;font-size:11.5px;padding-bottom:2px}
+      .rvti-ir-sig-cap{text-align:center;font-size:11px;margin-top:3px}
     </style></head><body>${html}</body></html>`);
     d.close();
     setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 1500); }, 250);

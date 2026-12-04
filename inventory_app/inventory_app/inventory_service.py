@@ -27,6 +27,9 @@ RVTI_COMPANY_INFO = {
     "dr_address_line1": "RM 102 WC BLDG. 192 A. LUNA ST.",
     "dr_address_line2": "BRGY. POBLACION MANDALUYONG CITY 1550",
     "tel": "8534-5180",
+    "ir_tel": "8532-3782",
+    "ir_email": "info_rvti2017@yahoo.com",
+    "ir_address": "RM 102, WC Bldg. 192 A. Luna St., Brgy. Poblacion, Mandaluyong City",
     "dr_contact": "Telephone No. 239-9982 or 534-5180, Email Add: info_rvti2017@yahoo.com",
     "vat_reg_tin": "009-660-096-000",
     "vat_rate": 0.12,
@@ -967,3 +970,91 @@ def get_books_ledger(item_code=None, limit=50):
         })
 
     return {"status": "success", "count": len(entries), "ledger_entries": entries}
+
+
+@frappe.whitelist()
+def create_incident_report(
+    what,
+    who,
+    when,
+    where,
+    why,
+    how,
+    control_no=None,
+    date=None,
+    prepared_by="",
+    received_by="",
+    item_code=None,
+    quantity_affected=0,
+):
+    """
+    Create an official RVTI Incident Report (Agarang Pag-Uulat ng Pangyayari)
+    matching RVTI-INCIDENT-REPORT-SAMPLE-COPY.pdf.
+    """
+    required_fields = [
+        ("what", what, "A. WHAT/ANONG NANGYARI?"),
+        ("who", who, "B. WHO/SINO ANG KASANGKOT?"),
+        ("when", when, "C. WHEN (DATE & TIME) / KAILAN AT ANONG ORAS NANGYARI?"),
+        ("where", where, "D. WHERE / SAAN NANGYARI?"),
+        ("why", why, "E. WHY / BAKIT NANGYARI?"),
+        ("how", how, "F. HOW / PAANO NANGYARI?"),
+    ]
+    for field_key, val, label in required_fields:
+        if not val or not str(val).strip():
+            return {
+                "status": "error",
+                "field": field_key,
+                "message": f"{label} is required.",
+                "correction_prompt": f"Please complete section '{label}'."
+            }
+
+    yy = datetime.now().strftime("%y")
+    resolved_control_no = (control_no or "").strip() or f"IR-{yy}-0001"
+    formatted_date = _fmt_slash_date(date) if hasattr(globals().get("_fmt_slash_date"), "__call__") else (
+        datetime.strptime(date, "%Y-%m-%d").strftime("%#m/%#d/%Y") if date and len(str(date)) == 10 else (date or datetime.now().strftime("%m/%d/%Y"))
+    )
+
+    document_fields = {
+        "company": {
+            "legal_name": RVTI_COMPANY_INFO["legal_name"],
+            "address": RVTI_COMPANY_INFO["ir_address"],
+            "tel": RVTI_COMPANY_INFO["ir_tel"],
+            "email": RVTI_COMPANY_INFO["ir_email"],
+        },
+        "title": "INCIDENT REPORT FORM",
+        "subtitle": "(AGARANG PAG-UULAT NG PANGYAYARI)",
+        "date": formatted_date,
+        "control_no": resolved_control_no,
+        "what": str(what).strip(),
+        "who": str(who).strip(),
+        "when": str(when).strip(),
+        "where": str(where).strip(),
+        "why": str(why).strip(),
+        "how": str(how).strip(),
+        "prepared_by": str(prepared_by or "").strip(),
+        "received_by": str(received_by or "").strip(),
+        "item_code": (item_code or "").strip(),
+        "quantity_affected": float(quantity_affected or 0),
+    }
+
+    frappe.log_error(
+        title=f"[RVTI Incident Report] {resolved_control_no}",
+        message=(
+            f"Date/Petsa: {formatted_date}\n"
+            f"Control No.: {resolved_control_no}\n"
+            f"What: {document_fields['what']}\n"
+            f"Who: {document_fields['who']}\n"
+            f"When: {document_fields['when']}\n"
+            f"Where: {document_fields['where']}\n"
+            f"Why: {document_fields['why']}\n"
+            f"How: {document_fields['how']}\n"
+            f"Prepared By: {document_fields['prepared_by']} | Received By: {document_fields['received_by']}"
+        )
+    )
+
+    return {
+        "status": "success",
+        "control_no": resolved_control_no,
+        "document_fields": document_fields,
+        "message": f"Incident Report {resolved_control_no} recorded."
+    }

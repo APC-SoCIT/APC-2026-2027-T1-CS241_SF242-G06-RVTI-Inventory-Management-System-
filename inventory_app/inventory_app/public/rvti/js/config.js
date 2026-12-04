@@ -17,6 +17,10 @@ window.RVTI.config = {
     drAddressLine1: 'RM 102 WC BLDG. 192 A. LUNA ST.',
     drAddressLine2: 'BRGY. POBLACION MANDALUYONG CITY 1550',
     tel: '8534-5180',
+    irTel: '8532-3782',
+    irEmail: 'info_rvti2017@yahoo.com',
+    irAddressLine1: 'RM 102, WC Bldg. 192 A. Luna St., Brgy. Poblacion',
+    irAddressLine2: 'Mandaluyong City',
     drContact: 'Telephone No. 239-9982 or 534-5180, Email Add: info_rvti2017@yahoo.com',
     tin: '009-660-096-000',
     vatRate: 0.12

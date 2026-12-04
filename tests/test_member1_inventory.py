@@ -446,6 +446,47 @@ class TestMember1Inventory(unittest.TestCase):
         self.assertEqual(df["items"][0]["total_amount"], 6300.0)
         self.assertEqual(df["total_amount"], 6300.0)
 
+    def test_incident_report_populates_pdf_template_fields(self):
+        """Test Incident Report populates all bilingual RVTI-INCIDENT-REPORT-SAMPLE-COPY.pdf fields and validates required sections."""
+        bad = inventory_service.create_incident_report(
+            what="",
+            who="Miguel Santos",
+            when="12/1/2026 2:15 PM",
+            where="RVTI Warehouse",
+            why="Pallet shifted",
+            how="Isolated pails",
+        )
+        self.assertEqual(bad["status"], "error")
+        self.assertEqual(bad["field"], "what")
+
+        res = inventory_service.create_incident_report(
+            control_no="IR-26-0001",
+            date="2026-12-01",
+            what="2 pails of RADMYX had dented lids during pallet transfer.",
+            who="Miguel Santos, Paolo Reyes",
+            when="12/1/2026 2:15 PM",
+            where="RVTI Warehouse — Bay B",
+            why="Pallet strap shifted during forklift movement.",
+            how="Isolated affected pails in quarantine area and logged inspection.",
+            prepared_by="Miguel Santos",
+            received_by="Paolo Reyes",
+            item_code="AGG-RDX-001",
+            quantity_affected=2,
+        )
+
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(res["control_no"], "IR-26-0001")
+        df = res["document_fields"]
+        self.assertEqual(df["company"]["legal_name"], "REISE VERKAUFE TRADERS INCORPORATED")
+        self.assertEqual(df["company"]["tel"], "8532-3782")
+        self.assertEqual(df["company"]["email"], "info_rvti2017@yahoo.com")
+        self.assertEqual(df["title"], "INCIDENT REPORT FORM")
+        self.assertEqual(df["subtitle"], "(AGARANG PAG-UULAT NG PANGYAYARI)")
+        self.assertEqual(df["control_no"], "IR-26-0001")
+        self.assertEqual(df["prepared_by"], "Miguel Santos")
+        self.assertEqual(df["received_by"], "Paolo Reyes")
+        self.assertEqual(df["quantity_affected"], 2.0)
+
 
 if __name__ == "__main__":
     unittest.main()
