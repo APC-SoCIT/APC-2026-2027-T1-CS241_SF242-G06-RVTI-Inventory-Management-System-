@@ -509,6 +509,103 @@ class TestMaterialRecommender(unittest.TestCase):
         self.assertTrue(len(res["domain_warning"]) > 0)
         self.assertLessEqual(res["ai_confidence"], 40.0)
 
+    # ── Test 17: Foundation with only 2D area estimates slab volume instead of 1m depth ──
+    def test_17_foundation_area_estimates_slab_volume_and_word_boundary(self):
+        parsed = parse_project_prompt("6m x 6m concrete foundation")
+        self.assertEqual(parsed["area_sqm"], 36.0)
+        self.assertEqual(parsed["inferred_type"], "Foundation / Footing")
+
+        # Word-boundary guard: 'blocked' must not infer Masonry / Blockwork
+        blocked = parse_project_prompt("6m x 6m area is blocked")
+        self.assertNotEqual(blocked["inferred_type"], "Masonry / Blockwork")
+
+        doc = MockDoc(
+            project_type="Foundation / Footing",
+            project_description="6m x 6m concrete foundation",
+            volume_cum=0,
+            area_sqm=0,
+            length_m=0,
+        )
+        self.assertEqual(_get_primary_dimension(doc), 5.4)
+
+    # ── Test 18: Exclusions prevent paint in Waterproofing and waterproofer in Painting ──
+    def test_18_catalog_exclusions_filter_off_purpose_chemicals(self):
+        mixed_fluids = [
+            {
+                "item_code": "FLD-RAD-001",
+                "item_name": "RADMYX - INTEGRAL WATERPROOFING",
+                "category": "Fluids",
+                "unit": "liters",
+                "unit_price": 2600.0,
+                "current_stock": 20,
+                "reorder_level": 10,
+                "warehouse": "Main Warehouse",
+            },
+            {
+                "item_code": "FLD-PNT-001",
+                "item_name": "BOYSEN PERMACOAT LATEX PAINT WHITE",
+                "category": "Fluids",
+                "unit": "liters",
+                "unit_price": 950.0,
+                "current_stock": 50,
+                "reorder_level": 15,
+                "warehouse": "Main Warehouse",
+            },
+        ]
+        wp = _calculate_suggestions("Waterproofing", 20.0, mixed_fluids)
+        self.assertEqual([s["item"] for s in wp], ["FLD-RAD-001"])
+
+        pt = _calculate_suggestions("Painting / Finishing", 20.0, mixed_fluids)
+        self.assertEqual([s["item"] for s in pt], ["FLD-PNT-001"])
+
+    # ── Test 19: Restock uses cost instead of selling price and enforces RBAC ──
+    def test_19_restock_cost_basis_and_rbac(self):
+        from unittest.mock import patch
+        import inventory_app.ai.low_stock_alert as lsa
+        import inventory_app.ai.duplicate_po_detector as dpd
+
+        mock_frappe.db.items = [
+            {
+                "name": "COST-ITEM-1",
+                "item_name": "Epoxy Primer Clear",
+                "category": "Fluids",
+                "unit": "liters",
+                "unit_price": 2100.0,
+                "standard_cost": 1680.0,
+                "moving_avg_cost": 1650.0,
+                "current_stock": 5,
+                "reorder_level": 15,
+                "warehouse": "Main Warehouse",
+            }
+        ]
+        created_docs = []
+        orig_new_doc = mock_frappe.new_doc
+
+        def capture_new_doc(doctype):
+            d = orig_new_doc(doctype)
+            created_docs.append(d)
+            return d
+
+        mock_frappe.new_doc = capture_new_doc
+        mock_frappe.get_roles = lambda u=None: ["RVTI Sales"]
+        orig_user = mock_frappe.session.user
+        try:
+            mock_frappe.session.user = "sales@rvti.com"
+            with self.assertRaises(ValueError):
+                generate_restock_recommendation()
+
+            mock_frappe.get_roles = lambda u=None: ["RVTI Purchasing"]
+            mock_frappe.session.user = "purchasing@rvti.com"
+            with patch.object(lsa, "frappe", mock_frappe), patch.object(dpd, "frappe", mock_frappe):
+                res = generate_restock_recommendation()
+            self.assertEqual(res["status"], "success")
+            self.assertEqual(created_docs[0].items[0].unit_price, 1650.0)
+        finally:
+            mock_frappe.session.user = orig_user
+            mock_frappe.new_doc = orig_new_doc
+            if hasattr(mock_frappe, "get_roles"):
+                delattr(mock_frappe, "get_roles")
+
 
 if __name__ == "__main__":
     print("=" * 65)

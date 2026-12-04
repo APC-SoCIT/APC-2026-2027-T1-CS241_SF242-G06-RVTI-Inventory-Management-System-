@@ -15,22 +15,16 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-
-HITL_REVIEW_ROLES = {"RVTI Admin", "System Manager", "RVTI Purchasing", "RVTI Warehousing"}
+from inventory_app.ai import HITL_REVIEW_ROLES, require_ai_role, to_float
 
 
 def _require_hitl_reviewer():
     """Enforce UC-03/UC-04 role restriction on HITL approval, rejection, and edits."""
-    user = getattr(getattr(frappe, "session", None), "user", "Administrator")
-    if user == "Administrator":
-        return
-    if hasattr(frappe, "get_roles"):
-        roles = set(frappe.get_roles(user) or [])
-        if not (roles & HITL_REVIEW_ROLES):
-            frappe.throw(
-                _("Only Head of Purchasing, Warehousing Officer, or RVTI Admin can modify or approve AI recommendations."),
-                getattr(frappe, "PermissionError", Exception),
-            )
+    require_ai_role(
+        HITL_REVIEW_ROLES,
+        message=_("Only Head of Purchasing, Warehousing Officer, or RVTI Admin can modify or approve AI recommendations."),
+        frappe_mod=frappe,
+    )
 
 
 @frappe.whitelist()
@@ -55,31 +49,38 @@ def approve_recommendation(recommendation_id, reviewer_remarks=""):
     if not doc.items or len(doc.items) == 0:
         frappe.throw(_("Cannot approve an empty recommendation. Generate suggestions first."))
 
-    # Validate that all items have approved quantities
+    # Reject negative quantities; allow 0 so reviewers can skip unwanted items
     for row in doc.items:
-        if not row.approved_qty or row.approved_qty <= 0:
+        qty = to_float(row.approved_qty)
+        if qty < 0:
             frappe.throw(
-                _("Item '{0}' has no approved quantity. Please set a quantity or remove the line.").format(
+                _("Item '{0}' cannot have a negative approved quantity.").format(
                     row.item_name or row.item
                 )
             )
 
-    # Determine if fully or partially approved
+    active_items = [row for row in doc.items if to_float(row.approved_qty) > 0]
+    if not active_items:
+        frappe.throw(
+            _("Cannot approve when all items have 0 quantity. Keep at least one item or reject this recommendation.")
+        )
+
+    # Determine if fully or partially approved (including skipped lines set to 0)
     has_edits = any(
-        row.approved_qty != row.suggested_qty or row.source == "User Edited"
+        to_float(row.approved_qty) != to_float(row.suggested_qty) or row.source == "User Edited"
         for row in doc.items
     )
     status = "Partially Approved" if has_edits else "Approved"
     is_restock = getattr(doc, "project_type", "") == "Inventory Restock"
 
-    # Create stock entries only for project material allocations (not restock orders)
+    # Create stock entries only for active project material allocations (not restock orders)
     stock_entry = None
     items_for_dispatch = (
         []
         if is_restock
         else [
-            row for row in doc.items
-            if row.stock_status in ("Sufficient", "Partial") and row.approved_qty > 0
+            row for row in active_items
+            if row.stock_status in ("Sufficient", "Partial") and to_float(row.approved_qty) > 0
         ]
     )
 
@@ -88,23 +89,24 @@ def approve_recommendation(recommendation_id, reviewer_remarks=""):
 
     # Collect items that need purchase orders
     if is_restock:
-        items_for_po = list(doc.items)
+        items_for_po = active_items
     else:
         items_for_po = [
-            row for row in doc.items
-            if row.stock_status in ("Shortage", "Partial") and row.shortage_qty > 0
+            row for row in active_items
+            if row.stock_status in ("Shortage", "Partial") and to_float(row.shortage_qty) > 0
         ]
 
     po_summary = []
     for row in items_for_po:
-        order_qty = row.approved_qty if is_restock else row.shortage_qty
+        order_qty = to_float(row.approved_qty) if is_restock else to_float(row.shortage_qty)
+        unit_cost = to_float(row.unit_price)
         po_summary.append({
             "item": row.item,
             "item_name": row.item_name,
             "shortage_qty": order_qty,
             "unit": row.unit,
-            "unit_price": row.unit_price or 0,
-            "estimated_cost": round(order_qty * (row.unit_price or 0), 2),
+            "unit_price": unit_cost,
+            "estimated_cost": round(order_qty * unit_cost, 2),
         })
 
     # Update recommendation document
@@ -119,7 +121,7 @@ def approve_recommendation(recommendation_id, reviewer_remarks=""):
         "status": "success",
         "recommendation_status": status,
         "stock_entry": stock_entry.name if stock_entry else None,
-        "items_dispatched": len(items_for_dispatch),
+        "items_dispatched": len(stock_entry.items) if stock_entry else 0,
         "items_needing_po": len(items_for_po),
         "po_summary": po_summary,
         "message": (
@@ -186,6 +188,8 @@ def update_recommendation_item(recommendation_id, item_idx, approved_qty):
 
     item_idx = int(item_idx)
     approved_qty = float(approved_qty)
+    if approved_qty < 0:
+        frappe.throw(_("Approved quantity cannot be negative."))
 
     if item_idx < 1 or item_idx > len(doc.items):
         frappe.throw(_("Invalid item index {0}.").format(item_idx))
@@ -222,46 +226,53 @@ def update_recommendation_item(recommendation_id, item_idx, approved_qty):
 
 def _create_dispatch_entry(recommendation_doc, items_for_dispatch):
     """
-    Create an RVTI Stock Entry of type 'Dispatch' for the approved items.
+    Create an RVTI Stock Entry of type 'Material Issue' for the approved items.
     Links back to the AI Recommendation as a reference document.
 
-    Args:
-        recommendation_doc: The parent RVTI AI Recommendation document.
-        items_for_dispatch: List of child rows to dispatch.
-
-    Returns:
-        The created RVTI Stock Entry document.
+    Returns None when no items have positive dispatchable stock.
     """
+    dispatch_rows = []
+    total_qty = 0.0
+    total_value = 0.0
+
+    for row in items_for_dispatch:
+        # Dispatch the lesser of approved_qty and current_stock
+        requested = to_float(row.approved_qty) if to_float(row.approved_qty) > 0 else to_float(row.suggested_qty)
+        dispatch_qty = min(requested, to_float(row.current_stock))
+        if dispatch_qty <= 0:
+            continue
+
+        unit_price = to_float(row.unit_price)
+        line_val = round(dispatch_qty * unit_price, 2)
+        dispatch_rows.append({
+            "item": row.item,
+            "item_name": row.item_name,
+            "qty": dispatch_qty,
+            "unit": row.unit,
+            "from_warehouse": row.warehouse or "Main Warehouse",
+            "rate": to_float(getattr(row, "moving_avg_cost", None) or getattr(row, "standard_cost", None) or unit_price),
+            "unit_price": unit_price,
+            "total_value": line_val,
+        })
+        total_qty += dispatch_qty
+        total_value += line_val
+
+    if not dispatch_rows:
+        return None
+
     stock_entry = frappe.new_doc("RVTI Stock Entry")
+    stock_entry.naming_series = "RVTI-SE-.YYYY.-.####"
     stock_entry.entry_type = "Material Issue"
     stock_entry.posting_date = frappe.utils.today()
     stock_entry.reference_doc = recommendation_doc.name
     stock_entry.remarks = "Auto-generated from AI Recommendation {0}".format(recommendation_doc.name)
     stock_entry.status = "Draft"
 
-    total_qty = 0
-    total_value = 0
-
-    for row in items_for_dispatch:
-        # Dispatch the lesser of approved_qty and current_stock
-        dispatch_qty = min(row.approved_qty or row.suggested_qty, row.current_stock or 0)
-        if dispatch_qty <= 0:
-            continue
-
-        stock_entry.append("items", {
-            "item": row.item,
-            "item_name": row.item_name,
-            "qty": dispatch_qty,
-            "unit": row.unit,
-            "from_warehouse": row.warehouse or "Main Warehouse",
-            "unit_price": row.unit_price,
-            "total_value": round(dispatch_qty * (row.unit_price or 0), 2),
-        })
-        total_qty += dispatch_qty
-        total_value += round(dispatch_qty * (row.unit_price or 0), 2)
+    for entry_row in dispatch_rows:
+        stock_entry.append("items", entry_row)
 
     stock_entry.total_qty = total_qty
-    stock_entry.total_value = total_value
+    stock_entry.total_value = round(total_value, 2)
     stock_entry.insert(ignore_permissions=True)
     frappe.db.commit()
 
