@@ -51,6 +51,7 @@ app_include_js = "/assets/inventory_app/js/desk.js"
 # handles it. Listed here for documentation:
 #
 #   inventory_app.ai.material_recommender.suggest_materials
+#   inventory_app.ai.material_recommender.generate_restock_recommendation
 #   inventory_app.ai.material_recommender.get_project_types
 #   inventory_app.ai.hitl_controller.approve_recommendation
 #   inventory_app.ai.hitl_controller.reject_recommendation
@@ -62,6 +63,6 @@ app_include_js = "/assets/inventory_app/js/desk.js"
 # ── Scheduler — Low Stock Daily Alert ────────────────────────────
 scheduler_events = {
     "daily": [
-        "inventory_app.ai.low_stock_alert.get_low_stock_items",
+        "inventory_app.ai.low_stock_alert.process_daily_low_stock_alerts",
     ],
 }

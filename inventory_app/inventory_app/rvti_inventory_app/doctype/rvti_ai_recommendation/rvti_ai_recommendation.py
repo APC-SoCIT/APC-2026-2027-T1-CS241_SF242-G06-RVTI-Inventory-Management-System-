@@ -30,8 +30,11 @@ class RVTIAIRecommendation(Document):
 		shortage = 0
 
 		for row in self.items:
-			# Use approved_qty if set, otherwise suggested_qty
-			qty = row.approved_qty if row.approved_qty else row.suggested_qty
+			# Preserve explicit 0 approved_qty (skipped line) instead of falling back to suggested_qty
+			qty = float(row.approved_qty) if row.approved_qty is not None else float(row.suggested_qty or 0)
+			if qty <= 0:
+				row.estimated_cost = 0
+				continue
 			price = row.unit_price or 0
 			row.estimated_cost = qty * price
 

@@ -3106,6 +3106,8 @@
           });
           if (res.domain_warning) {
             toast("Scope is outside RVTI chemical applications — review or reject before approving.", "warn");
+          } else if (res.dimension_warning) {
+            toast(res.dimension_warning, "warn");
           } else {
             toast(`AI suggested ${res.total_items} materials (${res.generation_time_ms}ms)!`);
           }
@@ -3136,7 +3138,10 @@
         .filter((l) => l.trim());
       const infoNotes = alertLines.filter((l) => l.startsWith("ℹ️")).join("\n");
       const stockNotes = alertLines.filter((l) => !l.startsWith("ℹ️")).join("\n");
-      const shortageLines = lines.filter((r) => (isRestock ? (r.approved_qty || r.suggested_qty || 0) > 0 : (r.shortage_qty || 0) > 0));
+      const shortageLines = lines.filter((r) => {
+        const effQty = Number(r.approved_qty ?? r.suggested_qty ?? 0);
+        return effQty > 0 && (isRestock || Number(r.shortage_qty || 0) > 0);
+      });
       return `
         <div class="ph" style="margin-bottom:14px">
           <div>
@@ -3172,18 +3177,24 @@
               ${lines.length
                 ? lines
                     .map(
-                      (row, idx) => `<tr>
+                      (row, idx) => {
+                        const effQty = Number(row.approved_qty ?? row.suggested_qty ?? 0);
+                        return `<tr>
                         <td class="t">${esc(row.item_name || row.item)}<br><small style="color:var(--muted);font-weight:400">${esc(row.item)} • ${esc(row.source || "AI Suggested")}</small></td>
                         <td class="num">${fmtNum(row.suggested_qty)} ${esc(row.unit)}</td>
                         <td class="num">
                           ${editable
-                            ? `<input type="number" step="0.1" min="0" class="qty-input" data-edit-qty="${idx + 1}" value="${row.approved_qty ?? row.suggested_qty}">`
-                            : `<b>${fmtNum(row.approved_qty ?? row.suggested_qty)}</b>`}
+                            ? `<div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">
+                                <input type="number" step="0.1" min="0" class="qty-input" data-edit-qty="${idx + 1}" value="${effQty}">
+                                ${effQty > 0 ? `<button type="button" class="btn sm" data-skip-qty="${idx + 1}" title="Skip this line (set qty to 0)">Skip</button>` : `<span class="pill p-info">Skipped</span>`}
+                               </div>`
+                            : `<b>${fmtNum(effQty)}</b>`}
                         </td>
                         <td class="num">${fmtNum(row.current_stock)} ${esc(row.unit)}</td>
-                        <td>${statusPill(row.stock_status)}${row.shortage_qty > 0 ? `<br><small style="color:var(--bad)">Short: ${fmtNum(row.shortage_qty)}</small>` : ""}</td>
+                        <td>${effQty === 0 ? `<span class="pill p-info">Skipped</span>` : `${statusPill(row.stock_status)}${row.shortage_qty > 0 ? `<br><small style="color:var(--bad)">Short: ${fmtNum(row.shortage_qty)}</small>` : ""}`}</td>
                         <td class="num">${money(row.estimated_cost || 0)}</td>
-                      </tr>`
+                      </tr>`;
+                      }
                     )
                     .join("")
                 : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">No matching catalog items found for this project type.</td></tr>`}
@@ -3211,13 +3222,30 @@
       if (!activeDoc) return;
       $$("[data-edit-qty]", root).forEach((inp) => {
         inp.addEventListener("change", async () => {
+          const val = Math.max(0, Number(inp.value) || 0);
           try {
             await callMethod("inventory_app.ai.hitl_controller.update_recommendation_item", {
               recommendation_id: activeDoc.name,
               item_idx: Number(inp.dataset.editQty),
-              approved_qty: Number(inp.value) || 0,
+              approved_qty: val,
             });
-            toast("Quantity updated (marked User Edited).");
+            toast(val === 0 ? "Item skipped for this approval (qty = 0)." : "Quantity updated (marked User Edited).");
+            await selectRec(activeDoc.name);
+          } catch (err) {
+            toast(err.message, "bad");
+          }
+        });
+      });
+
+      $$("[data-skip-qty]", root).forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await callMethod("inventory_app.ai.hitl_controller.update_recommendation_item", {
+              recommendation_id: activeDoc.name,
+              item_idx: Number(btn.dataset.skipQty),
+              approved_qty: 0,
+            });
+            toast("Item skipped (qty = 0).");
             await selectRec(activeDoc.name);
           } catch (err) {
             toast(err.message, "bad");
@@ -3228,12 +3256,18 @@
       $("#btnPoFromRec", root)?.addEventListener("click", () => {
         const isRestock = activeDoc.project_type === "Inventory Restock";
         pendingPoPrefill = (activeDoc.items || [])
-          .filter((r) => (isRestock ? (r.approved_qty || r.suggested_qty || 0) > 0 : (r.shortage_qty || 0) > 0))
-          .map((r) => ({
-            item: r.item,
-            qty: isRestock ? r.approved_qty || r.suggested_qty : r.shortage_qty,
-            rate: r.unit_price || 0,
-          }));
+          .filter((r) => {
+            const effQty = Number(r.approved_qty ?? r.suggested_qty ?? 0);
+            return effQty > 0 && (isRestock || Number(r.shortage_qty || 0) > 0);
+          })
+          .map((r) => {
+            const effQty = Number(r.approved_qty ?? r.suggested_qty ?? 0);
+            return {
+              item: r.item,
+              qty: isRestock ? effQty : r.shortage_qty,
+              rate: r.unit_price || 0,
+            };
+          });
         if (location.hash === "#suppliers") navigate();
         else location.hash = "#suppliers";
       });
@@ -3249,7 +3283,8 @@
             recommendation_id: activeDoc.name,
             reviewer_remarks: "Approved via RVTI Portal",
           });
-          toast(res.message || "Recommendation approved!");
+          const seNote = res.stock_entry ? ` Draft Stock Entry: ${res.stock_entry}.` : "";
+          toast((res.message || "Recommendation approved!") + seNote);
           views["ai-assistant"](main);
         } catch (err) {
           toast(err.message, "bad");
@@ -3293,7 +3328,7 @@
             <div><dt>Full Name</dt><dd>${esc(BOOT.userFullname)}</dd></div>
             <div><dt>Email / ID</dt><dd class="mono">${esc(BOOT.currentUser)}</dd></div>
             <div><dt>Assigned Roles</dt><dd>${(BOOT.userRoles || []).map((r) => statusPill(r)).join(" ") || "None"}</dd></div>
-            <div><dt>Session Timeout</dt><dd>30 minutes idle expiry</dd></div>
+            <div><dt>Session Timeout</dt><dd>15 minutes idle expiry</dd></div>
           </dl>
           <div class="row" style="margin-top:18px">
             <a href="/rvti-roles" class="btn pri">Manage Users &amp; Roles</a>
