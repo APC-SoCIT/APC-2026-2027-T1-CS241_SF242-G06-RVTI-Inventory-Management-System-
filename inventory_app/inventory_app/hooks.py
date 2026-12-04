@@ -5,30 +5,24 @@ app_description = "RVTI Inventory and Supply Management System"
 app_email = "cedencom@rvti.com"
 app_license = "mit"
 
-# ── Custom Roles (created automatically on install) ──────────────
+# ── Custom Roles (5 roles: Admin + 4 SRS Department Roles) ───────
+# The roles themselves are created by inventory_app.auth.setup_rbac (see below).
+# Job roles: Head of Purchasing, Warehousing Officer, Head of Sales, Head of Accounting.
+# New self-registrations start unassigned (no data access) until an admin assigns a role.
 roles = [
-    {
-        "role_name": "RVTI Admin",
-        "desk_access": 1,
-        "is_custom": 1,
-    },
-    {
-        "role_name": "RVTI Employee",
-        "desk_access": 1,
-        "is_custom": 1,
-    },
+    {"role_name": "RVTI Admin", "desk_access": 1, "is_custom": 1},
     {"role_name": "RVTI Purchasing", "desk_access": 1, "is_custom": 1},
     {"role_name": "RVTI Warehousing", "desk_access": 1, "is_custom": 1},
     {"role_name": "RVTI Sales", "desk_access": 1, "is_custom": 1},
     {"role_name": "RVTI Accounting", "desk_access": 1, "is_custom": 1},
 ]
 
-# Create department roles and seed initial data on install; keep roles synced on migrate
+# Create the 5 roles, apply session rules, and seed initial data on install; sync RBAC on migrate
 after_install = [
-    "inventory_app.auth.ensure_rvti_roles",
+    "inventory_app.auth.setup_rbac",
     "inventory_app.seed.run_full_seed",
 ]
-after_migrate = "inventory_app.auth.ensure_rvti_roles"
+after_migrate = "inventory_app.auth.setup_rbac"
 
 # ── Login / Logout Audit Hooks ───────────────────────────────────
 on_login  = "inventory_app.auth.on_login"

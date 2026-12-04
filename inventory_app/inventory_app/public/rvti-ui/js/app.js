@@ -366,7 +366,7 @@
     });
   }
 
-  /* ── Logout & Idle Timeout (30 mins matching auth.py) ─────────── */
+  /* ── Logout & Idle Timeout (15 mins matching auth.py) ─────────── */
   async function doLogout(timedOut = false) {
     try {
       await api("POST", "/api/method/logout");
@@ -382,7 +382,7 @@
   let idleTimer = null;
   function resetIdle() {
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => doLogout(true), 30 * 60 * 1000);
+    idleTimer = setTimeout(() => doLogout(true), 15 * 60 * 1000);
   }
   ["click", "keydown", "mousemove", "touchstart"].forEach((ev) =>
     document.addEventListener(ev, resetIdle, { passive: true })
@@ -2236,7 +2236,6 @@
                             <button type="button" class="btn sm pri" data-open-inv="${esc(inv.name)}">Open PDF</button>
                             ${canSales() ? `<button type="button" class="btn sm" data-dr-inv="${esc(inv.name)}">Create DR</button>` : ""}
                             ${canSales() && inv.status === "Draft" ? `<button type="button" class="btn sm good" data-issue-inv="${esc(inv.name)}">Issue</button>` : ""}
-                            ${canSales() && inv.status === "Issued" ? `<button type="button" class="btn sm" data-cancel-inv="${esc(inv.name)}">Cancel</button>` : ""}
                           </td>
                         </tr>`;
                       })
@@ -2279,17 +2278,6 @@
             try {
               await updateResource("RVTI Sales Invoice", b.dataset.issueInv, { status: "Issued" });
               toast(`Invoice ${b.dataset.issueInv} issued & stock updated.`);
-              views.customers(main);
-            } catch (err) {
-              toast(err.message, "bad");
-            }
-          })
-        );
-        $$("[data-cancel-inv]", body).forEach((b) =>
-          b.addEventListener("click", async () => {
-            try {
-              await updateResource("RVTI Sales Invoice", b.dataset.cancelInv, { status: "Cancelled" });
-              toast(`Invoice ${b.dataset.cancelInv} cancelled & stock restored.`);
               views.customers(main);
             } catch (err) {
               toast(err.message, "bad");
@@ -2620,7 +2608,6 @@
             };
             try {
               const doc = await createResource("RVTI Sales Invoice", {
-                naming_series: "RVTI-SI-.YYYY.-.####",
                 customer: cust,
                 posting_date: $("#siDate", body).value || todayStr(),
                 status: "Draft",

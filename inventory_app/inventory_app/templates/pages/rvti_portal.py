@@ -17,7 +17,7 @@ def get_context(context):
     parts = [p for p in str(full_name).strip().split() if p]
     initials = "".join(p[0].upper() for p in parts[:2]) or "RV"
 
-    primary_role = "ADMIN" if is_admin else (roles[0].upper() if roles else "EMPLOYEE")
+    primary_role = "ADMIN" if is_admin else (roles[0].upper() if roles else "UNASSIGNED")
 
     csrf = ""
     try:

@@ -109,47 +109,40 @@
  ],
  "permissions": [
   {
+   "role": "RVTI Admin",
+   "read": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "write": 1,
    "create": 1,
    "delete": 1,
    "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "RVTI Admin",
-   "share": 1,
-   "write": 1
+   "share": 1
   },
   {
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "RVTI Employee"
-  },
-  {
-   "create": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
    "role": "RVTI Sales",
-   "write": 1
-  },
-  {
-   "create": 1,
+   "read": 1,
    "export": 1,
    "print": 1,
-   "read": 1,
    "report": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
    "role": "RVTI Accounting",
-   "write": 1
+   "read": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "write": 1,
+   "create": 1
   }
  ],
  "module": "RVTI Inventory App",
  "doctype": "DocType",
  "creation": "2026-11-23 00:00:00.000000",
- "modified": "2026-11-23 00:00:00.000000",
+ "modified": "2026-12-04 14:35:57.750145",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

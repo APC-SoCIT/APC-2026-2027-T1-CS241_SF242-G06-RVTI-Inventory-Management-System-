@@ -14,7 +14,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "inventory_app"))
 
 from inventory_app import commercial as c
-from inventory_app.auth import RBAC_MATRIX, LOGIN_RETRY_LIMIT, SESSION_TIMEOUT
+from inventory_app.auth import (
+    RBAC_MATRIX,
+    LOGIN_RETRY_LIMIT,
+    SESSION_TIMEOUT,
+    permission_rows,
+    ROLE_ADMIN,
+    ROLE_PURCHASING,
+    ROLE_WAREHOUSING,
+    ROLE_SALES,
+    ROLE_ACCOUNTING,
+)
 
 DOCTYPE_DIR = os.path.join(
     ROOT, "inventory_app", "inventory_app", "rvti_inventory_app", "doctype"
@@ -240,93 +250,63 @@ class TestRbacMatrix(unittest.TestCase):
 
     def test_json_matches_matrix(self):
         for folder, name in self.all_doctypes().items():
-            perms = perms_by_role(folder)
-            for role, doctypes in RBAC_MATRIX.items():
-                if name in doctypes:
-                    self.assertIn(role, perms, f"{name} is missing {role}")
-                    given = {k for k, v in perms[role].items() if k != "role" and v == 1}
-                    self.assertEqual(given, set(doctypes[name]), f"{name} / {role}")
-                else:
-                    self.assertNotIn(role, perms, f"{name} should not list {role}")
+            doc = load_doctype(folder)
+            self.assertEqual(
+                doc["permissions"],
+                permission_rows(name),
+                f"{name} permissions out of date; run scripts/sync_doctype_permissions.py",
+            )
 
-    def test_admin_and_employee_unchanged(self):
+    def test_admin_full_and_no_legacy_employee_role(self):
         for folder in self.all_doctypes():
             perms = perms_by_role(folder)
             for key in ("create", "write", "delete", "read"):
-                self.assertEqual(perms["RVTI Admin"].get(key), 1, f"{folder} admin {key}")
-            self.assertEqual(perms["RVTI Employee"].get("read"), 1)
-            for key in ("create", "write", "delete"):
-                self.assertEqual(perms["RVTI Employee"].get(key, 0), 0)
+                self.assertEqual(perms[ROLE_ADMIN].get(key), 1, f"{folder} admin {key}")
+            self.assertNotIn("RVTI Employee", perms, f"{folder} must not list legacy RVTI Employee")
 
     def test_purchasing(self):
-        m = RBAC_MATRIX["RVTI Purchasing"]
         for dt in ("RVTI Purchase Order", "RVTI Goods Received Note"):
-            self.assertIn("create", m[dt])
-            self.assertIn("write", m[dt])
-        self.assertIn("read", m["RVTI Item"])
-        self.assertIn("create", m["RVTI Item"])
-        self.assertNotIn("RVTI Sales Invoice", m)
+            flags = RBAC_MATRIX[dt][ROLE_PURCHASING]
+            self.assertIn("c", flags)
+            self.assertIn("w", flags)
+        self.assertIn("r", RBAC_MATRIX["RVTI Item"][ROLE_PURCHASING])
+        self.assertIn("c", RBAC_MATRIX["RVTI Item"][ROLE_PURCHASING])
+        self.assertNotIn(ROLE_PURCHASING, RBAC_MATRIX["RVTI Sales Invoice"])
 
     def test_warehousing_has_inventory_only(self):
-        m = RBAC_MATRIX["RVTI Warehousing"]
-        self.assertIn("create", m["RVTI Item"])
-        self.assertIn("write", m["RVTI Item"])
-        self.assertNotIn("RVTI Goods Received Note", m)
-        self.assertNotIn("RVTI Purchase Order", m)
-        self.assertNotIn("RVTI Sales Invoice", m)
-        # no STT dispatches
-        self.assertNotIn("create", m["RVTI Stock Entry"])
-        self.assertNotIn("write", m["RVTI Stock Entry"])
+        self.assertIn("c", RBAC_MATRIX["RVTI Item"][ROLE_WAREHOUSING])
+        self.assertIn("w", RBAC_MATRIX["RVTI Item"][ROLE_WAREHOUSING])
+        for dt in ("RVTI Goods Received Note", "RVTI Purchase Order", "RVTI Sales Invoice"):
+            self.assertNotIn(ROLE_WAREHOUSING, RBAC_MATRIX[dt], dt)
+        self.assertNotIn("d", RBAC_MATRIX["RVTI Stock Entry"][ROLE_WAREHOUSING])
 
     def test_sales_and_accounting_both_issue_invoices(self):
-        for role in ("RVTI Sales", "RVTI Accounting"):
-            m = RBAC_MATRIX[role]
-            self.assertIn("create", m["RVTI Sales Invoice"], role)
-            self.assertIn("write", m["RVTI Sales Invoice"], role)
-            self.assertIn("print", m["RVTI Sales Invoice"], role)
-            self.assertIn("read", m["RVTI Item"], role)
+        for role in (ROLE_SALES, ROLE_ACCOUNTING):
+            self.assertIn("c", RBAC_MATRIX["RVTI Sales Invoice"][role], role)
+            self.assertIn("w", RBAC_MATRIX["RVTI Sales Invoice"][role], role)
+            self.assertIn("r", RBAC_MATRIX["RVTI Item"][role], role)
 
     def test_sales_has_no_purchasing_access(self):
-        m = RBAC_MATRIX["RVTI Sales"]
-        self.assertNotIn("RVTI Purchase Order", m)
-        self.assertNotIn("RVTI Goods Received Note", m)
+        for dt in ("RVTI Purchase Order", "RVTI Goods Received Note", "RVTI Supplier"):
+            self.assertNotIn(ROLE_SALES, RBAC_MATRIX[dt], dt)
 
-    def test_accounting_matches_its_use_cases(self):
-        # Diagram: Accounting is linked to Generate Sales Invoice (and reports) only
-        self.assertEqual(
-            set(RBAC_MATRIX["RVTI Accounting"]),
-            {"RVTI Sales Invoice", "RVTI Customer", "RVTI Item"},
-        )
-
-    def test_each_role_only_touches_its_use_cases(self):
-        # Use case diagram links
-        po = "RVTI Purchase Order"
-        grn = "RVTI Goods Received Note"
-        inv = "RVTI Sales Invoice"
-        for role in ("RVTI Sales", "RVTI Accounting", "RVTI Warehousing"):
-            self.assertNotIn(po, RBAC_MATRIX[role], role)
-            self.assertNotIn(grn, RBAC_MATRIX[role], role)
-        for role in ("RVTI Purchasing", "RVTI Warehousing"):
-            self.assertNotIn(inv, RBAC_MATRIX[role], role)
+    def test_accounting_is_read_only_on_purchasing_and_stock(self):
+        for dt in ("RVTI Purchase Order", "RVTI Goods Received Note", "RVTI Stock Entry", "RVTI Supplier", "RVTI Warehouse", "RVTI Item"):
+            self.assertEqual(RBAC_MATRIX[dt][ROLE_ACCOUNTING], "r", dt)
 
     def test_accounting_is_not_read_only(self):
-        self.assertIn("create", RBAC_MATRIX["RVTI Accounting"]["RVTI Sales Invoice"])
+        self.assertIn("c", RBAC_MATRIX["RVTI Sales Invoice"][ROLE_ACCOUNTING])
 
-    def test_delete_only_on_inventory_records(self):
-        # UC-03: Purchasing and Warehousing add, edit and delete inventory records
-        allowed = {("RVTI Purchasing", "RVTI Item"), ("RVTI Warehousing", "RVTI Item")}
-        for role, doctypes in RBAC_MATRIX.items():
-            for dt, perms in doctypes.items():
-                if (role, dt) in allowed:
-                    self.assertIn("delete", perms, f"{role} / {dt}")
-                else:
-                    self.assertNotIn("delete", perms, f"{role} / {dt}")
+    def test_no_non_admin_delete_on_transactions(self):
+        for dt in ("RVTI Sales Invoice", "RVTI Goods Received Note", "RVTI Stock Entry"):
+            for role, flags in RBAC_MATRIX[dt].items():
+                if role != ROLE_ADMIN:
+                    self.assertNotIn("d", flags, f"{role} / {dt}")
 
     def test_inventory_add_edit_delete(self):
-        for role in ("RVTI Purchasing", "RVTI Warehousing"):
-            perms = RBAC_MATRIX[role]["RVTI Item"]
-            for p in ("read", "create", "write", "delete"):
-                self.assertIn(p, perms, f"{role} {p}")
+        for role in (ROLE_PURCHASING, ROLE_WAREHOUSING):
+            for flag in ("r", "c", "w", "d"):
+                self.assertIn(flag, RBAC_MATRIX["RVTI Item"][role], f"{role} {flag}")
 
 
 class TestLoginRules(unittest.TestCase):
@@ -334,8 +314,8 @@ class TestLoginRules(unittest.TestCase):
         # UC-01 4a: invalid login is denied and the user retries. 0 turns off the lockout.
         self.assertEqual(LOGIN_RETRY_LIMIT, 0)
 
-    def test_session_timeout_is_30_minutes(self):
-        self.assertEqual(SESSION_TIMEOUT, "00:30:00")
+    def test_session_timeout_is_15_minutes(self):
+        self.assertEqual(SESSION_TIMEOUT, "00:15")
 
 
 class TestDocTypeDefinitions(unittest.TestCase):
