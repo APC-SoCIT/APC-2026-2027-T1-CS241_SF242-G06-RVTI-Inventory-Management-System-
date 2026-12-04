@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "inventory_app"))
 
 from inventory_app import commercial as c
-from inventory_app.auth import RBAC_MATRIX, MAX_LOGIN_ATTEMPTS, SESSION_TIMEOUT
+from inventory_app.auth import RBAC_MATRIX, LOGIN_RETRY_LIMIT, SESSION_TIMEOUT
 
 DOCTYPE_DIR = os.path.join(
     ROOT, "inventory_app", "inventory_app", "rvti_inventory_app", "doctype"
@@ -159,9 +159,31 @@ class TestGrnWorkflow(unittest.TestCase):
         for status in c.GRN_STATUS_ROLES:
             self.assertFalse(c.roles_allow(c.GRN_STATUS_ROLES, status, ["RVTI Warehousing"]), status)
 
+    def test_no_reject_status(self):
+        # UC-02 only resolves or confirms a mismatch. It has no rejecting step.
+        self.assertNotIn("Rejected", c.GRN_TRANSITIONS)
+        self.assertEqual(c.GRN_TRANSITIONS["Pending Sign-off"], ["Acknowledged"])
+
     def test_resolution_options(self):
         self.assertIn("Return to Supplier", c.GRN_RESOLUTIONS)
         self.assertIn("Quarantine Holding", c.GRN_RESOLUTIONS)
+
+
+class TestInvoiceNumbering(unittest.TestCase):
+    def test_matches_rvti_sample(self):
+        # sample invoice: No. 25-0026
+        self.assertEqual(c.format_document_number(2025, 26), "25-0026")
+
+    def test_first_number_of_the_year(self):
+        self.assertEqual(c.format_document_number(2026, 1), "26-0001")
+
+    def test_four_digit_padding(self):
+        self.assertEqual(c.format_document_number(2026, 263), "26-0263")
+
+    def test_invoice_doctype_uses_script_naming(self):
+        doc = load_doctype("rvti_sales_invoice")
+        self.assertEqual(doc.get("naming_rule"), "By script")
+        self.assertNotIn("naming_series", {f["fieldname"] for f in doc["fields"]})
 
 
 class TestStock(unittest.TestCase):
@@ -189,8 +211,8 @@ class TestStock(unittest.TestCase):
     def test_invoice_workflow(self):
         t = c.SI_TRANSITIONS
         self.assertTrue(c.can_transition(t, "Draft", "Issued"))
-        self.assertTrue(c.can_transition(t, "Issued", "Cancelled"))
-        self.assertFalse(c.can_transition(t, "Cancelled", "Issued"))
+        self.assertFalse(c.can_transition(t, "Issued", "Draft"))
+        self.assertNotIn("Cancelled", t)
         self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Sales"]))
         self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Accounting"]))
         self.assertFalse(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Purchasing"]))
@@ -242,6 +264,7 @@ class TestRbacMatrix(unittest.TestCase):
             self.assertIn("create", m[dt])
             self.assertIn("write", m[dt])
         self.assertIn("read", m["RVTI Item"])
+        self.assertIn("create", m["RVTI Item"])
         self.assertNotIn("RVTI Sales Invoice", m)
 
     def test_warehousing_has_inventory_only(self):
@@ -268,24 +291,61 @@ class TestRbacMatrix(unittest.TestCase):
         self.assertNotIn("RVTI Purchase Order", m)
         self.assertNotIn("RVTI Goods Received Note", m)
 
+    def test_accounting_matches_its_use_cases(self):
+        # Diagram: Accounting is linked to Generate Sales Invoice (and reports) only
+        self.assertEqual(
+            set(RBAC_MATRIX["RVTI Accounting"]),
+            {"RVTI Sales Invoice", "RVTI Customer", "RVTI Item"},
+        )
+
+    def test_each_role_only_touches_its_use_cases(self):
+        # Use case diagram links
+        po = "RVTI Purchase Order"
+        grn = "RVTI Goods Received Note"
+        inv = "RVTI Sales Invoice"
+        for role in ("RVTI Sales", "RVTI Accounting", "RVTI Warehousing"):
+            self.assertNotIn(po, RBAC_MATRIX[role], role)
+            self.assertNotIn(grn, RBAC_MATRIX[role], role)
+        for role in ("RVTI Purchasing", "RVTI Warehousing"):
+            self.assertNotIn(inv, RBAC_MATRIX[role], role)
+
     def test_accounting_is_not_read_only(self):
         self.assertIn("create", RBAC_MATRIX["RVTI Accounting"]["RVTI Sales Invoice"])
 
-    def test_nobody_but_admin_deletes(self):
+    def test_delete_only_on_inventory_records(self):
+        # UC-03: Purchasing and Warehousing add, edit and delete inventory records
+        allowed = {("RVTI Purchasing", "RVTI Item"), ("RVTI Warehousing", "RVTI Item")}
         for role, doctypes in RBAC_MATRIX.items():
             for dt, perms in doctypes.items():
-                self.assertNotIn("delete", perms, f"{role} / {dt}")
+                if (role, dt) in allowed:
+                    self.assertIn("delete", perms, f"{role} / {dt}")
+                else:
+                    self.assertNotIn("delete", perms, f"{role} / {dt}")
+
+    def test_inventory_add_edit_delete(self):
+        for role in ("RVTI Purchasing", "RVTI Warehousing"):
+            perms = RBAC_MATRIX[role]["RVTI Item"]
+            for p in ("read", "create", "write", "delete"):
+                self.assertIn(p, perms, f"{role} {p}")
 
 
 class TestLoginRules(unittest.TestCase):
-    def test_retry_limit(self):
-        self.assertEqual(MAX_LOGIN_ATTEMPTS, 3)
+    def test_no_lockout(self):
+        # UC-01 4a: invalid login is denied and the user retries. 0 turns off the lockout.
+        self.assertEqual(LOGIN_RETRY_LIMIT, 0)
 
     def test_session_timeout_is_30_minutes(self):
         self.assertEqual(SESSION_TIMEOUT, "00:30:00")
 
 
 class TestDocTypeDefinitions(unittest.TestCase):
+    def test_status_options_match_use_cases(self):
+        def status(folder):
+            f = next(f for f in load_doctype(folder)["fields"] if f["fieldname"] == "status")
+            return f["options"].split("\n")
+        self.assertEqual(status("rvti_goods_received_note"), ["Draft", "Pending Sign-off", "Acknowledged"])
+        self.assertEqual(status("rvti_sales_invoice"), ["Draft", "Issued"])
+
     def test_po_status_options(self):
         doc = load_doctype("rvti_purchase_order")
         status = next(f for f in doc["fields"] if f["fieldname"] == "status")

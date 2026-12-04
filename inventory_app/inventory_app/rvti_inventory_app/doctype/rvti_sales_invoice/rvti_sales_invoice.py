@@ -10,10 +10,15 @@ from inventory_app.commercial import (
     total_amount,
     find_stock_shortages,
 )
+from inventory_app.naming import next_document_number
 from inventory_app.stock import adjust_stock, get_stock, create_stock_entry
 
 
 class RVTISalesInvoice(Document):
+    def autoname(self):
+        # RVTI invoice numbering: YY-#### (example 26-0001)
+        self.name = next_document_number("SI", self.posting_date)
+
     def validate(self):
         self.calculate_totals()
         self.validate_status_change()
@@ -70,8 +75,6 @@ class RVTISalesInvoice(Document):
     def on_update(self):
         if self.status == "Issued" and not self.stock_deducted:
             self.deduct_stock()
-        elif self.status == "Cancelled" and self.stock_deducted:
-            self.restore_stock()
 
     def deduct_stock(self):
         rows = []
@@ -87,18 +90,3 @@ class RVTISalesInvoice(Document):
         )
         frappe.db.set_value("RVTI Sales Invoice", self.name, "stock_deducted", 1)
         self.stock_deducted = 1
-
-    def restore_stock(self):
-        rows = []
-        for r in self.items:
-            adjust_stock(r.item, r.qty or 0)
-            rows.append({"item": r.item, "qty": r.qty})
-        create_stock_entry(
-            "Adjustment",
-            rows,
-            customer=self.customer,
-            reference_doc=self.name,
-            remarks=f"Stock restored, {self.name} cancelled",
-        )
-        frappe.db.set_value("RVTI Sales Invoice", self.name, "stock_deducted", 0)
-        self.stock_deducted = 0

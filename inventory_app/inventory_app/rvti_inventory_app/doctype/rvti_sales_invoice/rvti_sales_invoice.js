@@ -11,12 +11,6 @@ frappe.ui.form.on("RVTI Sales Invoice", {
         if (frm.doc.status === "Issued") {
             frm.add_custom_button("Print Invoice", () => frm.print_doc());
         }
-        if (["Draft", "Issued"].includes(frm.doc.status)) {
-            frm.add_custom_button("Cancel Invoice", () => {
-                frm.set_value("status", "Cancelled");
-                frm.save();
-            }, "Workflow");
-        }
     },
 });
 

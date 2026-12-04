@@ -13,24 +13,26 @@ from inventory_app.commercial import (
 RVTI_DEPARTMENT_ROLES = [ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING]
 
 # role -> doctype -> permissions. The DocType JSON files must match this table.
-# Purchasing : POs, GRNs (acknowledges them), inventory, reports
+# Purchasing : POs, GRNs (acknowledges them), inventory records, reports
 # Warehousing: inventory records (UC-03) and reports
 # Sales      : invoices and reports
 # Accounting : invoices (UC-05) and reports. Not read-only.
+# Each role matches the use case diagram: no access to use cases it is not linked to.
 _FULL = ["read", "write", "create", "report", "print", "export"]
 _VIEW = ["read", "report", "print", "export"]
+_INVENTORY = _FULL + ["delete"]  # UC-03: view, add, edit and delete inventory records
 
 RBAC_MATRIX = {
     ROLE_PURCHASING: {
         "RVTI Purchase Order": _FULL,
         "RVTI Goods Received Note": _FULL,
         "RVTI Supplier": _FULL,
-        "RVTI Item": ["read", "write", "report", "print", "export"],
+        "RVTI Item": _INVENTORY,
         "RVTI Warehouse": ["read"],
         "RVTI Stock Entry": _VIEW,
     },
     ROLE_WAREHOUSING: {
-        "RVTI Item": _FULL,
+        "RVTI Item": _INVENTORY,
         "RVTI Warehouse": _FULL,
         "RVTI Stock Entry": _VIEW,
     },
@@ -43,27 +45,22 @@ RBAC_MATRIX = {
         "RVTI Sales Invoice": _FULL,
         "RVTI Customer": _FULL,
         "RVTI Item": _VIEW,
-        "RVTI Purchase Order": _VIEW,
-        "RVTI Goods Received Note": _VIEW,
-        "RVTI Stock Entry": _VIEW,
-        "RVTI Supplier": _VIEW,
     },
 }
 
 # ── UC-01 login rules ────────────────────────────────────────────
-MAX_LOGIN_ATTEMPTS = 3        # wrong passwords before the account locks
-LOGIN_LOCK_SECONDS = 300      # lock time after too many failures
+# Invalid login is denied and the user retries. There is no lockout.
+LOGIN_RETRY_LIMIT = 0         # 0 turns off the Frappe lockout
 SESSION_TIMEOUT = "00:30:00"  # idle session expiry (HH:MM:SS)
 
 
 def apply_session_settings():
-    """Set login retry limit and session timeout in System Settings."""
+    """Set session timeout and unlimited login retry in System Settings."""
     try:
         # Frappe System Settings requires hh:mm format for session_expiry
         hh_mm_timeout = ":".join(SESSION_TIMEOUT.split(":")[:2])
         frappe.db.set_single_value("System Settings", "session_expiry", hh_mm_timeout)
-        frappe.db.set_single_value("System Settings", "allow_consecutive_login_attempts", MAX_LOGIN_ATTEMPTS)
-        frappe.db.set_single_value("System Settings", "allow_login_after_fail", LOGIN_LOCK_SECONDS)
+        frappe.db.set_single_value("System Settings", "allow_consecutive_login_attempts", LOGIN_RETRY_LIMIT)
     except Exception:
         frappe.log_error(title="[RVTI] Could not apply session settings", message=frappe.get_traceback())
 
