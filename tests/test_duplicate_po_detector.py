@@ -281,6 +281,29 @@ class TestDuplicatePODetector(unittest.TestCase):
         self.assertTrue(res["has_duplicates"])
         self.assertEqual(res["matches"][0]["entry_name"], "RVTI-SE-2026-0012")
 
+    # ── Test 10: Draft/Cancelled Stock Entries ignored and RBAC enforced ──
+    def test_10_draft_and_cancelled_entries_ignored_and_rbac(self):
+        mock_frappe.db.stock_entries = [
+            {"name": "SE-DRAFT", "entry_type": "Material Receipt", "posting_date": "2026-11-14", "supplier": "EEI", "status": "Draft"},
+            {"name": "SE-CANCEL", "entry_type": "Material Receipt", "posting_date": "2026-11-14", "supplier": "EEI", "status": "Cancelled"},
+        ]
+        mock_frappe.db.stock_entry_items["SE-DRAFT"] = [{"item": "AGG-CMN-001", "item_name": "Cement", "qty": 10, "unit": "bags"}]
+        mock_frappe.db.stock_entry_items["SE-CANCEL"] = [{"item": "AGG-CMN-001", "item_name": "Cement", "qty": 10, "unit": "bags"}]
+
+        res = check_duplicate_po(["AGG-CMN-001"])
+        self.assertFalse(res["has_duplicates"])
+
+        mock_frappe.get_roles = lambda u=None: ["RVTI Sales"]
+        orig_user = mock_frappe.session.user
+        try:
+            mock_frappe.session.user = "sales@rvti.com"
+            with self.assertRaises(ValueError):
+                check_duplicate_po(["AGG-CMN-001"])
+        finally:
+            mock_frappe.session.user = orig_user
+            if hasattr(mock_frappe, "get_roles"):
+                delattr(mock_frappe, "get_roles")
+
 
 if __name__ == "__main__":
     print("=" * 65)

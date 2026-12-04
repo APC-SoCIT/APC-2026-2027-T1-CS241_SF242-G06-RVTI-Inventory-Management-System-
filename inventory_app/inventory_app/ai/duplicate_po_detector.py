@@ -12,6 +12,8 @@ import frappe
 from frappe import _
 from datetime import timedelta
 
+from inventory_app.ai import HITL_REVIEW_ROLES, require_ai_role
+
 
 LOOKBACK_DAYS = 14
 
@@ -65,22 +67,30 @@ def _collect_duplicate_matches(item_set, cutoff_date):
                 ],
             })
 
-    # 2. Check recent stock entries of type 'Receipt' / 'Material Receipt'
-    recent_entries = frappe.get_all(
-        "RVTI Stock Entry",
-        filters={
-            "entry_type": ["in", ["Receipt", "Material Receipt"]],
-            "posting_date": [">=", cutoff_date],
-        },
-        fields=["name", "posting_date", "supplier", "status"],
-    ) or []
+    # 2. Check recent submitted stock entries of type 'Receipt' / 'Material Receipt'
+    try:
+        recent_entries = frappe.get_all(
+            "RVTI Stock Entry",
+            filters={
+                "entry_type": ["in", ["Receipt", "Material Receipt"]],
+                "posting_date": [">=", cutoff_date],
+            },
+            fields=["name", "posting_date", "supplier", "status"],
+        ) or []
+    except Exception:
+        recent_entries = []
 
     for entry in recent_entries:
-        entry_items = frappe.get_all(
-            "RVTI Stock Entry Item",
-            filters={"parent": entry["name"]},
-            fields=["item", "item_name", "qty", "unit"],
-        ) or []
+        if entry.get("status") not in ("Submitted", "Completed", None, ""):
+            continue
+        try:
+            entry_items = frappe.get_all(
+                "RVTI Stock Entry Item",
+                filters={"parent": entry["name"]},
+                fields=["item", "item_name", "qty", "unit"],
+            ) or []
+        except Exception:
+            entry_items = []
 
         overlapping = [ei for ei in entry_items if ei.get("item") in item_set]
         if overlapping:
@@ -165,6 +175,12 @@ def check_duplicate_po(items_json):
     (e.g., when manually creating a purchase order).
     """
     import json
+
+    require_ai_role(
+        HITL_REVIEW_ROLES,
+        message=_("Only Head of Purchasing, Warehousing Officer, or RVTI Admin can run duplicate PO checks."),
+        frappe_mod=frappe,
+    )
 
     if isinstance(items_json, str):
         item_codes = json.loads(items_json)

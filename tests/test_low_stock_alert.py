@@ -91,6 +91,7 @@ from inventory_app.ai.low_stock_alert import (
     check_low_stock_for_recommendation,
     get_low_stock_items,
     get_low_stock_summary,
+    process_daily_low_stock_alerts,
 )
 
 
@@ -240,6 +241,28 @@ class TestLowStockAlert(unittest.TestCase):
                 expected_deficit = round(alert["reorder_level"] - alert["current_stock"], 2)
                 self.assertEqual(alert["deficit"], expected_deficit)
                 print(f"  -> {alert['item_code']}: deficit={alert['deficit']} ✓")
+
+    # ── Test 9: Unassigned/Guest blocked and daily scheduler records digest ──
+    def test_09_rbac_and_daily_digest(self):
+        logs = []
+        mock_frappe.log_error = lambda title="", message="": logs.append((title, message))
+        digest = process_daily_low_stock_alerts()
+        self.assertGreater(digest["total_alerts"], 0)
+        self.assertEqual(len(logs), 1)
+        self.assertIn("Daily Low-Stock Digest", logs[0][0])
+
+        mock_frappe.get_roles = lambda u=None: []
+        orig_user = mock_frappe.session.user
+        try:
+            mock_frappe.session.user = "unassigned@rvti.com"
+            with self.assertRaises(ValueError):
+                get_low_stock_items()
+        finally:
+            mock_frappe.session.user = orig_user
+            if hasattr(mock_frappe, "get_roles"):
+                delattr(mock_frappe, "get_roles")
+            if hasattr(mock_frappe, "log_error"):
+                delattr(mock_frappe, "log_error")
 
 
 if __name__ == "__main__":

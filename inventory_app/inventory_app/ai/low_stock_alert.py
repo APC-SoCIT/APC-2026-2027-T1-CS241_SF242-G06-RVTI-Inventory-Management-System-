@@ -12,6 +12,8 @@ Provides both:
 import frappe
 from frappe import _
 
+from inventory_app.ai import AI_READ_ROLES, require_ai_role
+
 
 def check_low_stock_for_recommendation(recommendation_doc):
     """
@@ -89,6 +91,11 @@ def get_low_stock_items():
           - warning (list): Items at 25-50% of reorder level
           - notice (list): Items at 50-100% of reorder level
     """
+    require_ai_role(
+        AI_READ_ROLES,
+        message=_("Please log in with an assigned RVTI role to view low-stock alerts."),
+        frappe_mod=frappe,
+    )
     items = frappe.get_all(
         "RVTI Item",
         filters={"reorder_level": [">", 0]},
@@ -160,4 +167,22 @@ def get_low_stock_summary():
         "warning_count": len(result["warning"]),
         "notice_count": len(result["notice"]),
     }
+
+
+def process_daily_low_stock_alerts():
+    """Scheduled daily job: scan low-stock items and record an alert digest when triggered."""
+    result = get_low_stock_items()
+    if result["total_alerts"] <= 0:
+        return result
+
+    top_items = [
+        f"- {a['item_name']} ({a['item_code']}): {a['current_stock']} / {a['reorder_level']} {a['unit']} [{a['urgency']}]"
+        for a in (result["critical"] + result["warning"] + result["notice"])[:15]
+    ]
+    if hasattr(frappe, "log_error"):
+        frappe.log_error(
+            title=f"[RVTI AI] Daily Low-Stock Digest ({result['total_alerts']} alert(s))",
+            message="\n".join(top_items),
+        )
+    return result
 

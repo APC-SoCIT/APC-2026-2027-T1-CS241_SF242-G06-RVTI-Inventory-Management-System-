@@ -324,6 +324,42 @@ class TestHITLController(unittest.TestCase):
             if hasattr(mock_frappe, "get_roles"):
                 delattr(mock_frappe, "get_roles")
 
+    # ── Test 15: Reviewers can skip unwanted lines with approved_qty=0; all-zero blocks approval ──
+    def test_15_skip_zero_qty_line_and_block_all_zero(self):
+        make_test_recommendation(name="AIR-SKIP")
+        res = update_recommendation_item("AIR-SKIP", item_idx=3, approved_qty=0)
+        self.assertEqual(res["approved_qty"], 0.0)
+
+        app_res = approve_recommendation("AIR-SKIP")
+        self.assertEqual(app_res["recommendation_status"], "Partially Approved")
+        self.assertEqual(app_res["items_dispatched"], 1)  # Only Cement dispatched; Rebar (0) skipped
+
+        make_test_recommendation(name="AIR-ZERO")
+        for idx in (1, 2, 3):
+            update_recommendation_item("AIR-ZERO", item_idx=idx, approved_qty=0)
+        with self.assertRaises(ValueError):
+            approve_recommendation("AIR-ZERO")
+
+        with self.assertRaises(ValueError):
+            update_recommendation_item("AIR-ZERO", item_idx=1, approved_qty=-5)
+
+    # ── Test 16: Dispatch skips creating an empty Stock Entry if stock dropped to 0 ──
+    def test_16_zero_dispatchable_stock_returns_none_stock_entry(self):
+        doc = make_test_recommendation(name="AIR-NOSTOCK")
+        doc.items = [
+            MockChildRow(
+                item="RVTI-CEMENT-001", item_name="Portland Cement",
+                suggested_qty=10, approved_qty=10, unit="bags",
+                current_stock=0, warehouse="Main Warehouse",
+                stock_status="Partial", shortage_qty=10,
+                unit_price=250, estimated_cost=2500, source="AI Suggested",
+            )
+        ]
+        res = approve_recommendation("AIR-NOSTOCK")
+        self.assertIsNone(res["stock_entry"])
+        self.assertEqual(res["items_dispatched"], 0)
+        self.assertEqual(res["items_needing_po"], 1)
+
 
 if __name__ == "__main__":
     print("=" * 65)
