@@ -41,7 +41,7 @@ Run the Auth & RBAC verification test suite, then the commercial workflow suite 
 python tests/test_auth_rbac.py
 python tests/test_commercial_workflows.py
 \
-All 17 test cases verify:
+All 19 test cases verify:
 1. User registration & unassigned default (no business access until role assignment)
 2. Duplicate email rejection
 3. Required field validations
@@ -59,6 +59,8 @@ All 17 test cases verify:
 15. `require_role()` allows the right role and blocks the wrong one
 16. Logout clears the user's cache
 17. The 15-minute idle timeout is applied without overriding a custom value
+18. The roles page lists only the 5 RVTI roles (Frappe's built-in roles are hidden)
+19. Only the 5 RVTI roles can be assigned, updated or removed
 
 ---
 

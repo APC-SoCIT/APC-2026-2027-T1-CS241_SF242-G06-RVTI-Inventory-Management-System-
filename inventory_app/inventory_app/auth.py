@@ -95,6 +95,17 @@ def permission_rows(doctype):
     return rows
 
 
+def rvti_roles_only(roles):
+    """Keeps only the five RVTI roles. Frappe ships dozens of its own roles (System Manager,
+    Accounts User, ...) that this app never uses, so they are hidden and cannot be assigned."""
+    return [r for r in roles if r in ASSIGNABLE_ROLES]
+
+
+def require_assignable_role(role):
+    if role not in ASSIGNABLE_ROLES:
+        frappe.throw("Only the five RVTI roles can be assigned: " + ", ".join(ASSIGNABLE_ROLES) + ".")
+
+
 def has_any_role(*roles, user=None):
     """True if the user holds one of the roles. Admins always pass."""
     user = user or frappe.session.user
@@ -300,7 +311,7 @@ def is_rvti_admin(user=None):
 def get_rvti_users():
     """
     Returns all enabled System Users (excluding Administrator/Guest)
-    with their assigned roles, plus the master list of all available Frappe roles.
+    with their assigned RVTI roles, plus the list of the five RVTI roles that can be assigned.
     """
     if frappe.session.user == "Guest":
         frappe.throw("Please log in to view users.", frappe.PermissionError)
@@ -315,21 +326,13 @@ def get_rvti_users():
         order_by="creation desc",
     )
 
-    # Fetch all roles in the system (default Frappe roles + custom RVTI roles)
-    all_roles = frappe.get_all(
-        "Role",
-        filters={"disabled": 0, "name": ["not in", ["All", "Guest"]]},
-        fields=["name", "is_custom"],
-        order_by="is_custom desc, name asc",
-    )
-
     for user in users:
         user_roles_docs = frappe.get_all(
             "Has Role",
             filters={"parent": user["name"]},
             fields=["role"],
         )
-        assigned_roles = [r["role"] for r in user_roles_docs if r["role"] not in ["All", "Guest"]]
+        assigned_roles = rvti_roles_only(r["role"] for r in user_roles_docs)
         user["roles"] = assigned_roles
 
         # RVTI primary role helper for badge coloring
@@ -353,7 +356,7 @@ def get_rvti_users():
 
     return {
         "users": users,
-        "all_roles": [r["name"] for r in all_roles],
+        "all_roles": list(ASSIGNABLE_ROLES),
         "current_user": frappe.session.user,
         "is_admin": is_rvti_admin(),
         "csrf_token": csrf,
@@ -363,7 +366,7 @@ def get_rvti_users():
 @frappe.whitelist()
 def set_user_role(email, role):
     """
-    Assigns or switches a user's role to ANY valid Frappe role.
+    Assigns or switches a user's role to one of the five RVTI roles.
     If role is 'None', removes all assigned roles.
     """
     if not is_rvti_admin():
@@ -389,7 +392,7 @@ def set_user_role(email, role):
             "roles": [],
         }
 
-    # Ensure role exists in Frappe
+    require_assignable_role(role)
     if not frappe.db.exists("Role", role):
         frappe.throw(f"Role '{role}' does not exist.")
 
@@ -405,7 +408,7 @@ def set_user_role(email, role):
     frappe.db.commit()
 
     user.reload()
-    current_roles = [getattr(r, "role", r) for r in user.roles if getattr(r, "role", r) not in ["All", "Guest"]]
+    current_roles = rvti_roles_only(getattr(r, "role", r) for r in user.roles)
 
     return {
         "status": "success",
@@ -428,6 +431,8 @@ def remove_user_role(email, role):
     if not frappe.db.exists("User", email):
         frappe.throw(f"User '{email}' not found.")
 
+    require_assignable_role(role)
+
     if email == frappe.session.user and frappe.session.user != "Administrator":
         frappe.throw("You cannot remove your own role.")
 
@@ -441,7 +446,7 @@ def remove_user_role(email, role):
     frappe.db.commit()
 
     user.reload()
-    current_roles = [getattr(r, "role", r) for r in user.roles if getattr(r, "role", r) not in ["All", "Guest"]]
+    current_roles = rvti_roles_only(getattr(r, "role", r) for r in user.roles)
 
     return {
         "status": "success",
@@ -473,18 +478,18 @@ def update_user_roles(email, roles):
         except Exception:
             roles = [r.strip() for r in roles.split(",") if r.strip()]
 
-    valid_roles = frappe.get_all("Role", filters={"disabled": 0}, pluck="name")
-    filtered_roles = [r for r in roles if r in valid_roles and r not in ["All", "Guest"]]
+    for r in roles:
+        require_assignable_role(r)
+    filtered_roles = list(dict.fromkeys(roles))  # keep order, drop repeats
 
     # Give RVTI Admin the abilities of default Administrator (System Manager)
-    if "RVTI Admin" in filtered_roles and "System Manager" not in filtered_roles:
-        filtered_roles.append("System Manager")
-    elif "RVTI Admin" not in filtered_roles and "System Manager" in filtered_roles:
-        filtered_roles = [r for r in filtered_roles if r != "System Manager"]
+    to_save = list(filtered_roles)
+    if "RVTI Admin" in to_save:
+        to_save.append("System Manager")
 
     user = frappe.get_doc("User", email)
     user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
-    for r in filtered_roles:
+    for r in to_save:
         user.append("roles", {"doctype": "Has Role", "role": r})
     user.save(ignore_permissions=True)
     frappe.db.commit()
