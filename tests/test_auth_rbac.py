@@ -178,7 +178,7 @@ from inventory_app.auth import (
     register_user, on_login, on_logout, set_user_role, delete_user,
     RBAC_MATRIX, permission_rows, require_role, has_any_role, set_session_timeout, SESSION_TIMEOUT,
     ROLE_ADMIN, ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING,
-    BUSINESS_ROLES, ASSIGNABLE_ROLES,
+    BUSINESS_ROLES, ASSIGNABLE_ROLES, get_rvti_users, update_user_roles, remove_user_role,
 )
 
 
@@ -466,6 +466,48 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         set_session_timeout()
         self.assertEqual(mock_frappe.db.settings[key], "01:00")
         print("  -> Default replaced with 15 minutes; custom value left alone [PASS]")
+
+    # ── Test 18: The role list shows only the five RVTI roles ──
+    def test_18_only_the_five_rvti_roles_are_listed(self):
+        print("\n[TEST 18] The roles page lists only the 5 RVTI roles, not Frappe's built-in ones...")
+        frappe_roles = ["System Manager", "Accounts User", "Desk User", "Sales Manager", "Purchase User", "All", "Guest"]
+
+        def fake_get_all(doctype, filters=None, fields=None, order_by=None, pluck=None):
+            if doctype == "User":
+                return [{"name": "ana@rvti.com", "full_name": "Ana", "first_name": "Ana", "enabled": 1, "user_type": "System User"}]
+            if doctype == "Has Role":
+                return [{"role": r} for r in frappe_roles + [ROLE_SALES]]
+            if doctype == "Role":
+                return [{"name": r, "is_custom": 0} for r in frappe_roles]
+            return []
+
+        original = mock_frappe.get_all
+        mock_frappe.get_all = fake_get_all
+        try:
+            mock_frappe.session.user = "Administrator"
+            data = get_rvti_users()
+        finally:
+            mock_frappe.get_all = original
+        self.assertEqual(sorted(data["all_roles"]), sorted(ASSIGNABLE_ROLES))
+        self.assertEqual(len(data["all_roles"]), 5)
+        self.assertEqual(data["users"][0]["roles"], [ROLE_SALES])
+        self.assertEqual(data["users"][0]["rvti_role"], ROLE_SALES)
+        print("  -> 5 roles listed; Frappe's own roles hidden from the list and from user badges [PASS]")
+
+    # ── Test 19: Only RVTI roles can be assigned ──
+    def test_19_non_rvti_roles_cannot_be_assigned(self):
+        print("\n[TEST 19] Assigning a non-RVTI role is refused...")
+        mock_frappe.session.user = "Administrator"
+        register_user("Ana Reyes", "ana.reyes@rvti.com", "Secret123!")
+        for bad in ("System Manager", "Accounts User", "Desk User"):
+            with self.assertRaises(ValueError, msg=bad):
+                set_user_role("ana.reyes@rvti.com", bad)
+        with self.assertRaises(ValueError):
+            update_user_roles("ana.reyes@rvti.com", json.dumps([ROLE_SALES, "System Manager"]))
+        with self.assertRaises(ValueError):
+            remove_user_role("ana.reyes@rvti.com", "Accounts User")
+        set_user_role("ana.reyes@rvti.com", ROLE_SALES)  # a real RVTI role still works
+        print("  -> Frappe roles refused in set, update and remove; RVTI roles still work [PASS]")
 
 
 if __name__ == '__main__':
