@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login | RVTI Inventory Management System</title>
+<meta name="description" content="RVTI Inventory Management System — Sign in to your account.">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#111827">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23822a8a'/><text x='32' y='42' font-family='Arial' font-size='30' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-app="rvti" class="">
+<div class="auth login-page">
+  <div class="fm">
+    <form class="box card login-card" action="index.html">
+      <div class="login-brand">
+        <div>
+          <strong>RVTI Inventory Management System</strong>
+        </div>
+      </div>
+
+      <div class="login-header">
+        <h1>Welcome back</h1>
+        <p>Sign in to manage stock levels, purchase orders, and warehouse moves.</p>
+      </div>
+
+      <div class="field">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" type="text" placeholder="Enter your username" autocomplete="username" required>
+      </div>
+
+      <div class="field">
+        <label for="login-password">Password</label>
+        <div class="row password-row">
+          <input id="login-password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+          </div>
+      </div>
+
+      <div class="row login-meta">
+        <label class="remember-label">
+          <input type="checkbox" name="remember">
+          <span>Remember me</span>
+        </label>
+        <a href="forgot-password.html">Forgot Password?</a>
+      </div>
+
+      <div class="login-buttons">
+        <button class="btn pri" type="submit">Login</button>
+        <a class="btn" href="signup.html">Create an Account</a>
+      </div>
+
+      <p class="login-footer">Version 0.1 Demo Build</p>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+</body>
+</html>
