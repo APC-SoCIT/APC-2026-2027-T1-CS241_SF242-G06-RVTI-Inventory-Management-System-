@@ -42,6 +42,9 @@ home_page = "rvti_portal"
 # ── Include Desk JS for Quick Navigation Navbar Button ──────────
 app_include_js = "/assets/inventory_app/js/desk.js"
 
+# ── Role list in Desk shows only the 5 RVTI roles by default ─────
+doctype_list_js = {"Role": "public/js/role_list.js"}
+
 
 
 

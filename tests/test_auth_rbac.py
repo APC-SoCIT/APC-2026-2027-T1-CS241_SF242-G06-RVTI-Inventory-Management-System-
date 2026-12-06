@@ -179,6 +179,7 @@ from inventory_app.auth import (
     RBAC_MATRIX, permission_rows, require_role, has_any_role, set_session_timeout, SESSION_TIMEOUT,
     ROLE_ADMIN, ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING,
     BUSINESS_ROLES, ASSIGNABLE_ROLES, get_rvti_users, update_user_roles, remove_user_role,
+    hide_unused_roles, show_frappe_roles, PROTECTED_FRAPPE_ROLES,
 )
 
 
@@ -508,6 +509,43 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
             remove_user_role("ana.reyes@rvti.com", "Accounts User")
         set_user_role("ana.reyes@rvti.com", ROLE_SALES)  # a real RVTI role still works
         print("  -> Frappe roles refused in set, update and remove; RVTI roles still work [PASS]")
+
+    # ── Test 20: Frappe's unused roles are hidden (disabled), never deleted ──
+    def test_20_unused_frappe_roles_are_disabled_not_deleted(self):
+        print("\n[TEST 20] Unused Frappe roles are disabled, protected ones and RVTI roles are left alone...")
+        roles = {n: {"is_custom": 0, "disabled": 0} for n in
+                 ["Accounts User", "Sales User", "Maintenance User", "System Manager", "Desk User", "Guest", "All", "Administrator"]}
+        for n in ASSIGNABLE_ROLES:
+            roles[n] = {"is_custom": 1, "disabled": 0}
+        calls = []
+
+        def fake_get_all(doctype, filters=None, pluck=None, **kw):
+            skip = set(filters["name"][1]) if filters and "name" in filters else set()
+            return [n for n, r in roles.items()
+                    if r["is_custom"] == filters["is_custom"] and r["disabled"] == filters["disabled"] and n not in skip]
+
+        def fake_set_value(doctype, name, field, value):
+            calls.append((name, field, value))
+            roles[name][field] = value
+
+        orig_get_all, orig_set = mock_frappe.get_all, getattr(mock_frappe.db, "set_value", None)
+        mock_frappe.get_all, mock_frappe.db.set_value = fake_get_all, fake_set_value
+        try:
+            hidden = hide_unused_roles()
+            self.assertEqual(sorted(hidden), ["Accounts User", "Maintenance User", "Sales User"])
+            for n in list(PROTECTED_FRAPPE_ROLES) + list(ASSIGNABLE_ROLES):
+                if n in roles:
+                    self.assertEqual(roles[n]["disabled"], 0, n)
+            self.assertTrue(all(field == "disabled" and value == 1 for _, field, value in calls))
+            self.assertEqual(sorted(show_frappe_roles()), ["Accounts User", "Maintenance User", "Sales User"])
+            self.assertTrue(all(r["disabled"] == 0 for r in roles.values()))
+        finally:
+            mock_frappe.get_all = orig_get_all
+            if orig_set is None:
+                del mock_frappe.db.set_value
+            else:
+                mock_frappe.db.set_value = orig_set
+        print("  -> 3 unused roles disabled, protected and RVTI roles untouched, and it can be undone [PASS]")
 
 
 if __name__ == '__main__':
