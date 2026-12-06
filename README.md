@@ -41,7 +41,7 @@ Run the Auth & RBAC verification test suite, then the commercial workflow suite 
 python tests/test_auth_rbac.py
 python tests/test_commercial_workflows.py
 \
-All 19 test cases verify:
+All 20 test cases verify:
 1. User registration & unassigned default (no business access until role assignment)
 2. Duplicate email rejection
 3. Required field validations
@@ -61,6 +61,7 @@ All 19 test cases verify:
 17. The 15-minute idle timeout is applied without overriding a custom value
 18. The roles page lists only the 5 RVTI roles (Frappe's built-in roles are hidden)
 19. Only the 5 RVTI roles can be assigned, updated or removed
+20. Frappe's unused built-in roles are disabled (hidden), never deleted, and this can be undone
 
 ---
 
@@ -116,3 +117,5 @@ Session rules (UC-01): idle timeout is 15 minutes, set on install/migrate unless
 **Open questions for the team:** RVTI's real invoice numbering convention (the invoice currently uses `RVTI-SI-YYYY-####`), and who approves a PO (currently the Head of Purchasing, set in `PO_APPROVER_ROLES` in `auth.py`).
 
 ERD changes (customer table, GRN and invoice tables): `docs/MSYADD1/ERD/ERD_UPDATE_commercial.md`.
+
+**Hiding Frappe's built-in roles.** On install and migrate, `hide_unused_roles()` (in `auth.py`) disables the Frappe roles this app does not use, so only the five RVTI roles appear in role pickers. Nothing is deleted. To bring them back: `bench --site mysite.localhost execute inventory_app.auth.show_frappe_roles`. The Desk Role list also opens filtered to the RVTI roles by default (`public/js/role_list.js`).

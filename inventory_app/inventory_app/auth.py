@@ -156,10 +156,47 @@ def set_session_timeout():
         frappe.db.commit()
 
 
+# Frappe's own roles that its Desk and permission system rely on. These are never hidden.
+PROTECTED_FRAPPE_ROLES = (
+    "Administrator", "Guest", "All", "Desk User", "System Manager",
+    "Script Manager", "Workspace Manager", "Report Manager",
+)
+
+
+def hide_unused_roles():
+    """Disables Frappe's built-in roles this app never uses, so only the five RVTI roles show up
+    when picking roles (user form, role lists). Nothing is deleted and nothing is removed from
+    users: it only sets the role's 'Disabled' flag, which is reversible with show_frappe_roles().
+    """
+    try:
+        names = frappe.get_all(
+            "Role",
+            filters={"is_custom": 0, "disabled": 0, "name": ["not in", list(PROTECTED_FRAPPE_ROLES) + list(ASSIGNABLE_ROLES)]},
+            pluck="name",
+        )
+        for name in names:
+            frappe.db.set_value("Role", name, "disabled", 1)
+        frappe.db.commit()
+        return names
+    except Exception:
+        frappe.log_error(title="[RVTI] hide_unused_roles failed", message=frappe.get_traceback())
+        return []
+
+
+def show_frappe_roles():
+    """Undo hide_unused_roles(). Run: bench --site mysite.localhost execute inventory_app.auth.show_frappe_roles"""
+    names = frappe.get_all("Role", filters={"is_custom": 0, "disabled": 1}, pluck="name")
+    for name in names:
+        frappe.db.set_value("Role", name, "disabled", 0)
+    frappe.db.commit()
+    return names
+
+
 def setup_rbac():
     """Runs after install and after every migrate (see hooks.py)."""
     ensure_roles()
     set_session_timeout()
+    hide_unused_roles()
 
 
 def on_login(login_manager):
