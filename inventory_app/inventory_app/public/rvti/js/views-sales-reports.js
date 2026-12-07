@@ -578,6 +578,8 @@
       cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['On hand', 'qty', 1], ['Unit cost', 'cost', 1, 'money'], ['Selling price', 'price', 1, 'money'], ['Est. disposal', 'estSellingCost', 1, 'money'], ['NRV', 'nrv', 1, 'money'], ['Basis', 'basis'], ['Carrying amount', 'carryingAmount', 1, 'money'], ['Write-down', 'writeDown', 1, 'money']] },
     low: { label: 'Low stock', roles: ['purchasing', 'warehouse'], filters: ['category', 'search'],
       cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['Supplier', 'supplierName'], ['On hand', 'qty', 1], ['Reorder at', 'reorder', 1], ['Short by', 'short', 1]] },
+    slow: { label: 'Non-Moving & Slow-Moving Inventory', roles: ['purchasing', 'accounting', 'warehouse'], filters: ['category', 'search'],
+      cols: [['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['On hand', 'qty', 1], ['Sold (60d)', 'sold60d', 1], ['Last Sale', 'lastSaleDate'], ['Status', 'movementStatus'], ['Carrying Amount', 'carryingAmount', 1, 'money']] },
     po: { label: 'Purchase orders', roles: ['purchasing', 'accounting'], filters: ['date', 'status', 'search'],
       cols: [['Order', 'id'], ['Date', 'date'], ['Supplier', 'supplierName'], ['Status', 'status'], ['Origin', 'source'], ['Units', 'units', 1]] },
     grn: { label: 'Goods received', roles: ['purchasing', 'accounting', 'warehouse'], filters: ['date', 'search'],
@@ -648,6 +650,34 @@
           }).filter(i => (!st.category || i.category === st.category) && has(i));
           break;
         case 'low': rows = base.filter(i => i.qty <= i.reorder && (!st.category || i.category === st.category) && has(i)); break;
+        case 'slow': {
+          const cutoff60 = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+          const soldMap = {}, lastSaleMap = {};
+          invs.forEach(inv => {
+            (inv.lines || []).forEach(l => {
+              if (!l.code) return;
+              if (!lastSaleMap[l.code] || inv.date > lastSaleMap[l.code]) lastSaleMap[l.code] = inv.date;
+              if (!inv.date || inv.date >= cutoff60) soldMap[l.code] = (soldMap[l.code] || 0) + (Number(l.qty) || 0);
+            });
+          });
+          rows = base.filter(i => i.qty > 0).map(i => {
+            const sold60d = soldMap[i.code] || 0;
+            const avgDaily = sold60d / 60;
+            const cost = Number(i.cost) || Math.round(i.price * 0.75);
+            const nrv = Math.max(0, i.price - (Number(i.estSellingCost) || Math.round(i.price * 0.05)));
+            const carryingAmount = Math.round(i.qty * Math.min(cost, nrv));
+            const movementStatus = sold60d === 0 ? 'Non-Moving' : (avgDaily <= 0.2 ? 'Slow-Moving' : 'Active');
+            return {
+              ...i,
+              sold60d,
+              lastSaleDate: lastSaleMap[i.code] ? R.fmtDate(lastSaleMap[i.code]) : 'Never',
+              movementStatus,
+              carryingAmount
+            };
+          }).filter(i => (!st.category || i.category === st.category) && has(i))
+            .sort((a, b) => ({ 'Non-Moving': 0, 'Slow-Moving': 1, 'Active': 2 }[a.movementStatus] - { 'Non-Moving': 0, 'Slow-Moving': 1, 'Active': 2 }[b.movementStatus]) || (b.carryingAmount - a.carryingAmount));
+          break;
+        }
         case 'po': rows = pos.map(p => ({ ...p, supplierName: sn(p.supplier), units: p.lines.reduce((s, l) => s + l.qty, 0) }))
           .filter(p => inRange(p.date) && (!st.status || p.status === st.status) && has(p)); break;
         case 'grn': rows = grns.map(g => ({
@@ -700,6 +730,12 @@
           out.push(`All ${rows.length} inventory items are carried at cost as Net Realizable Value exceeds unit cost.`);
         }
       } else if (st.type === 'low') out.push(`The biggest gap is ${[...rows].sort((a, b) => b.short - a.short)[0].name}, short by ${Math.max(...rows.map(r => r.short))} units.`);
+      else if (st.type === 'slow') {
+        const nonMov = rows.filter(r => r.movementStatus === 'Non-Moving');
+        const slowMov = rows.filter(r => r.movementStatus === 'Slow-Moving');
+        const tied = [...nonMov, ...slowMov].reduce((s, r) => s + (r.carryingAmount || 0), 0);
+        out.push(`${nonMov.length} non-moving and ${slowMov.length} slow-moving item(s) detected over the last 60 days, tying up ${money(tied)} in carrying amount.`);
+      }
       else if (st.type === 'sales') {
         const tot = rows.reduce((s, r) => s + r.total, 0); out.push(`${rows.length} invoice${rows.length === 1 ? '' : 's'} totalling ${money(tot)}, averaging ${money(tot / rows.length)}.`);
         const by = {}; rows.forEach(r => r.lines.forEach(l => { by[l.name] = (by[l.name] || 0) + l.qty; })); const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0]; if (best) out.push(`${best[0]} is the best seller with ${best[1]} units.`);

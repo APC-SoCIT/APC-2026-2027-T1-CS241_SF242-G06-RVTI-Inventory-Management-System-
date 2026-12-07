@@ -88,23 +88,23 @@
     });
   }
 
-  async function openIncidentModal(ctx, { onCreated } = {}) {
+  async function openIncidentModal(ctx, { onCreated, prefill = {} } = {}) {
     const items = await R.api.items.list();
     const todayStr = new Date().toISOString().slice(0, 10);
     const nowTime = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const d = {
-      date: todayStr,
-      controlNo: '',
-      itemCode: '',
-      qtyAffected: '',
-      what: '',
-      who: '',
-      when: `${fmtSlashDate(todayStr)} at ${nowTime}`,
-      where: 'RVTI Warehouse, Mandaluyong City',
-      why: '',
-      how: '',
-      preparedBy: (ctx.user && (ctx.user.name || ctx.user.email)) || '',
-      receivedBy: ''
+      date: prefill.date || todayStr,
+      controlNo: prefill.control_no || '',
+      itemCode: prefill.item_code || '',
+      qtyAffected: prefill.qty_affected || '',
+      what: prefill.what || '',
+      who: prefill.who || '',
+      when: prefill.when || `${fmtSlashDate(todayStr)} at ${nowTime}`,
+      where: prefill.where || 'RVTI Warehouse, Mandaluyong City',
+      why: prefill.why || '',
+      how: prefill.how || '',
+      preparedBy: prefill.prepared_by || (ctx.user && (ctx.user.name || ctx.user.email)) || '',
+      receivedBy: prefill.received_by || ''
     };
 
     const m = R.modal({
@@ -117,14 +117,14 @@
           <div class="field"><label for="ir-item">Related Item (optional)</label><select id="ir-item">${R.opts(items.map(i => ({ value: i.code, label: `${i.name} (${i.code})` })), d.itemCode, 'None / General incident')}</select></div>
           <div class="field"><label for="ir-qty">Qty Affected (optional)</label><input id="ir-qty" type="number" min="0" step="1" value="${esc(d.qtyAffected)}" placeholder="0"></div>
         </div>
-        <div class="field"><label for="ir-what">A. WHAT / ANONG NANGYARI?</label><textarea id="ir-what" rows="2" placeholder="Describe what happened..." required></textarea></div>
-        <div class="field"><label for="ir-who">B. WHO / SINO ANG KASANGKOT?</label><textarea id="ir-who" rows="2" placeholder="Names and roles of personnel or parties involved..." required></textarea></div>
+        <div class="field"><label for="ir-what">A. WHAT / ANONG NANGYARI?</label><textarea id="ir-what" rows="2" placeholder="Describe what happened..." required>${esc(d.what)}</textarea></div>
+        <div class="field"><label for="ir-who">B. WHO / SINO ANG KASANGKOT?</label><textarea id="ir-who" rows="2" placeholder="Names and roles of personnel or parties involved..." required>${esc(d.who)}</textarea></div>
         <div class="grid2">
           <div class="field"><label for="ir-when">C. WHEN (DATE &amp; TIME) / KAILAN AT ANONG ORAS NANGYARI?</label><input id="ir-when" type="text" value="${esc(d.when)}" required></div>
           <div class="field"><label for="ir-where">D. WHERE / SAAN NANGYARI?</label><input id="ir-where" type="text" value="${esc(d.where)}" required></div>
         </div>
-        <div class="field"><label for="ir-why">E. WHY / BAKIT NANGYARI?</label><textarea id="ir-why" rows="2" placeholder="Root cause or reason..." required></textarea></div>
-        <div class="field"><label for="ir-how">F. HOW / PAANO NANGYARI?</label><textarea id="ir-how" rows="2" placeholder="Sequence of events / immediate action taken..." required></textarea></div>
+        <div class="field"><label for="ir-why">E. WHY / BAKIT NANGYARI?</label><textarea id="ir-why" rows="2" placeholder="Root cause or reason..." required>${esc(d.why)}</textarea></div>
+        <div class="field"><label for="ir-how">F. HOW / PAANO NANGYARI?</label><textarea id="ir-how" rows="2" placeholder="Sequence of events / immediate action taken..." required>${esc(d.how)}</textarea></div>
         <div class="grid2">
           <div class="field"><label for="ir-prep">Prepared By</label><input id="ir-prep" type="text" value="${esc(d.preparedBy)}" required></div>
           <div class="field"><label for="ir-recv">Received By</label><input id="ir-recv" type="text" value="${esc(d.receivedBy)}" placeholder="Supervisor / Head name (optional)"></div>
@@ -189,6 +189,7 @@
             <p>File and print official RVTI Incident Report Forms (Agarang Pag-Uulat ng Pangyayari).</p>
           </div>
           <div class="toolbar">
+            <button class="btn" id="scan-ir">Scan &amp; Auto-Fill</button>
             <button class="btn primary" id="new-ir">Create Incident Report</button>
           </div>
         </div>
@@ -203,6 +204,7 @@
             { label: '', cls: 'actions', html: r => `<button class="btn sm" data-open-ir="${esc(r.id)}">Open</button>` }
           ], incidents, 'No incident reports yet', 'Select Create Incident Report to file a new report.')}
         </section>`;
+      $('#scan-ir', root).addEventListener('click', () => R.openScanModal('incident_report', draft => openIncidentModal(ctx, { onCreated: draw, prefill: draft.fields || {} })));
       $('#new-ir', root).addEventListener('click', () => openIncidentModal(ctx, { onCreated: draw }));
       $$('[data-open-ir]', root).forEach(b => b.addEventListener('click', () => previewIncident(incidents.find(x => x.id === b.dataset.openIr))));
     }

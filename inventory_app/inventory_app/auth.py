@@ -225,6 +225,76 @@ def check_stock_availability(item, qty=1):
     return {"item": item, "available": current, "enough": float(current) >= float(qty or 0)}
 
 
+RVTI_ALLOWED_ROLES = [
+    "Head of Purchasing",
+    "Head of Sales",
+    "Head of Accounting",
+    "Warehousing Officer",
+]
+
+ROLE_TAB_ACCESS = {
+    "Head of Purchasing": [
+        "dashboard", "inventory", "inventory.edit", "grn", "po",
+        "invoice", "dr", "incident", "reports", "analytics", "ai", "scanner", "users",
+    ],
+    "Head of Sales": [
+        "dashboard", "invoice", "dr", "incident", "reports", "scanner",
+    ],
+    "Head of Accounting": [
+        "dashboard", "invoice", "dr", "incident", "reports", "analytics", "scanner",
+    ],
+    "Warehousing Officer": [
+        "dashboard", "inventory", "inventory.edit", "grn", "dr", "incident", "reports", "scanner",
+    ],
+}
+
+_ROLE_TAB_ALIASES = {
+    ROLE_PURCHASING: "Head of Purchasing",
+    ROLE_SALES: "Head of Sales",
+    ROLE_ACCOUNTING: "Head of Accounting",
+    ROLE_WAREHOUSING: "Warehousing Officer",
+}
+
+
+def get_allowed_tabs_for_user(user=None):
+    """Return the exact list of UI tabs/capabilities permitted for the user's RVTI role."""
+    target = user or frappe.session.user
+    if target == "Administrator":
+        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+    roles = frappe.get_roles(target)
+    if "Head of Purchasing" in roles or ROLE_PURCHASING in roles or ROLE_ADMIN in roles or "System Manager" in roles:
+        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+    allowed = []
+    for role_name in roles:
+        canonical = _ROLE_TAB_ALIASES.get(role_name, role_name)
+        if canonical in ROLE_TAB_ACCESS:
+            for tab in ROLE_TAB_ACCESS[canonical]:
+                if tab not in allowed:
+                    allowed.append(tab)
+    return allowed
+
+
+@frappe.whitelist()
+def get_my_tab_permissions():
+    """Return the current user's RVTI role and visible tabs."""
+    user = frappe.session.user
+    raw_roles = frappe.get_roles(user)
+    roles = [r for r in raw_roles if r in RVTI_ALLOWED_ROLES]
+    if not roles:
+        roles = [ROLE_LABELS[r] for r in raw_roles if r in BUSINESS_ROLES and r in ROLE_LABELS]
+    primary = (
+        "Head of Purchasing"
+        if ("Head of Purchasing" in raw_roles or ROLE_PURCHASING in raw_roles or ROLE_ADMIN in raw_roles or user == "Administrator")
+        else (roles[0] if roles else "")
+    )
+    return {
+        "user": user,
+        "roles": roles,
+        "primary_role": primary,
+        "full_access": primary == "Head of Purchasing" or user == "Administrator",
+        "allowed_tabs": get_allowed_tabs_for_user(user),
+    }
+
 def on_login(login_manager):
     user = login_manager.user
     if user in ("Administrator", "Guest"):
@@ -367,7 +437,7 @@ def is_rvti_admin(user=None):
     if user in ("Administrator",):
         return True
     roles = frappe.get_roles(user)
-    return "RVTI Admin" in roles or "System Manager" in roles or "Administrator" in roles
+    return "Head of Purchasing" in roles or "RVTI Admin" in roles or "System Manager" in roles or "Administrator" in roles
 
 
 @frappe.whitelist()
@@ -397,6 +467,7 @@ def get_rvti_users():
         )
         assigned_roles = rvti_roles_only(r["role"] for r in user_roles_docs)
         user["roles"] = assigned_roles
+        user["allowed_tabs"] = get_allowed_tabs_for_user(user["name"])
 
         # RVTI primary role helper for badge coloring
         business = [r for r in BUSINESS_ROLES if r in assigned_roles]
@@ -422,6 +493,7 @@ def get_rvti_users():
         "all_roles": list(ASSIGNABLE_ROLES),
         "current_user": frappe.session.user,
         "is_admin": is_rvti_admin(),
+        "allowed_tabs": get_allowed_tabs_for_user(frappe.session.user),
         "csrf_token": csrf,
     }
 

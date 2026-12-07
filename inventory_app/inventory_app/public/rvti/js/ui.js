@@ -161,5 +161,98 @@
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
   };
 
+  /* Client-side fallback parser mirroring document_scanner.py when backend='mock' */
+  function localExtract(docType, text) {
+    const grab = (re, def = '') => { const m = text.match(re); return m ? m[1].trim() : def; };
+    const today = new Date().toISOString().slice(0, 10);
+    if (docType === 'incident_report') {
+      return {
+        control_no: grab(/CONTROL\s*NO\.?\s*[:\-]?\s*([A-Z0-9\-]+)/i),
+        date: grab(/DATE(?:\/PETSA)?\s*[:\-]\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/i, today),
+        what: grab(/(?:A\.\s*WHAT[^\n]*\n+|WHAT\s*[:\-]\s*)([^\n]+)/i),
+        who: grab(/(?:B\.\s*WHO[^\n]*\n+|WHO\s*[:\-]\s*)([^\n]+)/i),
+        when: grab(/(?:C\.\s*WHEN[^\n]*\n+|WHEN\s*[:\-]\s*)([^\n]+)/i),
+        where: grab(/(?:D\.\s*WHERE[^\n]*\n+|WHERE\s*[:\-]\s*)([^\n]+)/i),
+        why: grab(/(?:E\.\s*WHY[^\n]*\n+|WHY\s*[:\-]\s*)([^\n]+)/i),
+        how: grab(/(?:F\.\s*HOW[^\n]*\n+|HOW\s*[:\-]\s*)([^\n]+)/i),
+        prepared_by: grab(/PREPARED\s+BY\s*[:\-]\s*([^\n]+)/i),
+        received_by: grab(/RECEIVED\s+BY\s*[:\-]\s*([^\n]+)/i)
+      };
+    }
+    return {
+      date: grab(/DATE\s*[:\-]\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/i, today),
+      sold_to_company: grab(/(?:SOLD\s+TO|CLIENT(?:'S)?\s+NAME|SUPPLIER)\s*[:\-]?\s*([^\n]+)/i),
+      sold_to_address: grab(/ADDRESS\s*[:\-]\s*([^\n]+)/i),
+      po_no: grab(/P\.?O\.?\s*(?:NO\.?|#)\s*[:\-]?\s*([A-Z0-9\-]+)/i),
+      dr_no: grab(/D\.?R\.?\s*(?:NO\.?|#)\s*[:\-]?\s*([A-Z0-9\-]+)/i),
+      terms: grab(/TERMS?\s*[:\-]\s*([^\n]+)/i),
+      project: grab(/PROJECT(?:\s+NAME)?\s*[:\-]\s*([^\n]+)/i),
+      remarks: grab(/REMARKS?\s*[:\-]\s*([^\n]+)/i)
+    };
+  }
+
+  R.openScanModal = function (docType, onDraftReady) {
+    const m = R.modal({
+      title: 'Scan Document to Editable Draft',
+      body: `
+        <p class="muted" style="margin-bottom:10px">Upload a scanned document (PDF, image, or text) or paste extracted text. Fields will auto-fill as an <strong>unapproved draft</strong> that you can edit before saving.</p>
+        <div class="field"><label for="scan-file">Upload document file</label><input id="scan-file" type="file" accept=".txt,.csv,.pdf,.png,.jpg,.jpeg,.webp"></div>
+        <div class="field"><label for="scan-text">Or paste document text</label><textarea id="scan-text" rows="6" placeholder="Paste text from scanned form..."></textarea></div>
+        <div class="field hidden" id="scan-err" role="alert"><span class="err"></span></div>`,
+      actions: [
+        { label: 'Cancel' },
+        {
+          id: 'scanGo', label: 'Scan & Auto-Fill Draft', kind: 'primary',
+          onClick: async (modal, btn) => {
+            const fileEl = R.$('#scan-file', modal.el);
+            const textEl = R.$('#scan-text', modal.el);
+            const errEl = R.$('#scan-err', modal.el);
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            try {
+              const file = fileEl.files && fileEl.files[0];
+              let b64 = '', fname = file ? file.name : '';
+              let rawText = (textEl.value || '').trim();
+              if (file && !rawText) {
+                b64 = await new Promise((res, rej) => {
+                  const r = new FileReader();
+                  r.onload = () => res(String(r.result || ''));
+                  r.onerror = () => rej(new Error('Could not read file.'));
+                  r.readAsDataURL(file);
+                });
+                if (fname.match(/\.(txt|csv)$/i)) {
+                  rawText = await file.text();
+                }
+              }
+              if (!rawText && !b64) throw new Error('Select a file or paste document text first.');
+              let draft;
+              if (C.backend === 'frappe') {
+                const resp = await fetch((C.frappeBaseUrl || '') + '/api/method/inventory_app.document_scanner.scan_document_to_draft', {
+                  method: 'POST', credentials: 'include',
+                  headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': window.csrf_token || (window.frappe && window.frappe.csrf_token) || '' },
+                  body: JSON.stringify({ doc_type: docType, raw_text: rawText, content_base64: b64, file_name: fname })
+                });
+                const json = await resp.json();
+                draft = json.message || json;
+                if (draft.status === 'error') throw new Error(draft.message);
+              } else {
+                const textForParse = rawText || ('Uploaded file: ' + fname);
+                draft = { status: 'Draft', approved: false, auto_filled: true, editable: true, doc_type: docType, fields: localExtract(docType, textForParse) };
+              }
+              modal.close();
+              R.toast('Draft auto-filled (unapproved). Review and edit before saving.');
+              if (onDraftReady) onDraftReady(draft);
+            } catch (e) {
+              R.$('.err', errEl).textContent = e.message;
+              errEl.classList.remove('hidden');
+              btn.disabled = false;
+            }
+          }
+        }
+      ]
+    });
+    return m;
+  };
+
   R.views = R.views || {};
 })(window.RVTI);

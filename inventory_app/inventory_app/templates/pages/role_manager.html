@@ -1353,6 +1353,23 @@
           } else if (data.message.users) {
             allUsers = data.message.users;
             if (data.message.all_roles) masterRoles = data.message.all_roles;
+            if (Array.isArray(data.message.allowed_tabs)) {
+              const allowed = new Set(data.message.allowed_tabs);
+              const tabMap = {
+                'navItemProtoOverview': 'dashboard',
+                'navItemProtoInventory': 'inventory',
+                'navItemProtoGrn': 'grn',
+                'navItemProtoOrders': 'po',
+                'navItemProtoInvoices': 'invoice',
+                'navItemProtoDrs': 'dr',
+                'navItemProtoIncidents': 'incident',
+                'navItemProtoReports': 'reports'
+              };
+              Object.entries(tabMap).forEach(([elId, perm]) => {
+                const el = document.getElementById(elId);
+                if (el) el.style.display = allowed.has(perm) ? '' : 'none';
+              });
+            }
             if (data.message.current_user) currentUser = data.message.current_user;
             if (typeof data.message.is_admin === 'boolean') {
               isViewerAdmin = data.message.is_admin ? 1 : 0;

@@ -10,12 +10,12 @@
     accounting: 'Head of Accounting',
     warehouse: 'Warehousing Officer'
   };
-  // Role-based access control (UC-01). Edit here to change who sees what.
+  // Role-based access control (UC-01). Head of Purchasing has full access; others see only their work tabs.
   R.PERMS = {
-    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'dr', 'incident', 'reports'],
-    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'dr', 'incident', 'reports'],
-    sales: ['dashboard', 'invoice', 'dr', 'incident', 'reports'],
-    accounting: ['dashboard', 'invoice', 'dr', 'incident', 'reports']
+    purchasing: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'po', 'invoice', 'dr', 'incident', 'reports', 'analytics', 'ai', 'scanner'],
+    warehouse: ['dashboard', 'inventory', 'inventory.edit', 'grn', 'dr', 'incident', 'reports', 'scanner'],
+    sales: ['dashboard', 'invoice', 'dr', 'incident', 'reports', 'scanner'],
+    accounting: ['dashboard', 'invoice', 'dr', 'incident', 'reports', 'analytics', 'scanner']
   };
   R.can = (user, perm) => {
     if (!user) return false;
