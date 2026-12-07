@@ -13,13 +13,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
-<body data-app="stockroom" class="">
+<body data-app="rvti"  class="">
 <div class="app">
-  <!-- Template Sidebar -->
+
   <aside class="sb" aria-label="Main navigation">
     <a class="brand" href="index.html">
       <span class="mk">R</span>
-      <span>RVTI Inventory<small>Management System</small></span>
+      <span>RVTI<small>Inventory Management System</small></span>
     </a>
     <nav class="nav">
       <div class="lbl">Main</div>
@@ -64,10 +64,7 @@
     </div>
   </aside>
   
-
-  <!-- Main Wrapper  -->
   <div class="main">
-    <!-- Template Topbar -->
     <header class="tb">
       <button class="ib burger" data-burger aria-label="Open menu">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
@@ -88,13 +85,19 @@
       <a class="av" href="profile.html" aria-label="ADMIN profile">AD</a>
     </header>
 
-    <!-- Main Content (.ct) -->
     <main class="ct" id="main">
-      <!-- Page Header (.ph) -->
+
       <div class="ph">
         <div>
           <h1>Dashboard</h1>
-          <p>RVTI Inventory Management System Overview</p>
+          <p>Check your current stock, recent sales, and new orders in one place.</p>
+          </div>
+      <div class="row" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="lastUpdated" class="card" style="display:inline-flex; align-items:center; gap:6px; margin:0; padding:6px 12px; border-radius:8px; font-size:0.85rem; font-weight:500; color:var(--ink);">
+            <svg class="i" style="width:15px; height:15px; color:var(--muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>Last updated: Dec 4, 2026 • 6:46 PM</span>
+          </span>
+          </span>
         </div>
         <div class="row">
           <span class="pill p-good">ADMIN</span>
@@ -141,13 +144,11 @@
         </div>
       </div>
 
-      <!-- Charts Row  -->
       <div class="g g12">
-        <!-- Stock Status Donut Card -->
         <div class="card">
           <h2>Stock Status <a class="btn ghost" href="products.html">View all products</a></h2>
-          <svg class="ch" viewBox="0 0 180 180" style="max-width:180px;margin:0 auto" role="img" aria-label="Stock Status Donut chart">
-            
+          <p style="font-size: 12px; line-height: 0.9; letter-spacing: 0.5px; margin-bottom: 10px;">Check available supplies and items needing restock.</p>
+          <svg class="ch" viewBox="0 0 180 180" style="max-width:180px;margin:0 auto" role="img" aria-label="Stock Status Donut chart">            
             <path d="M90.0,28.0 A62,62 0 1 1 70.8,149.0" style="fill:none;stroke:var(--c1);stroke-width:22"/>
             <path d="M70.8,149.0 A62,62 0 0 1 31.0,70.8" style="fill:none;stroke:var(--c2);stroke-width:22"/>          
             <path d="M31.0,70.8 A62,62 0 0 1 70.8,31.0" style="fill:none;stroke:var(--c3);stroke-width:22"/>           
@@ -162,7 +163,7 @@
             <span><i style="background: var(--line);"></i>In transit (5%)</span>
           </div>
         </div>
-        <!-- Inventory Overview Line Chart Card -->
+    
         <div class="card">
           <h2>
             Inventory Overview
@@ -172,6 +173,7 @@
               <option value="12m">12 Months</option>
             </select>
           </h2>
+          <p style="font-size: 12px; line-height: 0.9; letter-spacing: 0.5px; margin-bottom: 10px;">Track changes in your stock levels over time, or use the menu to switch the time range.</p>
           <svg id="inventoryChart" class="ch" viewBox="0 0 640 240" role="img" aria-label="Inventory Overview Line chart"></svg>
           <div class="legend">
             <span><i style="background:var(--c1)"></i>Total Stock Units</span>
@@ -184,6 +186,7 @@
         
         <div class="card">
           <h2>Item sold <a class="btn ghost" href="products.html">View all</a></h2>
+           <p style="font-size: 12px; line-height: 0.9; letter-spacing: 0.5px; margin-bottom: 10px;">Check recently sold items, quantities, and total sales.</p>
           <div class="tw">
             <table id="itemSoldTable">
               <thead>
@@ -215,9 +218,9 @@
           </div>
         </div>
 
-        <!-- Recent Activity List -->
         <div class="card">
-          <h2>Recent Activity <a class="btn ghost" href="activity.html">View all</a></h2>
+          <h2>Recent Activity <a class="btn ghost" href="View_all.html">View all</a></h2>
+           <p style="font-size: 12px; line-height: 0.9; letter-spacing: 0.5px; margin-bottom: 10px;">Check your latest sales orders and completed deliveries..</p>
           <ul class="list" id="recentActivityList">
             <li>
               <span class="av">SO</span>

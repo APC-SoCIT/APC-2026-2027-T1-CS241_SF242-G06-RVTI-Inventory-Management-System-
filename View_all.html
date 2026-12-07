@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View all | RVTI Inventory Management System</title>
+<meta name="description" content="Stockroom: a free inventory and warehouse admin dashboard template. Activity log page.">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231d4ed8'/><text x='32' y='42' font-family='Arial' font-size='30' font-weight='700' text-anchor='middle' fill='white'>S</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+
+<body data-app="rvti" class="">
+<div class="app">
+  <aside class="sb" aria-label="Main navigation">
+    <a class="brand" href="index.html">
+      <span class="mk">R</span>
+      <span>RVTI<small>Inventory Management System</small></span>
+    </a>
+
+    <nav class="nav">
+      <div class="lbl">Main</div>
+      <a href="index.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="products.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+        <span>Products</span>
+      </a>
+      <a href="suppliers.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3M4 21h17"/></svg>
+        <span>Suppliers</span>
+      </a>
+      <a href="customers.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.4 2.6 4 5.5"/></svg>
+        <span>Customers</span>
+      </a>
+      <a href="books.html" aria-current="page">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+        <span>Books</span>
+      </a>
+      <a href="documents.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+        <span>Documents</span>
+      </a>
+    </nav>
+
+    <div class="foot" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;">
+      <div class="lbl" style="padding:0;margin:0;">Account</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;">
+        <a href="settings.html" style="display:inline-flex;align-items:center;gap:8px;">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 010-4h.1A1.7 1.7 0 004.6 9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0010 5V5a2 2 0 014 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 010 4H21a1.7 1.7 0 00-1.6 0z"/></svg>
+          <span>Settings</span>
+        </a>
+        <a href="login.html" style="display:inline-flex;align-items:center;gap:8px;">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Logout</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="tb">
+      <button class="ib burger" data-burger aria-label="Open menu">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <span class="sr">Search</span>
+        <input id="dashboardSearch" type="search" placeholder="Search">
+      </label>
+      <span class="sp"></span>
+      <button class="ib" data-theme-toggle aria-label="Switch light or dark theme">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>
+      </button>
+      <a class="ib" href="notifications.html" aria-label="Notifications">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg>
+        <span class="dot"></span>
+      </a>
+      <a class="av" href="profile.html" aria-label="ADMIN profile">AD</a>
+    </header>
+
+    <main class="ct" id="main">
+      <div class="ph">
+        <div>
+          <h1>Activity Log</h1>
+          <p>View and manage your activity logs.</p>
+        </div>
+        <span class="pill p-good">ADMIN</span>
+      </div>
+      <section class="card" aria-label="Ledgers">
+        <div class="ph">
+          <div>
+          </div>
+          <div class="row"></div>
+          <a class="btn pri" href="Journal_Entries.html">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Export logs
+          </a>
+        </div>
+
+      <section class="card" aria-label="Ledgers">
+        <div class="toolbar">
+          <div class="row">
+            <select id="choose-ledger" aria-label="Choose event type">
+              <option value="All" selected>All Events</option>
+              <option value="Purchases">Purchases</option>
+              <option value="Sales">Sales</option>
+              <option value="Transfers">Transfers</option>
+              <option value="Stock">Stock</option>
+            </select>
+            <button class="btn pri" type="button">Search</button>
+          </div>
+          <div class="ledger-toolbar">
+            <div class="row">
+              <select id="filter-period" aria-label="Filter by date range">
+                <option value="2023-04-01_2023-05-01" selected>Last 30 days</option>
+                <option value="2023-05-02_2023-06-01">Last 60 days</option>
+                <option value="2023-06-02_2023-07-01">Last 90 days</option>
+              </select>
+              <button class="btn" type="button">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                Filter
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tw">
+          <table data-table="ledger-entries">
+            <thead>
+              <tr>
+                <th data-sort>Date &amp; Time:</th>
+                <th data-sort>Performed By:</th>
+                <th data-sort>Target Item:</th>
+                <th data-sort>Acct No.</th>
+                <th data-sort>Event Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">08/24/2026 10:30 AM</td>
+                <td class="mono">Danikko Galang</td>
+                <td class="mono">Hollow Blocks</td>
+                <td class="mono">INV-1002515</td>
+                <td class="mono">Purchases</td>
+              </tr>
+              <tr>
+                <td class="mono">05/12/2026 9:30 AM</td>
+                <td class="mono">Juan Gabriel Victor Villocillo</td>
+                <td class="mono">Cement(40kg)</td>
+                <td class="mono">CM-52521</td>
+                <td class="mono">Sale</td>
+              </tr>
+              <tr>
+                <td class="mono">02/09/2026 8:36 PM</td>
+                <td class="mono">Francis Fredick L. Encomienda</td>
+                <td class="mono">Nails</td>
+                <td class="mono">Nil-4585254</td>
+                <td class="mono">Purchases</td>
+              </tr>
+              <tr>
+                <td class="mono">01/12/2026 10:30 AM</td>
+                <td class="mono">Emmanuel Jamir Paje</td>
+                <td class="mono">Paint(10L)</td>
+                <td class="mono">Pa-789012</td>
+                <td class="mono">Stock Adjustment</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <span>Showing 1 to 10 of 40 log entries</span>
+          <span class="pg">
+            <a href="#" aria-label="Previous page">&lsaquo;</a>
+            <a href="#" aria-current="page">1</a>
+            <a href="#" aria-label="Next page">&rsaquo;</a>
+          </span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

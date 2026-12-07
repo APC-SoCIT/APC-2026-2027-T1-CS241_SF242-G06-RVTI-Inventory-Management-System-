@@ -190,3 +190,166 @@
       li.style.display = li.textContent.toLowerCase().includes(q) ? '' : 'none';
     });
   });
+
+  (function () {
+  function initInventoryActions() {
+    const table = document.querySelector('[data-table="products"]');
+    if (!table) return;
+
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return;
+
+    const headers = Array.from(table.querySelectorAll('thead th'));
+    function getColIndex(label) {
+      return headers.findIndex((th) => th.textContent.trim().toLowerCase() === label.toLowerCase());
+    }
+
+    const stockIdx = getColIndex('Stock Quantity') !== -1 ? getColIndex('Stock Quantity') : 6;
+    const reorderIdx = getColIndex('Reorder level') !== -1 ? getColIndex('Reorder level') : 7;
+    const statusIdx = getColIndex('Status') !== -1 ? getColIndex('Status') : 8;
+
+    const bulkInput =
+      document.querySelector('input[aria-label="Bulk Quantity"]') ||
+      document.querySelector('[data-bulk-qty]');
+
+    const bulkBtn =
+      document.querySelector('[data-bulk-update]') ||
+      Array.from(document.querySelectorAll('button')).find(
+        (btn) => btn.textContent.trim().toLowerCase() === 'bulk update quantity'
+      );
+
+    function parseNumber(val) {
+      const cleaned = String(val ?? '').replace(/[^0-9.-]/g, '');
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function formatInt(num) {
+      return Math.max(0, Math.round(num)).toLocaleString('en-US');
+    }
+
+    function getRowQuantityInput(row) {
+      return (
+        row.querySelector('td:last-child input[type="number"]') ||
+        row.querySelector('td:last-child input')
+      );
+    }
+
+    function syncRowStatus(row, qty) {
+      const cells = row.querySelectorAll('td');
+      const stockCell = cells[stockIdx];
+      const reorderCell = cells[reorderIdx];
+      const statusCell = cells[statusIdx];
+      if (!stockCell || !reorderCell || !statusCell) return;
+
+      const reorderLevel = parseNumber(reorderCell.dataset.v || reorderCell.textContent);
+      let pill = statusCell.querySelector('.pill');
+      if (!pill) {
+        pill = document.createElement('span');
+        pill.className = 'pill';
+        statusCell.textContent = '';
+        statusCell.appendChild(pill);
+      }
+
+      pill.classList.remove('p-good', 'p-warn', 'p-bad');
+
+      if (qty <= 0) {
+        row.dataset.status = 'Out of stock';
+        pill.classList.add('p-bad');
+        pill.textContent = 'Reorder';
+      } else if (qty <= reorderLevel) {
+        row.dataset.status = 'Low Stock';
+        pill.classList.add('p-warn');
+        pill.textContent = 'Low Stock';
+      } else {
+        row.dataset.status = 'In stock';
+        pill.classList.add('p-good');
+        pill.textContent = 'In stock';
+      }
+
+      stockCell.dataset.v = String(qty);
+      stockCell.textContent = formatInt(qty);
+    }
+
+    function updateRowQuantity(row, rawQty) {
+      const qty = Math.max(0, parseNumber(rawQty));
+      syncRowStatus(row, qty);
+
+      const editInput = getRowQuantityInput(row);
+      if (editInput) {
+        editInput.value = String(qty);
+      }
+    }
+
+    tbody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || !tbody.contains(btn)) return;
+
+      const label = btn.textContent.trim().toLowerCase();
+      const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
+      const row = btn.closest('tr');
+      if (!row) return;
+
+      if (label === 'save' || aria.startsWith('save')) {
+        e.preventDefault();
+        const input = getRowQuantityInput(row);
+        if (input) {
+          updateRowQuantity(row, input.value);
+        }
+        return;
+      }
+
+      if (
+        aria.startsWith('delete') ||
+        aria.includes('delete') ||
+        label === 'delete' ||
+        btn.hasAttribute('data-delete')
+      ) {
+        e.preventDefault();
+        row.remove();
+      }
+    });
+
+    if (bulkBtn && bulkInput) {
+      bulkBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const bulkQty = Math.max(0, parseNumber(bulkInput.value));
+        const checkedBoxes = Array.from(
+          tbody.querySelectorAll('input[type="checkbox"]:checked')
+        );
+
+        checkedBoxes.forEach((box) => {
+          const row = box.closest('tr');
+          if (row) {
+            updateRowQuantity(row, bulkQty);
+          }
+        });
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initInventoryActions);
+  } else {
+    initInventoryActions();
+  }
+})();
+
+document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = btn.closest('.field')?.querySelector('input[type="password"], input[type="text"]');
+    if (!input) return;
+    input.type = input.type === 'password' ? 'text' : 'password';
+  });
+});
+
+const now = new Date();
+  const formatted = now.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }) + ' • ' + now.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit'
+  });
+  document.getElementById('lastUpdated').textContent = `Last updated: ${formatted}`;

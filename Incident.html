@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Incident Report | RVTI Inventory Management System</title>
+  <meta name="description" content="RVTI Inventory Management System — Create a basic incident report.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#822a8a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23822a8a'/><text x='32' y='42' font-family='Arial' font-size='30' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-app="rvti" class="">
+  <div class="app">
+    <aside class="sb" aria-label="Main navigation">
+      <a class="brand" href="index.html">
+        <span class="mk">R</span>
+        <span>RVTI<small>Inventory Management System</small></span>
+      </a>
+
+      <nav class="nav">
+        <div class="lbl">Main</div>
+        <a href="index.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="products.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+          <span>Products</span>
+        </a>
+        <a href="suppliers.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3M4 21h17"/></svg>
+          <span>Suppliers</span>
+        </a>
+        <a href="customers.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.4 2.6 4 5.5"/></svg>
+          <span>Customers</span>
+        </a>
+        <div class="nav-sub">
+          <a href="incident.html" aria-current="page">
+            <span>Incident Report</span>
+          </a>
+        </div>
+        <a href="books.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+          <span>Books</span>
+        </a>
+        <a href="documents.html">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+          <span>Documents</span>
+        </a>
+      </nav>
+
+      <div class="foot" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="lbl" style="padding:0;margin:0;">Account</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;">
+          <a href="settings.html" style="display:inline-flex;align-items:center;gap:8px;">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 010-4h.1A1.7 1.7 0 004.6 9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0010 5V5a2 2 0 014 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 010 4H21a1.7 1.7 0 00-1.6 0z"/></svg>
+            <span>Settings</span>
+          </a>
+          <a href="login.html" style="display:inline-flex;align-items:center;gap:8px;">
+            <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Logout</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="tb">
+        <button class="ib burger" data-burger aria-label="Open menu">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <label class="search">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <span class="sr">Search</span>
+          <input type="search" placeholder="Search incidents, locations, people">
+        </label>
+        <span class="sp"></span>
+        <button class="ib" data-theme-toggle aria-label="Switch light or dark theme">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>
+        </button>
+        <a class="ib" href="notifications.html" aria-label="Notifications">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg>
+          <span class="dot"></span>
+        </a>
+        <a class="av" href="profile.html" aria-label="Your profile">AD</a>
+      </header>
+
+      <main class="ct" id="main">
+        <div class="ph">
+          <div>
+            <div class="crumb"><a href="index.html">Overview</a> / Incident Report</div>
+            <h1>Incident Report</h1>
+            <p>Record incident details, description, and involved parties for RVTI operations.</p>
+          </div>
+          <div class="row"></div>
+        </div>
+
+        <form class="card incident-form" data-demo>
+          <h2>Incident Information</h2>
+
+          <div class="form">
+            <div class="field">
+              <label for="incident-type">Incident type</label>
+              <select id="incident-type" name="incident_type">
+                <option value="Slip and Fall">Slip and Fall</option>
+                <option value="Material Damage">Material Damage</option>
+                <option value="Equipment Hazard">Equipment Hazard</option>
+                <option value="Near Miss">Near Miss</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="incident-date">Date of incident</label>
+              <input id="incident-date" name="incident_date" type="date" required>
+            </div>
+
+            <div class="field full">
+              <label for="location">Location</label>
+              <input id="location" name="location" type="text" placeholder="e.g., Main Warehouse / Construction Yard" required>
+            </div>
+
+            <div class="field">
+              <label for="city">City</label>
+              <input id="city" name="city" type="text" placeholder="e.g., Las Piñas">
+            </div>
+
+            <div class="field">
+              <label for="region">Region / Province</label>
+              <input id="region" name="region" type="text" placeholder="e.g., Metro Manila">
+            </div>
+
+            <div class="field">
+              <label for="postal-code">Zip / Postal code</label>
+              <input id="postal-code" name="postal_code" type="text" placeholder="e.g., 1740">
+            </div>
+
+            <div class="field">
+              <label for="specific-area">Specific area of location (if applicable)</label>
+              <input id="specific-area" name="specific_area" type="text" placeholder="e.g., Loading dock near reception desk">
+            </div>
+
+            <div class="field full">
+              <label for="incident-description">Incident description</label>
+              <textarea id="incident-description" name="incident_description" rows="4" placeholder="Describe what happened, time of incident, contributing conditions, and immediate outcome"></textarea>
+            </div>
+
+            <div class="field full">
+              <label for="party-1-info">1. Name / Role / Contact of party involved</label>
+              <input id="party-1-info" name="party_1_info" type="text" placeholder="Full name / Role / Email or phone number">
+            </div>
+
+            <div class="field full">
+              <label for="party-1-statement">Party 1 statement</label>
+              <textarea id="party-1-statement" name="party_1_statement" rows="3" placeholder="Statement or observations from first party"></textarea>
+            </div>
+
+            <div class="field full">
+              <label for="party-2-info">2. Name / Role / Contact of party involved</label>
+              <input id="party-2-info" name="party_2_info" type="text" placeholder="Full name / Role / Email or phone number">
+            </div>
+
+            <div class="field full">
+              <label for="party-2-statement">Party 2 statement</label>
+              <textarea id="party-2-statement" name="party_2_statement" rows="3" placeholder="Statement or observations from second party"></textarea>
+            </div>
+          </div>
+
+          <div class="row incident-actions">
+            <a class="btn" href="index.html">Cancel</a>
+            <button class="btn pri" type="submit">Save incident report</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

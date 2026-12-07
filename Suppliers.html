@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suppliers | RVTI Inventory Management System</title>
+<meta name="description" content="RVTI Inventory Management System — supplier directory, contact details, and purchase history.">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231d4ed8'/><text x='32' y='42' font-family='Arial' font-size='30' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-app="rvti" class="">
+<div class="app">
+  <aside class="sb" aria-label="Main navigation">
+    <a class="brand" href="index.html">
+      <span class="mk">R</span>
+      <span>RVTI<small>Inventory Management System</small></span>
+    </a>
+
+    <nav class="nav">
+      <div class="lbl">Main</div>
+      <a href="index.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="products.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+        <span>Products</span>
+      </a>
+      <a href="suppliers.html" aria-current="page">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3M4 21h17"/></svg>
+        <span>Suppliers</span>
+      </a>
+      <a href="customers.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.4 2.6 4 5.5"/></svg>
+        <span>Customers</span>
+      </a>
+      <a href="books.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+        <span>Books</span>
+      </a>
+      <a href="documents.html">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+        <span>Documents</span>
+      </a>
+    </nav>
+
+    <div class="foot" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="lbl" style="padding:0;margin:0;">Account</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;">
+        <a href="settings.html" style="display:inline-flex;align-items:center;gap:8px;">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 010-4h.1A1.7 1.7 0 004.6 9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0010 5V5a2 2 0 014 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 010 4H21a1.7 1.7 0 00-1.6 0z"/></svg>
+          <span>Settings</span>
+        </a>
+        <a href="login.html" style="display:inline-flex;align-items:center;gap:8px;">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Logout</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+ <div class="main">
+    <header class="tb">
+      <button class="ib burger" data-burger aria-label="Open menu">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <span class="sr">Search</span>
+        <input id="dashboardSearch" type="search" placeholder="Search">
+      </label>
+      <span class="sp"></span>
+      <button class="ib" data-theme-toggle aria-label="Switch light or dark theme">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>
+      </button>
+      <a class="ib" href="notifications.html" aria-label="Notifications">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg>
+        <span class="dot"></span>
+      </a>
+      <a class="av" href="profile.html" aria-label="ADMIN profile">AD</a>
+    </header>
+
+    <main class="ct" id="main">
+      <div class="ph">
+        <div>
+          <h1>Suppliers</h1>
+          <p>View the companies you buy and sell supplies from and check their contact details.</p>
+        </div>
+        <div class="row">
+          <span class="pill p-good">ADMIN</span>
+        </div>
+      <div class="g g2">
+        <aside class="card" aria-label="Supplier directory">
+          <div class="toolbar">
+            <label class="inp">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+              <span class="sr">Search suppliers</span>
+              <input data-search="suppliers" placeholder="Search Suppliers">
+            </label>
+          </div>
+
+          <ul class="list" data-supplier-list>
+            <li>
+              <a href="#agm-construction-supply" aria-current="true">
+                <strong>A.G.M. Construction Supply</strong>
+                <span>Quezon City, PH</span>
+              </a>
+            </li>
+            <li>
+              <a href="#visayan-timber-corp">
+                <strong>Visayan Timber Corp</strong>
+                <span>Cebu City, PH</span>
+              </a>
+            </li>
+            <li>
+              <a href="#mindanao-steel-fab">
+                <strong>Mindanao Steel Fab.</strong>
+                <span>Davao City, PH</span>
+              </a>
+            </li>
+            <li>
+              <a href="#northern-cement-inc">
+                <strong>Northern Cement Inc.</strong>
+                <span>Pangasinan, PH</span>
+              </a>
+            </li>
+            <li>
+              <a href="#luzon-aggregates-co">
+                <strong>Luzon Aggregates Co.</strong>
+                <span>Bulacan, PH</span>
+              </a>
+            </li>
+          </ul>
+
+          <div class="pager">
+            <span>Showing 1 to 5 of 40 Suppliers</span>
+            <span class="pg">
+              <a href="#" aria-label="Previous page">&lsaquo;</a>
+              <a href="#" aria-current="page">1</a>
+              <a href="#" aria-label="Next page">&rsaquo;</a>
+            </span>
+          </div>
+        </aside>
+
+        <section class="card" aria-label="Supplier details">
+          <div class="ph">
+            <div></div>
+            <div class="row">
+              <a class="btn" href="mailto:sales@agmsupply.com.ph">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                Email
+              </a>
+              <a class="btn pri" href="suppliers-form.html">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Add Supplier
+              </a>
+            </div>
+          </div>
+
+          <div class="ph">
+            <div>
+              <h2>A.G.M. Construction Supply</h2>
+              <div class="row">
+                <span>Construction &amp; Hardware</span>
+                <span class="pill p-good">ACTIVE</span>
+              </div>
+            </div>
+            <div class="row">
+              <a class="btn" href="suppliers-form.html">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4Z"/></svg>
+                EDIT
+              </a>
+              <button class="btn" type="button">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                DELETE
+              </button>
+            </div>
+          </div>
+
+          <div class="g g2">
+            <div class="card">
+              <strong>Contact Person:</strong>
+              <p>Danikko Galang</p>
+            </div>
+            <div class="card">
+              <strong>Phone:</strong>
+              <p>(02) 8888-0001</p>
+            </div>
+            <div class="card">
+              <strong>Address:</strong>
+              <p>123 Bonifacio Drive, Port Area, Manila, 1018, PH</p>
+            </div>
+            <div class="card">
+              <strong>Email:</strong>
+              <p>sales@agmsupply.com.ph</p>
+            </div>
+            <div class="card">
+              <strong>Website:</strong>
+              <p>www.agmsupply.com.ph</p>
+            </div>
+            <div class="card">
+              <strong>Payment Terms:</strong>
+              <p>Net 30</p>
+            </div>
+          </div>
+
+          <div class="ph">
+            <div>
+              <h3>Items Purchased</h3>
+              <p>List of items you have purchased from this supplier</p>
+            </div>
+          </div>
+
+          <div class="tw">
+            <table data-table="supplier-purchases">
+              <thead>
+                <tr>
+                  <th data-sort>Product</th>
+                  <th data-sort>SKU</th>
+                  <th data-sort>Category</th>
+                  <th data-sort>Last Purchase Date</th>
+                  <th data-sort class="num">Last Purchase Price</th>
+                  <th data-sort>Unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Cement Type 1 (40kg)</td>
+                  <td class="mono">CMT-P50</td>
+                  <td>Materials</td>
+                  <td class="mono">08/24/2023</td>
+                  <td class="num" data-v="610.00">₱610.00</td>
+                  <td>Bag</td>
+                </tr>
+                <tr>
+                  <td>2x4 lumber (8ft)</td>
+                  <td class="mono">LMB-245</td>
+                  <td>Lumber</td>
+                  <td class="mono">08/24/2023</td>
+                  <td class="num" data-v="375.00">₱375.00</td>
+                  <td>Piece</td>
+                </tr>
+                <tr>
+                  <td>Steel Rebar(12mm)</td>
+                  <td class="mono">REB-12B</td>
+                  <td>Structural Steel</td>
+                  <td class="mono">09/12/2023</td>
+                  <td class="num" data-v="6120.00">₱6120.00</td>
+                  <td>Piece</td>
+                </tr>
+                <tr>
+                  <td>Crushed Gravel</td>
+                  <td class="mono">AGR-GRV</td>
+                  <td>Aggregates</td>
+                  <td class="mono">09/15/2023</td>
+                  <td class="num" data-v="4510.00">₱4510.00</td>
+                  <td>Ton</td>
+                </tr>
+                <tr>
+                  <td>Marine Plywood (3/4")</td>
+                  <td class="mono">PLY-MAR-30</td>
+                  <td>Panels/Boards</td>
+                  <td class="mono">10/01/2023</td>
+                  <td class="num" data-v="300.00">₱300.00</td>
+                  <td>Piece</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pager">
+            <a href="purchase-orders.html">View all purchase history</a>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
