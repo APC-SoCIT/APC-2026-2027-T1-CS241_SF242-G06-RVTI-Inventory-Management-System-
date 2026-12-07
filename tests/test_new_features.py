@@ -195,6 +195,12 @@ class TestDrillDownsAndForecasting(unittest.TestCase):
             self.assertEqual(row["method_used"], "exponential_smoothing")
             self.assertGreater(row["avg_daily_demand"], 0)
             self.assertTrue(row["hitl_advisory"])
+
+            slow_res = analytics_service.get_slow_non_moving_items(days_threshold=60, slow_daily_threshold=0.25)
+            self.assertEqual(slow_res["status"], "success")
+            self.assertEqual(slow_res["non_moving_count"], 1)  # FLD-DCK-001 has 0 sales
+            self.assertEqual(slow_res["slow_moving_count"], 1)  # AGG-RDX-001 has 12/60 = 0.2/day <= 0.25
+            self.assertGreater(slow_res["total_stagnant_carrying_amount"], 0)
         finally:
             mock_frappe.get_all = orig_get_all
 

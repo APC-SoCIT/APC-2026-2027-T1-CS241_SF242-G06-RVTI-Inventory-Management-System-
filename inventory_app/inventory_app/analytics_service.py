@@ -332,3 +332,88 @@ def get_demand_forecast(item_code=None, horizon_days=30, method="auto", lookback
         "forecasts": forecasts,
         "hitl_advisory": True,
     }
+
+
+# ──────────────────────────────────────────────────────────────────
+# 3. NON-MOVING & SLOW-MOVING INVENTORY MONITORING (SRS 1.2 & 1.4)
+# ──────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_slow_non_moving_items(days_threshold=60, slow_daily_threshold=0.2, category=None):
+    """
+    Identify stocked items that have had zero sales ('Non-Moving') or very low
+    outbound movement ('Slow-Moving') over the past `days_threshold` days.
+    Returns PAS 2 carrying amounts tied up in stagnant stock (strictly advisory).
+    """
+    window_days = max(1, int(days_threshold or 60))
+    slow_rate = max(0.0, float(slow_daily_threshold or 0.2))
+    cutoff = (datetime.now() - timedelta(days=window_days)).strftime("%Y-%m-%d")
+
+    items = [_compute_item_lcnrv(it) for it in _load_all_items()]
+    if category:
+        items = [it for it in items if it["category"].lower() == str(category).strip().lower()]
+
+    sales_logs = [e for e in _parse_books_logs(limit=1000) if e["qty_out"] > 0]
+    units_in_window = defaultdict(float)
+    last_sale_date = {}
+
+    for e in sales_logs:
+        code = e["item_code"]
+        if not code:
+            continue
+        dt = e["date"]
+        if dt and (code not in last_sale_date or dt > last_sale_date[code]):
+            last_sale_date[code] = dt
+        if not dt or dt >= cutoff:
+            units_in_window[code] += e["qty_out"]
+
+    today_dt = datetime.now()
+    rows = []
+    for it in items:
+        if it["current_stock"] <= 0:
+            continue
+        code = it["item_code"]
+        sold = round(units_in_window.get(code, 0.0), 2)
+        avg_daily = round(sold / window_days, 4)
+        last_dt_str = last_sale_date.get(code)
+        days_since = None
+        if last_dt_str:
+            try:
+                days_since = (today_dt - datetime.strptime(last_dt_str[:10], "%Y-%m-%d")).days
+            except Exception:
+                days_since = None
+
+        if sold == 0:
+            movement_status = "Non-Moving"
+        elif avg_daily <= slow_rate:
+            movement_status = "Slow-Moving"
+        else:
+            movement_status = "Active"
+
+        rows.append({
+            **it,
+            "units_sold_window": sold,
+            "avg_daily_outflow": avg_daily,
+            "last_sale_date": last_dt_str or "Never",
+            "days_since_last_sale": days_since,
+            "movement_status": movement_status,
+        })
+
+    priority = {"Non-Moving": 0, "Slow-Moving": 1, "Active": 2}
+    rows.sort(key=lambda r: (priority.get(r["movement_status"], 9), -r["carrying_amount"]))
+
+    non_moving = [r for r in rows if r["movement_status"] == "Non-Moving"]
+    slow_moving = [r for r in rows if r["movement_status"] == "Slow-Moving"]
+    tied_up_value = round(sum(r["carrying_amount"] for r in non_moving + slow_moving), 2)
+
+    return {
+        "status": "success",
+        "days_threshold": window_days,
+        "slow_daily_threshold": slow_rate,
+        "non_moving_count": len(non_moving),
+        "slow_moving_count": len(slow_moving),
+        "total_stagnant_carrying_amount": tied_up_value,
+        "count": len(rows),
+        "items": rows,
+        "hitl_advisory": True,
+    }
