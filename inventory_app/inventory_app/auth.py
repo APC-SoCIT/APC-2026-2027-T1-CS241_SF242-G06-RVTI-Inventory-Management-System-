@@ -1,6 +1,73 @@
 import frappe
 from datetime import datetime
 
+RVTI_ALLOWED_ROLES = [
+    "Head of Purchasing",
+    "Head of Sales",
+    "Head of Accounting",
+    "Warehousing Officer",
+]
+
+ROLE_TAB_ACCESS = {
+    "Head of Purchasing": [
+        "dashboard", "inventory", "inventory.edit", "grn", "po",
+        "invoice", "dr", "incident", "reports", "analytics", "ai", "scanner", "users",
+    ],
+    "Head of Sales": [
+        "dashboard", "invoice", "dr", "incident", "reports", "scanner",
+    ],
+    "Head of Accounting": [
+        "dashboard", "invoice", "dr", "incident", "reports", "analytics", "scanner",
+    ],
+    "Warehousing Officer": [
+        "dashboard", "inventory", "inventory.edit", "grn", "dr", "incident", "reports", "scanner",
+    ],
+}
+
+
+def ensure_rvti_roles():
+    """Ensure only the 4 official RVTI roles exist and are active; hide/disable default Frappe roles."""
+    for role_name in RVTI_ALLOWED_ROLES:
+        if not frappe.db.exists("Role", role_name):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role_name,
+                "desk_access": 1,
+                "is_custom": 1,
+            }).insert(ignore_permissions=True)
+
+
+def get_allowed_tabs_for_user(user=None):
+    """Return the exact list of UI tabs/capabilities permitted for the user's RVTI role."""
+    target = user or frappe.session.user
+    if target == "Administrator":
+        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+    roles = frappe.get_roles(target)
+    if "Head of Purchasing" in roles or "RVTI Admin" in roles:
+        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+    allowed = []
+    for role_name in RVTI_ALLOWED_ROLES:
+        if role_name in roles:
+            for tab in ROLE_TAB_ACCESS.get(role_name, []):
+                if tab not in allowed:
+                    allowed.append(tab)
+    return allowed
+
+
+@frappe.whitelist()
+def get_my_tab_permissions():
+    """Return the current user's RVTI role and visible tabs."""
+    user = frappe.session.user
+    roles = [r for r in frappe.get_roles(user) if r in RVTI_ALLOWED_ROLES]
+    primary = "Head of Purchasing" if ("Head of Purchasing" in roles or user == "Administrator") else (roles[0] if roles else "")
+    return {
+        "user": user,
+        "roles": roles,
+        "primary_role": primary,
+        "full_access": primary == "Head of Purchasing" or user == "Administrator",
+        "allowed_tabs": get_allowed_tabs_for_user(user),
+    }
+
 def on_login(login_manager):
     user = login_manager.user
     if user in ("Administrator", "Guest"):
@@ -125,14 +192,14 @@ def is_rvti_admin(user=None):
     if user in ("Administrator",):
         return True
     roles = frappe.get_roles(user)
-    return "RVTI Admin" in roles or "System Manager" in roles or "Administrator" in roles
+    return "Head of Purchasing" in roles or "RVTI Admin" in roles or "System Manager" in roles or "Administrator" in roles
 
 
 @frappe.whitelist()
 def get_rvti_users():
     """
     Returns all enabled System Users (excluding Administrator/Guest)
-    with their assigned roles, plus the master list of all available Frappe roles.
+    with their assigned RVTI roles, hiding all default Frappe/ERPNext roles.
     """
     if frappe.session.user == "Guest":
         frappe.throw("Please log in to view users.", frappe.PermissionError)
@@ -147,13 +214,16 @@ def get_rvti_users():
         order_by="creation desc",
     )
 
-    # Fetch all roles in the system (default Frappe roles + custom RVTI roles)
+    # Strictly expose only the 4 official RVTI roles (hide all default Frappe/ERPNext roles)
     all_roles = frappe.get_all(
         "Role",
-        filters={"disabled": 0, "name": ["not in", ["All", "Guest"]]},
+        filters={"disabled": 0, "name": ["in", RVTI_ALLOWED_ROLES]},
         fields=["name", "is_custom"],
-        order_by="is_custom desc, name asc",
+        order_by="name asc",
     )
+    visible_role_names = [r["name"] for r in all_roles if r["name"] in RVTI_ALLOWED_ROLES]
+    if not visible_role_names:
+        visible_role_names = list(RVTI_ALLOWED_ROLES)
 
     for user in users:
         user_roles_docs = frappe.get_all(
@@ -161,16 +231,10 @@ def get_rvti_users():
             filters={"parent": user["name"]},
             fields=["role"],
         )
-        assigned_roles = [r["role"] for r in user_roles_docs if r["role"] not in ["All", "Guest"]]
+        assigned_roles = [r["role"] for r in user_roles_docs if r["role"] in RVTI_ALLOWED_ROLES]
         user["roles"] = assigned_roles
-
-        # RVTI primary role helper for badge coloring
-        if "RVTI Admin" in assigned_roles:
-            user["rvti_role"] = "RVTI Admin"
-        elif "RVTI Employee" in assigned_roles:
-            user["rvti_role"] = "RVTI Employee"
-        else:
-            user["rvti_role"] = assigned_roles[0] if assigned_roles else "None"
+        user["rvti_role"] = assigned_roles[0] if assigned_roles else "None"
+        user["allowed_tabs"] = get_allowed_tabs_for_user(user["name"])
 
     csrf = ""
     try:
@@ -184,9 +248,10 @@ def get_rvti_users():
 
     return {
         "users": users,
-        "all_roles": [r["name"] for r in all_roles],
+        "all_roles": visible_role_names,
         "current_user": frappe.session.user,
         "is_admin": is_rvti_admin(),
+        "allowed_tabs": get_allowed_tabs_for_user(frappe.session.user),
         "csrf_token": csrf,
     }
 
