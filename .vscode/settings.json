@@ -1,0 +1,11 @@
+{
+  "[html]": {
+    "editor.formatOnSave": false
+  },
+  "[jinja-html]": {
+    "editor.formatOnSave": false
+  },
+  "files.associations": {
+    "**/templates/**/*.html": "jinja-html"
+  }
+}

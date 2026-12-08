@@ -37,6 +37,7 @@
     reports: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
     documents: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
     "ai-assistant": ["Head of Purchasing", "Warehousing Officer"],
+    users: ["Head of Purchasing"],
     settings: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
   };
 
@@ -204,9 +205,22 @@
     return fallback;
   }
 
-  async function api(method, path, body) {
+  async function refreshCsrfToken() {
+    try {
+      const res = await fetch("/api/method/inventory_app.auth.get_csrf", {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.message) BOOT.csrfToken = data.message;
+    } catch (e) {}
+    return BOOT.csrfToken || getCookie("csrf_token") || "";
+  }
+
+  async function api(method, path, body, _retried = false) {
     const headers = { Accept: "application/json" };
-    const csrf = getCsrf();
+    let csrf = getCsrf();
+    if (!csrf && method !== "GET") csrf = await refreshCsrfToken();
     if (csrf) headers["X-Frappe-CSRF-Token"] = csrf;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -218,7 +232,12 @@
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(parseFrappeError(json, `Request failed (${res.status})`));
+      const msg = parseFrappeError(json, `Request failed (${res.status})`);
+      if (!_retried && method !== "GET" && /invalid request|csrf/i.test(msg)) {
+        await refreshCsrfToken();
+        return api(method, path, body, true);
+      }
+      throw new Error(msg);
     }
     return json;
   }
@@ -3397,7 +3416,147 @@
     paint();
   };
 
-  /* 8. SETTINGS */
+  /* 8. USER ROLES & RBAC (UC-01) */
+  views.users = async function (main) {
+    const res = (await api("GET", "/api/method/inventory_app.auth.get_rvti_users")).message || {};
+    const users = res.users || [];
+    const roleList = res.all_roles || ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"];
+    const currentUser = res.current_user || BOOT.currentUser;
+    const isAdmin = Boolean(res.is_admin || BOOT.isAdmin);
+    let filterRole = "ALL";
+    let searchQ = "";
+
+    const pillCls = { "Head of Purchasing": "p-good", "Warehousing Officer": "p-info", "Head of Sales": "p-warn", "Head of Accounting": "p-mute" };
+    const rolePill = (r) => `<span class="pill ${pillCls[r] || "p-bad"}">${esc(r || "Unassigned")}</span>`;
+
+    const total = users.length;
+    const hop = users.filter((u) => (u.roles || []).includes("Head of Purchasing")).length;
+    const unassigned = users.filter((u) => !(u.roles || []).length).length;
+    const dept = total - hop - unassigned;
+
+    main.innerHTML = `
+      <div class="ph">
+        <div>
+          <h1>User Roles &amp; Access Control</h1>
+          <p>Manage RVTI accounts and assign one of the 4 official roles (UC-01).</p>
+        </div>
+        ${isAdmin ? `<button type="button" class="btn pri" id="btnOpenAddUser">+ Add User</button>` : ""}
+      </div>
+
+      <div class="g g4">
+        <div class="card kpi"><span>Total Users</span><strong>${total}</strong></div>
+        <div class="card kpi"><span>Head of Purchasing</span><strong>${hop}</strong></div>
+        <div class="card kpi"><span>Department Users</span><strong>${dept}</strong></div>
+        <div class="card kpi"><span>Unassigned</span><strong>${unassigned}</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <button type="button" class="btn sm pri" data-role-filter="ALL">All</button>
+          ${roleList.map((r) => `<button type="button" class="btn sm" data-role-filter="${esc(r)}">${esc(r)}</button>`).join("")}
+          <button type="button" class="btn sm" data-role-filter="__NONE__">Unassigned</button>
+          <input type="search" id="userRoleSearch" placeholder="Search name or email..." style="margin-left:auto;min-width:200px" />
+        </div>
+        <div class="tw">
+          <table>
+            <thead><tr><th>User</th><th>Email</th><th>Role</th>${isAdmin ? "<th>Manage</th>" : ""}</tr></thead>
+            <tbody id="rvtiUsersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    function renderRows() {
+      const tbody = $("#rvtiUsersTbody", main);
+      const q = searchQ.toLowerCase();
+      const rows = users.filter((u) => {
+        const roles = u.roles || [];
+        if (filterRole === "__NONE__" && roles.length) return false;
+        if (filterRole !== "ALL" && filterRole !== "__NONE__" && !roles.includes(filterRole)) return false;
+        return !q || `${u.full_name || ""} ${u.name}`.toLowerCase().includes(q);
+      });
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">No users found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map((u) => {
+        const role = (u.roles || [])[0] || "";
+        const self = u.name === currentUser;
+        return `<tr>
+          <td class="t">${esc(u.full_name || u.first_name || u.name)}${self ? ' <span class="pill p-info">You</span>' : ""}</td>
+          <td class="mono">${esc(u.name)}</td>
+          <td>${rolePill(role)}</td>
+          ${isAdmin ? `<td><div class="row" style="gap:6px">
+            <select data-role-select="${esc(u.name)}" ${self ? "disabled" : ""}>
+              <option value="None" ${!role ? "selected" : ""}>Unassigned</option>
+              ${roleList.map((r) => `<option value="${esc(r)}" ${r === role ? "selected" : ""}>${esc(r)}</option>`).join("")}
+            </select>
+            <button type="button" class="btn sm" data-save-role="${esc(u.name)}" ${self ? "disabled" : ""}>Apply</button>
+            <button type="button" class="btn sm" data-del-user="${esc(u.name)}" ${self ? "disabled" : ""}>Delete</button>
+          </div></td>` : ""}
+        </tr>`;
+      }).join("");
+
+      $$("[data-save-role]", tbody).forEach((btn) => btn.addEventListener("click", async () => {
+        const email = btn.dataset.saveRole;
+        const sel = $$("[data-role-select]", tbody).find((s) => s.dataset.roleSelect === email);
+        btn.disabled = true;
+        try {
+          const out = await callMethod("inventory_app.auth.set_user_role", { email, role: sel ? sel.value : "None" });
+          toast(out.message || "Role updated.");
+          views.users(main);
+        } catch (err) { toast(err.message, "bad"); btn.disabled = false; }
+      }));
+
+      $$("[data-del-user]", tbody).forEach((btn) => btn.addEventListener("click", async () => {
+        const email = btn.dataset.delUser;
+        if (!confirm(`Delete ${email}? This frees the email for re-registration.`)) return;
+        btn.disabled = true;
+        try {
+          const out = await callMethod("inventory_app.auth.delete_user", { email });
+          toast(out.message || "User deleted.", "warn");
+          views.users(main);
+        } catch (err) { toast(err.message, "bad"); btn.disabled = false; }
+      }));
+    }
+
+    $$("[data-role-filter]", main).forEach((btn) => btn.addEventListener("click", () => {
+      filterRole = btn.dataset.roleFilter;
+      $$("[data-role-filter]", main).forEach((b) => b.classList.toggle("pri", b === btn));
+      renderRows();
+    }));
+    $("#userRoleSearch", main)?.addEventListener("input", (e) => { searchQ = e.target.value || ""; renderRows(); });
+
+    $("#btnOpenAddUser", main)?.addEventListener("click", () => {
+      openModal("Add RVTI User", `<form id="rvtiAddUserForm" class="form">
+          <div class="field"><label>Full Name *</label><input name="full_name" required /></div>
+          <div class="field"><label>Email *</label><input type="email" name="email" required /></div>
+          <div class="field"><label>Password *</label><input type="password" name="password" required minlength="6" /></div>
+          <div class="field"><label>Role</label><select name="role">
+            <option value="">Unassigned</option>
+            ${roleList.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+          </select></div>
+          <div class="field full"><button type="submit" class="btn pri">Create Account</button></div>
+        </form>`, (body) => {
+        $("#rvtiAddUserForm", body).addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          try {
+            const out = await callMethod("inventory_app.auth.register_user", {
+              full_name: fd.get("full_name"), email: fd.get("email"), password: fd.get("password"), role: fd.get("role") || "",
+            });
+            toast(out.message || "User created.");
+            closeModal();
+            views.users(main);
+          } catch (err) { toast(err.message, "bad"); }
+        });
+      });
+    });
+
+    renderRows();
+  };
+
+  /* 9. SETTINGS */
   views.settings = async function (main) {
     const isDark = rootEl.dataset.theme === "dark";
     main.innerHTML = `
@@ -3418,7 +3577,7 @@
             <div><dt>Session Timeout</dt><dd>15 minutes idle expiry</dd></div>
           </dl>
           <div class="row" style="margin-top:18px">
-            ${canTab("users") ? `<a href="/rvti-roles" class="btn pri">Manage Users &amp; Roles</a>` : ""}
+            ${canTab("users") ? `<a href="#users" class="btn pri">Manage Users &amp; Roles</a>` : ""}
             ${canTab("users") ? `<a href="/app/rvti-inventory" class="btn">Open Frappe Desk</a>` : ""}
           </div>
         </div>

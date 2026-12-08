@@ -238,12 +238,19 @@ class RuleBasedFallbackProvider(BaseLLMProvider):
                 ctx = json.loads(ctx_str)
                 low_list = ", ".join(ctx.get("low_stock_items") or []) or "None"
                 slow_cnt = ctx.get("non_moving_count", 0) + ctx.get("slow_moving_count", 0)
+                risks = ctx.get("top_stockout_risks") or []
+                risk_txt = (
+                    " Top stockout risks: " + ", ".join(
+                        f"{r.get('item_code')} (~{r.get('days_until_stockout')}d)" for r in risks
+                    ) + "."
+                    if risks else ""
+                )
                 summary = (
                     f"Inventory Snapshot (Advisory): {ctx.get('total_items', 0)} active SKU(s), "
                     f"PAS 2 carrying amount ₱{ctx.get('total_carrying_amount', 0):,.2f} "
                     f"(write-downs: ₱{ctx.get('total_write_down', 0):,.2f}). "
                     f"{ctx.get('reorder_count', 0)} item(s) at/below reorder level [{low_list}]. "
-                    f"{slow_cnt} slow/non-moving item(s) flagged. "
+                    f"{slow_cnt} slow/non-moving item(s) flagged.{risk_txt} "
                     f"(Configure RVTI_LLM_PROVIDER + API key for natural-language LLM responses.)"
                 )
                 return {"text": summary, "provider": self.provider_name, "model": self.model, "raw": {"context": ctx}}

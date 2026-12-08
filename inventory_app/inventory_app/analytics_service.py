@@ -120,18 +120,14 @@ def _compute_item_lcnrv(it, supplier_map=None):
 
 def _parse_books_logs(limit=500):
     """Parse structured fields from [RVTI Books] Error Log entries plus live Stock Entries / Invoices."""
-    logs = frappe.get_all(
-        "Error Log",
-        filters={"title": ["like", "[RVTI Books]%"]},
-        fields=["name", "title", "message", "creation"],
-        order_by="creation DESC",
-        limit=limit,
-    ) or []
+    from inventory_app.inventory_service import fetch_books_error_logs
+
+    logs = fetch_books_error_logs(limit=limit)
     entries = []
     seen_refs = set()
     for log in logs:
-        msg = _fget(log, "message", "") or ""
-        title = _fget(log, "title", "") or ""
+        msg = _fget(log, "error", "") or _fget(log, "message", "") or ""
+        title = _fget(log, "method", "") or _fget(log, "title", "") or ""
         if not msg and not title:
             continue
         def _grab(label):

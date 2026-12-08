@@ -946,27 +946,53 @@ def _record_books_entry(entry_type, reference, item_code, item_name, qty_in, qty
     )
 
 
+def fetch_books_error_logs(limit=500):
+    """Fetch [RVTI Books] entries from Frappe v15 Error Log (method/error columns) with mock fallback."""
+    try:
+        return frappe.get_all(
+            "Error Log",
+            filters={"method": ["like", "[RVTI Books]%"]},
+            fields=["name", "method", "error", "creation"],
+            order_by="creation DESC",
+            limit=limit,
+        ) or []
+    except Exception:
+        return frappe.get_all(
+            "Error Log",
+            filters={"title": ["like", "[RVTI Books]%"]},
+            fields=["name", "title", "message", "creation"],
+            order_by="creation DESC",
+            limit=limit,
+        ) or []
+
+
 @frappe.whitelist()
 def get_books_ledger(item_code=None, limit=50):
     """
     Returns recent transaction logs formatted as the Books Ledger (Figure 18).
     """
-    filters = {"title": ["like", "[RVTI Books]%"]}
-    logs = frappe.get_all(
-        "Error Log",
-        filters=filters,
-        fields=["name", "title", "message", "creation"],
-        order_by="creation DESC",
-        limit=limit or 50
-    )
+    logs = fetch_books_error_logs(limit=limit or 50)
 
     entries = []
     for log in logs:
+        if isinstance(log, dict):
+            raw_title = log.get("method") or log.get("title") or ""
+            raw_msg = log.get("error") or log.get("message") or ""
+            log_id = log.get("name", "")
+            created = log.get("creation", "")
+        else:
+            raw_title = getattr(log, "method", None) or getattr(log, "title", None) or ""
+            raw_msg = getattr(log, "error", None) or getattr(log, "message", None) or ""
+            log_id = getattr(log, "name", "")
+            created = getattr(log, "creation", "")
+
+        if item_code and f"({item_code})" not in str(raw_msg):
+            continue
         entries.append({
-            "id": log.name,
-            "title": log.title.replace("[RVTI Books] ", ""),
-            "details": log.message,
-            "timestamp": log.creation,
+            "id": log_id,
+            "title": str(raw_title).replace("[RVTI Books] ", ""),
+            "details": raw_msg,
+            "timestamp": created,
         })
 
     return {"status": "success", "count": len(entries), "ledger_entries": entries}

@@ -1,0 +1,6 @@
+# Frappe Jinja templates: Prettier breaks {{ ... }} tags into { { ... } }
+inventory_app/inventory_app/templates/**
+**/*.html
+
+# Large hand-formatted portal bundle
+inventory_app/inventory_app/public/rvti-ui/js/app.js

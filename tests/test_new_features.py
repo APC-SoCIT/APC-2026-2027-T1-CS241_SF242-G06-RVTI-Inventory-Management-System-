@@ -273,6 +273,42 @@ class TestDrillDownsAndForecasting(unittest.TestCase):
             mock_frappe.session.user = orig_user
             mock_frappe.throw = orig_throw
 
+    def test_error_log_uses_frappe_v15_method_and_error_columns(self):
+        seen_log_fields = []
+        orig_get_all = mock_frappe.get_all
+        try:
+            sample_items = [
+                {"item_code": "AGG-RDX-001", "item_name": "RADMYX", "category": "Aggregates", "unit": "pail",
+                 "current_stock": 5, "reorder_level": 25, "standard_cost": 4200, "moving_avg_cost": 4200,
+                 "unit_price": 5400, "estimated_selling_cost": 200, "warehouse": "Main Warehouse", "status": "Low Stock"},
+            ]
+            sample_v15_logs = [
+                {
+                    "name": "EL-1",
+                    "method": "[RVTI Books] Sale | 26-0010",
+                    "error": "Date: 2026-12-01 10:00:00\nType: Sale\nReference: 26-0010\nItem: RADMYX (AGG-RDX-001)\nEntity: CUST-1\nQty In: 0 | Qty Out: 5 | Balance: 5\nUnit Cost: 4200 | Total Value: 21000",
+                    "creation": "2026-12-01 10:00:00",
+                }
+            ]
+            def fake_get_all(doctype, **kw):
+                if doctype == "RVTI Item":
+                    return sample_items
+                if doctype == "Error Log":
+                    seen_log_fields.extend(kw.get("fields", []))
+                    return sample_v15_logs
+                return []
+            mock_frappe.get_all = fake_get_all
+            agent = ai_provider.RVTIAIAgent(provider=ai_provider.RuleBasedFallbackProvider())
+            ans = agent.answer_query("which items are at risk")
+            self.assertEqual(ans["status"], "success")
+            self.assertIn("method", seen_log_fields)
+            self.assertIn("error", seen_log_fields)
+            self.assertNotIn("title", seen_log_fields)
+            self.assertNotIn("message", seen_log_fields)
+            self.assertIn("AGG-RDX-001", ans["answer"])
+        finally:
+            mock_frappe.get_all = orig_get_all
+
 
 if __name__ == "__main__":
     unittest.main()
