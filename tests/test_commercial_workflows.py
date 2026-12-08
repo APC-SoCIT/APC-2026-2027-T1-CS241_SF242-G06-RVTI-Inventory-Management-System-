@@ -69,10 +69,10 @@ class TestPurchaseOrderWorkflow(unittest.TestCase):
         self.assertTrue(c.can_transition(c.PO_TRANSITIONS, "Issued", "Issued"))
 
     def test_role_check(self):
-        self.assertTrue(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["RVTI Purchasing"]))
-        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["RVTI Sales"]))
-        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["RVTI Accounting"]))
-        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["RVTI Warehousing"]))
+        self.assertTrue(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["Head of Purchasing"]))
+        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["Head of Sales"]))
+        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["Head of Accounting"]))
+        self.assertFalse(c.roles_allow(c.PO_STATUS_ROLES, "Issued", ["Warehousing Officer"]))
 
 
 class TestPurchaseOrderTotals(unittest.TestCase):
@@ -162,12 +162,12 @@ class TestGrnWorkflow(unittest.TestCase):
 
     def test_only_purchasing_signs_off(self):
         roles = c.GRN_STATUS_ROLES
-        self.assertTrue(c.roles_allow(roles, "Acknowledged", ["RVTI Purchasing"]))
-        self.assertFalse(c.roles_allow(roles, "Acknowledged", ["RVTI Warehousing"]))
+        self.assertTrue(c.roles_allow(roles, "Acknowledged", ["Head of Purchasing"]))
+        self.assertFalse(c.roles_allow(roles, "Acknowledged", ["Warehousing Officer"]))
 
     def test_warehousing_has_no_grn_actions(self):
         for status in c.GRN_STATUS_ROLES:
-            self.assertFalse(c.roles_allow(c.GRN_STATUS_ROLES, status, ["RVTI Warehousing"]), status)
+            self.assertFalse(c.roles_allow(c.GRN_STATUS_ROLES, status, ["Warehousing Officer"]), status)
 
     def test_no_reject_status(self):
         # UC-02 only resolves or confirms a mismatch. It has no rejecting step.
@@ -223,10 +223,10 @@ class TestStock(unittest.TestCase):
         self.assertTrue(c.can_transition(t, "Draft", "Issued"))
         self.assertFalse(c.can_transition(t, "Issued", "Draft"))
         self.assertNotIn("Cancelled", t)
-        self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Sales"]))
-        self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Accounting"]))
-        self.assertFalse(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Purchasing"]))
-        self.assertFalse(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["RVTI Warehousing"]))
+        self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["Head of Sales"]))
+        self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["Head of Accounting"]))
+        self.assertTrue(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["Head of Purchasing"]))
+        self.assertFalse(c.roles_allow(c.SI_STATUS_ROLES, "Issued", ["Warehousing Officer"]))
 
 
 class TestRbacMatrix(unittest.TestCase):
@@ -265,13 +265,13 @@ class TestRbacMatrix(unittest.TestCase):
             self.assertNotIn("RVTI Employee", perms, f"{folder} must not list legacy RVTI Employee")
 
     def test_purchasing(self):
-        for dt in ("RVTI Purchase Order", "RVTI Goods Received Note"):
+        for dt in ("RVTI Purchase Order", "RVTI Goods Received Note", "RVTI Sales Invoice"):
             flags = RBAC_MATRIX[dt][ROLE_PURCHASING]
             self.assertIn("c", flags)
             self.assertIn("w", flags)
+            self.assertIn("d", flags)
         self.assertIn("r", RBAC_MATRIX["RVTI Item"][ROLE_PURCHASING])
         self.assertIn("c", RBAC_MATRIX["RVTI Item"][ROLE_PURCHASING])
-        self.assertNotIn(ROLE_PURCHASING, RBAC_MATRIX["RVTI Sales Invoice"])
 
     def test_warehousing_has_inventory_only(self):
         self.assertIn("c", RBAC_MATRIX["RVTI Item"][ROLE_WAREHOUSING])

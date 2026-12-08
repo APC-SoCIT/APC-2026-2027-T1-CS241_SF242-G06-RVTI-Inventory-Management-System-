@@ -11,14 +11,13 @@ class MockFrappeDB:
     def __init__(self):
         self.users = {}
         self.settings = {}
-        # 5 roles created by setup_rbac() on install/migrate (RVTI Employee removed)
+        # 4 official roles created by setup_rbac() on install/migrate
         self.roles = {
             r: True for r in [
-                "RVTI Admin",
-                "RVTI Purchasing",
-                "RVTI Warehousing",
-                "RVTI Sales",
-                "RVTI Accounting",
+                "Head of Purchasing",
+                "Warehousing Officer",
+                "Head of Sales",
+                "Head of Accounting",
             ]
         }
 
@@ -146,7 +145,7 @@ class MockFrappe:
             return self.role_map[target]
         if target == "unassigned@rvti.com":
             return []
-        return ["Administrator", "RVTI Admin"]
+        return ["Administrator", "Head of Purchasing"]
 
     def log_error(self, title, message):
         self.logs.append({"title": title, "message": message, "timestamp": datetime.now()})
@@ -223,10 +222,10 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         self.assertTrue(user.password.startswith("hashed_"))
         print("  -> Password: Securely hashed & stored")
 
-        # 4. Assert no RVTI role assigned yet (strictly 5 roles exist, no RVTI Employee)
-        self.assertEqual(len(ASSIGNABLE_ROLES), 5)
+        # 4. Assert no RVTI role assigned yet (strictly 4 roles exist)
+        self.assertEqual(len(ASSIGNABLE_ROLES), 4)
         self.assertEqual(user.roles, [])
-        print(f"  -> RBAC Roles Assigned: {user.roles} (Unassigned until Admin assigns 1 of 5 roles)")
+        print(f"  -> RBAC Roles Assigned: {user.roles} (Unassigned until Head of Purchasing assigns 1 of 4 roles)")
 
     # ── Test 2: Duplicate Email Validation ──
     def test_02_registration_rejects_duplicate_email(self):
@@ -290,29 +289,29 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
             self.assertNotIn("RVTI Employee", perms, f"{doctype}: RVTI Employee must not exist")
             checked.append(doctype)
         self.assertGreaterEqual(len(checked), 5)
-        print(f"  -> {len(checked)} DocTypes match the 5-role matrix: {', '.join(checked)} [PASS]")
+        print(f"  -> {len(checked)} DocTypes match the 4-role matrix: {', '.join(checked)} [PASS]")
 
     # ── Test 7: Role Modification UI/API Replaces Current Role ──
     def test_07_set_user_role_replaces_role(self):
         print("\n[TEST 7] Testing role switching/replacement in set_user_role...")
-        # 1. Register user with initial role 'RVTI Purchasing'
-        register_user("Ana Reyes", "ana.reyes@rvti.com", "Password123!", role=ROLE_PURCHASING)
+        # 1. Register user with initial role 'Head of Sales'
+        register_user("Ana Reyes", "ana.reyes@rvti.com", "Password123!", role=ROLE_SALES)
         user = mock_frappe.db.users["ana.reyes@rvti.com"]
         init_roles = [getattr(r, "role", r) for r in user.roles]
-        self.assertIn(ROLE_PURCHASING, init_roles)
-        self.assertNotIn(ROLE_ADMIN, init_roles)
+        self.assertIn(ROLE_SALES, init_roles)
+        self.assertNotIn(ROLE_PURCHASING, init_roles)
 
-        # 2. Switch role via set_user_role to 'RVTI Admin'
-        result = set_user_role("ana.reyes@rvti.com", ROLE_ADMIN)
+        # 2. Switch role via set_user_role to 'Head of Purchasing'
+        result = set_user_role("ana.reyes@rvti.com", ROLE_PURCHASING)
         self.assertEqual(result["status"], "success")
-        self.assertIn(ROLE_ADMIN, result["roles"])
-        self.assertNotIn(ROLE_PURCHASING, result["roles"])
+        self.assertIn(ROLE_PURCHASING, result["roles"])
+        self.assertNotIn(ROLE_SALES, result["roles"])
 
         # 3. Verify user doc reflects role replacement
         updated_roles = [getattr(r, "role", r) for r in user.roles]
-        self.assertIn(ROLE_ADMIN, updated_roles)
-        self.assertNotIn(ROLE_PURCHASING, updated_roles)
-        print("  -> Previous role 'RVTI Purchasing' was successfully replaced with 'RVTI Admin' [PASS]")
+        self.assertIn(ROLE_PURCHASING, updated_roles)
+        self.assertNotIn(ROLE_SALES, updated_roles)
+        print("  -> Previous role 'Head of Sales' was successfully replaced with 'Head of Purchasing' [PASS]")
 
     # ── Test 8: Hard Delete User & Successful Re-registration ──
     def test_08_delete_user_and_re_register(self):
@@ -408,11 +407,11 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
     def test_14_permission_matrix_follows_the_agreed_roles(self):
         print("\n[TEST 14] Checking the agreed permissions...")
         m = RBAC_MATRIX
-        # Purchasing: POs, GRNs, inventory
+        # Head of Purchasing: full access across all DocTypes
         self.assertIn("c", m["RVTI Purchase Order"][ROLE_PURCHASING])
         self.assertIn("c", m["RVTI Goods Received Note"][ROLE_PURCHASING])
         self.assertIn("w", m["RVTI Item"][ROLE_PURCHASING])
-        self.assertNotIn(ROLE_PURCHASING, m["RVTI Sales Invoice"])
+        self.assertIn("d", m["RVTI Sales Invoice"][ROLE_PURCHASING])
         # Warehousing: inventory records only. No GRN, no PO, no invoices
         self.assertIn("w", m["RVTI Item"][ROLE_WAREHOUSING])
         for dt in ("RVTI Goods Received Note", "RVTI Purchase Order", "RVTI Sales Invoice"):
@@ -425,12 +424,12 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         # Sales cannot see purchasing documents
         for dt in ("RVTI Purchase Order", "RVTI Goods Received Note", "RVTI Supplier"):
             self.assertNotIn(ROLE_SALES, m[dt])
-        # Nobody but Admin can delete an invoice, a GRN or a stock log
+        # Nobody except Head of Purchasing (Full Access) can delete an invoice, a GRN or a stock log
         for dt in ("RVTI Sales Invoice", "RVTI Goods Received Note", "RVTI Stock Entry"):
             for role, flags in m[dt].items():
-                if role != ROLE_ADMIN:
+                if role != ROLE_PURCHASING:
                     self.assertNotIn("d", flags, f"{role} must not delete {dt}")
-        print("  -> Matrix matches the agreed 5 roles [PASS]")
+        print("  -> Matrix matches the agreed 4 roles [PASS]")
 
     # ── Test 15: require_role blocks the wrong role ──
     def test_15_require_role(self):
@@ -468,9 +467,9 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         self.assertEqual(mock_frappe.db.settings[key], "01:00")
         print("  -> Default replaced with 15 minutes; custom value left alone [PASS]")
 
-    # ── Test 18: The role list shows only the five RVTI roles ──
-    def test_18_only_the_five_rvti_roles_are_listed(self):
-        print("\n[TEST 18] The roles page lists only the 5 RVTI roles, not Frappe's built-in ones...")
+    # ── Test 18: The role list shows only the four RVTI roles ──
+    def test_18_only_the_four_rvti_roles_are_listed(self):
+        print("\n[TEST 18] The roles page lists only the 4 RVTI roles, not Frappe's built-in ones...")
         frappe_roles = ["System Manager", "Accounts User", "Desk User", "Sales Manager", "Purchase User", "All", "Guest"]
 
         def fake_get_all(doctype, filters=None, fields=None, order_by=None, pluck=None):
@@ -490,10 +489,10 @@ class TestRVTIAuthAndRBAC(unittest.TestCase):
         finally:
             mock_frappe.get_all = original
         self.assertEqual(sorted(data["all_roles"]), sorted(ASSIGNABLE_ROLES))
-        self.assertEqual(len(data["all_roles"]), 5)
+        self.assertEqual(len(data["all_roles"]), 4)
         self.assertEqual(data["users"][0]["roles"], [ROLE_SALES])
         self.assertEqual(data["users"][0]["rvti_role"], ROLE_SALES)
-        print("  -> 5 roles listed; Frappe's own roles hidden from the list and from user badges [PASS]")
+        print("  -> 4 roles listed; Frappe's own roles hidden from the list and from user badges [PASS]")
 
     # ── Test 19: Only RVTI roles can be assigned ──
     def test_19_non_rvti_roles_cannot_be_assigned(self):

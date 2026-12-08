@@ -32,10 +32,18 @@ def _extract_text_from_bytes(raw_bytes, file_name=""):
                     return text, f"{mod_name}_text"
             except Exception:
                 pass
-        # Fallback: extract printable ASCII strings from PDF stream
+        # Avoid feeding raw PDF internal structure (%PDF / obj / endobj / stream) as document text
         ascii_runs = re.findall(rb"[\x20-\x7e]{4,}", raw_bytes)
-        decoded = "\n".join(r.decode("latin-1", errors="ignore") for r in ascii_runs)
-        return decoded[:12000], "pdf_ascii_fallback"
+        pdf_noise = re.compile(r"^(?:%PDF-|%%EOF|\d+\s+\d+\s+obj\b|endobj\b|stream\b|endstream\b|xref\b|trailer\b|startxref\b|<<|>>|/\w+)")
+        filtered = [
+            r.decode("latin-1", errors="ignore").strip()
+            for r in ascii_runs
+            if not pdf_noise.match(r.decode("latin-1", errors="ignore").strip())
+        ]
+        decoded = "\n".join(ln for ln in filtered if ln).strip()
+        if decoded:
+            return decoded[:12000], "pdf_ascii_fallback"
+        return "", "pdf_no_extractable_text"
 
     if ext in ("png", "jpg", "jpeg", "webp", "bmp", "tiff"):
         try:
@@ -69,10 +77,14 @@ def _parse_line_items_heuristic(text):
             continue
         # Pattern 1: SKU code present (e.g. AGG-RDX-001 ... qty ... price)
         m_sku = re.search(r"\b([A-Z]{2,4}-[A-Z]{2,4}-\d{3})\b", clean)
-        nums = re.findall(r"\b\d+(?:,\d{3})*(?:\.\d{1,2})?\b", clean.replace(m_sku.group(1), "") if m_sku else clean)
         if m_sku:
-            qty = float(nums[0].replace(",", "")) if len(nums) >= 1 else 1
-            price = float(nums[1].replace(",", "")) if len(nums) >= 2 else 0.0
+            # Strip SKU, hyphenated model codes (e.g. B-5715, MS-300), and quantity+unit tokens (16L, 20kg)
+            remainder = clean.replace(m_sku.group(1), "")
+            remainder = re.sub(r"\b[A-Z]{1,4}-\d{2,6}\b", "", remainder, flags=re.IGNORECASE)
+            remainder = re.sub(r"\b\d+(?:\.\d+)?(?:kg|kgs|l|liters?|ml|psi|mm|cm|m)\b", "", remainder, flags=re.IGNORECASE)
+            nums = re.findall(r"\b\d+(?:,\d{3})*(?:\.\d{1,2})?\b", remainder)
+            qty = float(nums[-2].replace(",", "")) if len(nums) >= 2 else (float(nums[0].replace(",", "")) if len(nums) == 1 else 1.0)
+            price = float(nums[-1].replace(",", "")) if len(nums) >= 2 else 0.0
             items.append({
                 "code": m_sku.group(1),
                 "description": clean,
@@ -172,6 +184,8 @@ def scan_document_to_draft(
     UNAPPROVED, EDITABLE draft payload for human review and editing.
     Never writes or approves any record automatically.
     """
+    from inventory_app.auth import require_tab_access
+    require_tab_access("scanner", message="You do not have permission to scan documents.")
     doc_type = str(doc_type or "").strip().lower()
     if doc_type not in SUPPORTED_DOC_TYPES:
         return {

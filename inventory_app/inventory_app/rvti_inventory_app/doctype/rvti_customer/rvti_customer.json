@@ -54,7 +54,7 @@
  ],
  "permissions": [
   {
-   "role": "RVTI Admin",
+   "role": "Head of Purchasing",
    "read": 1,
    "export": 1,
    "print": 1,
@@ -66,7 +66,7 @@
    "share": 1
   },
   {
-   "role": "RVTI Sales",
+   "role": "Head of Sales",
    "read": 1,
    "export": 1,
    "print": 1,
@@ -76,7 +76,7 @@
    "delete": 1
   },
   {
-   "role": "RVTI Accounting",
+   "role": "Head of Accounting",
    "read": 1,
    "export": 1,
    "print": 1,
@@ -86,7 +86,7 @@
   }
  ],
  "creation": "2026-09-27 00:00:00.000000",
- "modified": "2026-12-02 04:22:59.929714",
+ "modified": "2026-12-08 16:42:01.007476",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

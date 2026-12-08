@@ -3,8 +3,8 @@
 
 import frappe
 
-HITL_REVIEW_ROLES = {"RVTI Admin", "System Manager", "RVTI Purchasing", "RVTI Warehousing"}
-AI_READ_ROLES = HITL_REVIEW_ROLES | {"RVTI Sales", "RVTI Accounting"}
+HITL_REVIEW_ROLES = {"Head of Purchasing", "Warehousing Officer", "System Manager", "RVTI Admin", "RVTI Purchasing", "RVTI Warehousing"}
+AI_READ_ROLES = HITL_REVIEW_ROLES | {"Head of Sales", "Head of Accounting", "RVTI Sales", "RVTI Accounting"}
 
 
 def to_float(value, default=0.0):
@@ -35,7 +35,7 @@ def require_ai_role(allowed_roles=HITL_REVIEW_ROLES, message=None, frappe_mod=No
         if not (roles & set(allowed_roles)):
             active_frappe.throw(
                 message
-                or "Only Head of Purchasing, Warehousing Officer, or RVTI Admin can modify or approve AI recommendations.",
+                or "Only Head of Purchasing or Warehousing Officer can modify or approve AI recommendations.",
                 getattr(active_frappe, "PermissionError", Exception),
             )
 

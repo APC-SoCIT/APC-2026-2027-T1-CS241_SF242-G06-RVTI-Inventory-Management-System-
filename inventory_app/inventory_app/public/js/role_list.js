@@ -1,5 +1,5 @@
 // The Role list in Frappe Desk starts with Frappe's own built-in roles (about 30).
-// RVTI only uses its five roles, so show only those by default.
+// RVTI only uses its four official roles, so show only those by default.
 // Frappe's roles are still there (Frappe needs them), and "Show Frappe roles" brings them back.
 frappe.listview_settings["Role"] = {
 	filters: [["is_custom", "=", 1]],

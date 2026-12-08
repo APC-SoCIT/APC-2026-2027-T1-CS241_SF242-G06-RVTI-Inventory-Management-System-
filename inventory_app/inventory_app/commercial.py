@@ -3,11 +3,11 @@
 No frappe import here, so the rules can be tested without a bench.
 """
 
-ROLE_ADMIN = "RVTI Admin"
-ROLE_PURCHASING = "RVTI Purchasing"
-ROLE_WAREHOUSING = "RVTI Warehousing"
-ROLE_SALES = "RVTI Sales"
-ROLE_ACCOUNTING = "RVTI Accounting"
+ROLE_PURCHASING = "Head of Purchasing"
+ROLE_WAREHOUSING = "Warehousing Officer"
+ROLE_SALES = "Head of Sales"
+ROLE_ACCOUNTING = "Head of Accounting"
+ROLE_ADMIN = ROLE_PURCHASING
 
 # ── Purchase Order workflow ──────────────────────────────────────
 # Draft -> Pending Approval -> Issued -> Completed
@@ -56,9 +56,9 @@ SI_TRANSITIONS = {
     "Issued": [],
 }
 
-# Sales and Accounting both issue invoices (UC-05)
+# Sales, Accounting, and Head of Purchasing (full access) can issue invoices
 SI_STATUS_ROLES = {
-    "Issued": [ROLE_SALES, ROLE_ACCOUNTING, ROLE_ADMIN],
+    "Issued": [ROLE_SALES, ROLE_ACCOUNTING, ROLE_PURCHASING],
 }
 
 

@@ -204,6 +204,75 @@ class TestDrillDownsAndForecasting(unittest.TestCase):
         finally:
             mock_frappe.get_all = orig_get_all
 
+    def test_load_all_items_excludes_missing_supplier_column_and_fixes_forecast_bias(self):
+        seen_fields = []
+        orig_get_all = mock_frappe.get_all
+        try:
+            sample_items = [
+                {"item_code": "AGG-RDX-001", "item_name": "RADMYX", "category": "Aggregates", "unit": "pail",
+                 "current_stock": 15, "reorder_level": 25, "standard_cost": 4200, "moving_avg_cost": 4200,
+                 "unit_price": 5400, "estimated_selling_cost": 200, "warehouse": "Main Warehouse", "status": "Low Stock"},
+            ]
+            sample_logs = [
+                {"name": "L1", "title": "[RVTI Books] Sale | 26-0001", "creation": "2026-12-01 10:00:00",
+                 "message": "Date: 2026-12-01 10:00:00\nType: Sale\nReference: 26-0001\nItem: RADMYX (AGG-RDX-001)\nEntity: CUST-1\nQty In: 0 | Qty Out: 5 | Balance: 15\nUnit Cost: 4200 | Total Value: 21000"},
+                {"name": "L2", "title": "[RVTI Books] Sale | 26-0002", "creation": "2026-12-03 10:00:00",
+                 "message": "Date: 2026-12-03 10:00:00\nType: Sale\nReference: 26-0002\nItem: RADMYX (AGG-RDX-001)\nEntity: CUST-1\nQty In: 0 | Qty Out: 7 | Balance: 8\nUnit Cost: 4200 | Total Value: 29400"},
+            ]
+            def fake_get_all(doctype, **kw):
+                if doctype == "RVTI Item":
+                    seen_fields.extend(kw.get("fields", []))
+                    return sample_items
+                return sample_logs
+            mock_frappe.get_all = fake_get_all
+            fc = analytics_service.get_demand_forecast(item_code="AGG-RDX-001", horizon_days=30, method="exponential_smoothing")
+            self.assertNotIn("supplier", seen_fields)
+            # Zero-sale days are padded, so 12 units across ~8 days cannot inflate to 5.7/day
+            self.assertLess(fc["forecasts"][0]["avg_daily_demand"], 2.0)
+
+            bad_method = analytics_service.get_demand_forecast(item_code="AGG-RDX-001", method="unknown_algo")
+            self.assertEqual(bad_method["status"], "error")
+        finally:
+            mock_frappe.get_all = orig_get_all
+
+    def test_scanner_handles_model_numbers_and_rejects_raw_pdf_syntax(self):
+        r_line = document_scanner.scan_document_to_draft(
+            "sales_invoice",
+            raw_text="INVOICE NO: 26-0055\nSOLD TO: ACME\nFLD-BYS-001 B-5715 BOYSEN WALLGUARD 16L 5 4200",
+        )
+        self.assertEqual(r_line["fields"]["lines"][0]["qty"], 5.0)
+        self.assertEqual(r_line["fields"]["lines"][0]["unit_price"], 4200.0)
+
+        fake_pdf = b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\nstream\n\x00\x01\x02\nendstream\n%%EOF"
+        r_pdf = document_scanner.scan_document_to_draft(
+            "sales_invoice",
+            content_base64=base64.b64encode(fake_pdf).decode("ascii"),
+            file_name="scanned.pdf",
+        )
+        self.assertEqual(r_pdf["status"], "error")
+
+    def test_rbac_enforcement_across_ai_and_analytics(self):
+        orig_get_roles = mock_frappe.get_roles
+        orig_user = mock_frappe.session.user
+        orig_throw = mock_frappe.throw
+        def fake_throw(msg, exc=ValueError):
+            raise (exc if isinstance(exc, type) and issubclass(exc, BaseException) else ValueError)(msg)
+        try:
+            mock_frappe.throw = fake_throw
+            mock_frappe.session.user = "sales@rvti.test"
+            mock_frappe.get_roles = lambda u=None: ["All", "Head of Sales"]
+            with self.assertRaises(PermissionError):
+                analytics_service.get_demand_forecast()
+            with self.assertRaises(PermissionError):
+                ai_provider.recommend_restock()
+            # Sales CAN scan documents (scanner tab) and run read-only agent query
+            res = document_scanner.scan_document_to_draft("sales_invoice", raw_text="INVOICE NO: 26-0001\nSOLD TO: TEST")
+            self.assertEqual(res["status"], "Draft")
+        finally:
+            mock_frappe.get_roles = orig_get_roles
+            mock_frappe.session.user = orig_user
+            mock_frappe.throw = orig_throw
+
 
 if __name__ == "__main__":
     unittest.main()
