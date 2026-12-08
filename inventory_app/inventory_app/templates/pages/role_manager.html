@@ -1016,10 +1016,6 @@
           <span class="nav-icon">🏢</span>
           <span class="nav-text">Warehouses</span>
         </a>
-        <a href="/app/role" class="sidebar-nav-btn" title="View all Frappe Roles">
-          <span class="nav-icon">🛡️</span>
-          <span class="nav-text">All Roles</span>
-        </a>
         <a href="/app" class="sidebar-nav-btn" title="Open Frappe Desk">
           <span class="nav-icon">🖥️</span>
           <span class="nav-text">Frappe Desk</span>
@@ -1085,21 +1081,21 @@
               <div class="stat-icon admin">👑</div>
               <div class="stat-info">
                 <div class="num" id="adminCount">0</div>
-                <div class="label">RVTI Admins</div>
+                <div class="label">Head of Purchasing (Full)</div>
               </div>
             </div>
             <div class="stat-card">
               <div class="stat-icon dept">🏢</div>
               <div class="stat-info">
                 <div class="num" id="deptCount">0</div>
-                <div class="label">Department Users</div>
+                <div class="label">Other Departments</div>
               </div>
             </div>
             <div class="stat-card">
               <div class="stat-icon unassigned">🛡️</div>
               <div class="stat-info">
-                <div class="num" id="allRolesCount">0</div>
-                <div class="label">Available System Roles</div>
+                <div class="num" id="allRolesCount">4</div>
+                <div class="label">RVTI Roles</div>
               </div>
             </div>
           </section>
@@ -1118,8 +1114,8 @@
 
             <div class="filter-tabs">
               <button class="tab-btn active" onclick="setFilter('all', this)">All</button>
-              <button class="tab-btn" onclick="setFilter('RVTI Admin', this)">Admins</button>
-              <button class="tab-btn" onclick="setFilter('Department', this)">Departments</button>
+              <button class="tab-btn" onclick="setFilter('Head of Purchasing', this)">Purchasing (Full)</button>
+              <button class="tab-btn" onclick="setFilter('Department', this)">Other Depts</button>
               <button class="tab-btn" onclick="setFilter('None', this)">Unassigned</button>
             </div>
           </div>
@@ -1234,9 +1230,9 @@
         const roles = Array.isArray(u.roles) ? u.roles : (u.rvti_role && u.rvti_role !== 'None' ? [u.rvti_role] : []);
         const isSelf = (currentUser && u.name.toLowerCase() === currentUser.toLowerCase());
 
-        const DEPT_ROLES = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
+        const DEPT_ROLES = ['Warehousing Officer', 'Head of Sales', 'Head of Accounting'];
         let avatarClass = 'avatar-none';
-        if (roles.includes('RVTI Admin')) avatarClass = 'avatar-admin';
+        if (roles.includes('Head of Purchasing')) avatarClass = 'avatar-admin';
         else if (roles.some(r => DEPT_ROLES.includes(r))) avatarClass = 'avatar-dept';
         else if (roles.length) avatarClass = 'avatar-other';
 
@@ -1248,12 +1244,10 @@
           roleChipsHtml = roles.map(r => {
             let chipClass = 'chip-frappe';
             let icon = '🛡️';
-            if (r === 'RVTI Admin') { chipClass = 'chip-admin'; icon = '👑'; }
-            else if (r === 'RVTI Purchasing') { chipClass = 'chip-dept'; icon = '🛒'; }
-            else if (r === 'RVTI Warehousing') { chipClass = 'chip-dept'; icon = '📦'; }
-            else if (r === 'RVTI Sales') { chipClass = 'chip-dept'; icon = '🧾'; }
-            else if (r === 'RVTI Accounting') { chipClass = 'chip-dept'; icon = '📊'; }
-            else if (r === 'System Manager') { chipClass = 'chip-admin'; icon = '⚡'; }
+            if (r === 'Head of Purchasing') { chipClass = 'chip-admin'; icon = '👑'; }
+            else if (r === 'Warehousing Officer') { chipClass = 'chip-dept'; icon = '📦'; }
+            else if (r === 'Head of Sales') { chipClass = 'chip-dept'; icon = '🧾'; }
+            else if (r === 'Head of Accounting') { chipClass = 'chip-dept'; icon = '📊'; }
 
             const removeAction = (!isViewerAdmin || isSelf) ? '' :
               `<span class="chip-remove" onclick="removeSingleRole('${escHtml(u.name)}', '${escHtml(r)}')">✕</span>`;
@@ -1298,9 +1292,9 @@
     }
 
     function updateStats(users) {
-      const deptRoles = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
+      const deptRoles = ['Warehousing Officer', 'Head of Sales', 'Head of Accounting'];
       document.getElementById('totalCount').textContent = users.length;
-      document.getElementById('adminCount').textContent = users.filter(u => (u.roles || []).includes('RVTI Admin')).length;
+      document.getElementById('adminCount').textContent = users.filter(u => (u.roles || []).includes('Head of Purchasing')).length;
       document.getElementById('deptCount').textContent  = users.filter(u => (u.roles || []).some(r => deptRoles.includes(r))).length;
       document.getElementById('allRolesCount').textContent = masterRoles.length;
     }
@@ -1321,7 +1315,7 @@
         if (currentFilter === 'None') {
           list = list.filter(u => !u.roles || u.roles.length === 0);
         } else if (currentFilter === 'Department') {
-          const deptRoles = ['RVTI Purchasing', 'RVTI Warehousing', 'RVTI Sales', 'RVTI Accounting'];
+          const deptRoles = ['Warehousing Officer', 'Head of Sales', 'Head of Accounting'];
           list = list.filter(u => (u.roles || []).some(r => deptRoles.includes(r)));
         } else {
           list = list.filter(u => (u.roles || []).includes(currentFilter));
@@ -1417,7 +1411,7 @@
           const u = allUsers.find(x => x.name.toLowerCase() === email.toLowerCase());
           if (u) {
             u.roles = data.message.roles;
-            u.rvti_role = (data.message.roles.length === 1 ? data.message.roles[0] : (data.message.roles.includes('RVTI Admin') ? 'RVTI Admin' : data.message.roles[0] || 'None'));
+            u.rvti_role = (data.message.roles.length === 1 ? data.message.roles[0] : (data.message.roles.includes('Head of Purchasing') ? 'Head of Purchasing' : data.message.roles[0] || 'None'));
           }
           showToast(`✓ Switched role to "${role}" for ${displayName} (Saved in Frappe)`, 'success');
           filterUsers();
@@ -1557,7 +1551,7 @@
         return `
           <label class="role-checkbox-item">
             <input type="checkbox" value="${escHtml(r)}" ${isChecked ? 'checked' : ''} />
-            <span>${r === 'RVTI Admin' ? '👑' : r === 'RVTI Purchasing' ? '🛒' : r === 'RVTI Warehousing' ? '📦' : r === 'RVTI Sales' ? '🧾' : r === 'RVTI Accounting' ? '📊' : '🛡️'} ${escHtml(r)}</span>
+            <span>${r === 'Head of Purchasing' ? '👑' : r === 'Warehousing Officer' ? '📦' : r === 'Head of Sales' ? '🧾' : r === 'Head of Accounting' ? '📊' : '🛡️'} ${escHtml(r)}</span>
           </label>
         `;
       }).join('');
@@ -1692,22 +1686,19 @@
     // ── Add User Modal Logic ─────────────────────────────────────
     function openAddUserModal() {
       if (!isViewerAdmin) {
-        showToast('Permission denied. Only RVTI Admins can add new users.', 'error');
+        showToast('Permission denied. Only Head of Purchasing can add new users.', 'error');
         return;
       }
       document.getElementById('addUserForm').reset();
       const select = document.getElementById('newUserRole');
       
-      // Admin-created accounts can only get one of the 5 RVTI roles (or stay unassigned)
+      // Only the 4 official RVTI roles (or Unassigned) can be selected
       select.innerHTML = `
-        <optgroup label="Department Roles">
-          <option value="RVTI Purchasing">🛒 Head of Purchasing</option>
-          <option value="RVTI Warehousing">📦 Warehousing Officer</option>
-          <option value="RVTI Sales">🧾 Head of Sales</option>
-          <option value="RVTI Accounting">📊 Head of Accounting</option>
-        </optgroup>
-        <optgroup label="Administration">
-          <option value="RVTI Admin">👑 Administrator</option>
+        <optgroup label="RVTI Official Roles">
+          <option value="Head of Purchasing">👑 Head of Purchasing (Full Access)</option>
+          <option value="Warehousing Officer">📦 Warehousing Officer</option>
+          <option value="Head of Sales">🧾 Head of Sales</option>
+          <option value="Head of Accounting">📊 Head of Accounting</option>
           <option value="" selected>⚪ Unassigned (assign role later)</option>
         </optgroup>
       `;

@@ -1,4 +1,9 @@
 import frappe
+from inventory_app.auth import (
+    ROLE_PURCHASING,
+    get_allowed_tabs_for_user,
+    rvti_roles_only,
+)
 
 
 def get_context(context):
@@ -7,8 +12,9 @@ def get_context(context):
         raise frappe.Redirect
 
     user = frappe.session.user
-    roles = [r for r in frappe.get_roles(user) if r not in ("All", "Guest")]
-    is_admin = (user == "Administrator" or "System Manager" in roles or "RVTI Admin" in roles)
+    raw_roles = frappe.get_roles(user)
+    rvti_roles = rvti_roles_only(raw_roles)
+    is_admin = (user == "Administrator" or "System Manager" in raw_roles or ROLE_PURCHASING in raw_roles)
 
     user_doc = frappe.db.get_value(
         "User", user, ["full_name", "first_name"], as_dict=True
@@ -17,7 +23,14 @@ def get_context(context):
     parts = [p for p in str(full_name).strip().split() if p]
     initials = "".join(p[0].upper() for p in parts[:2]) or "RV"
 
-    primary_role = "ADMIN" if is_admin else (roles[0].upper() if roles else "UNASSIGNED")
+    if is_admin and ROLE_PURCHASING not in rvti_roles:
+        rvti_roles = [ROLE_PURCHASING] + rvti_roles
+
+    primary_role = (
+        ROLE_PURCHASING
+        if is_admin
+        else (rvti_roles[0] if rvti_roles else "Unassigned")
+    )
 
     csrf = ""
     try:
@@ -33,9 +46,10 @@ def get_context(context):
     context.current_user = user
     context.user_fullname = full_name
     context.user_initials = initials
-    context.user_roles = roles
+    context.user_roles = rvti_roles
     context.primary_role = primary_role
     context.is_admin = 1 if is_admin else 0
+    context.allowed_tabs = get_allowed_tabs_for_user(user)
     context.csrf_token = csrf
     context.no_cache = 1
     context.show_sidebar = False

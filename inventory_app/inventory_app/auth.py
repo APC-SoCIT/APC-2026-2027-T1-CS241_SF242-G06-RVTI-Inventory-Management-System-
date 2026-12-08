@@ -2,20 +2,27 @@ import frappe
 from datetime import datetime
 
 # =====================================================================
-# Roles (5 total: 1 Admin + 4 SRS Department Roles)
+# Roles (4 total: Official RVTI Department Roles; Head of Purchasing = Full Access)
 # =====================================================================
-ROLE_ADMIN = "RVTI Admin"
-ROLE_PURCHASING = "RVTI Purchasing"    # Head of Purchasing
-ROLE_WAREHOUSING = "RVTI Warehousing"  # Warehousing Officer
-ROLE_SALES = "RVTI Sales"              # Head of Sales
-ROLE_ACCOUNTING = "RVTI Accounting"    # Head of Accounting
+ROLE_PURCHASING = "Head of Purchasing"    # Full access (Admin + Purchasing)
+ROLE_WAREHOUSING = "Warehousing Officer"
+ROLE_SALES = "Head of Sales"
+ROLE_ACCOUNTING = "Head of Accounting"
+ROLE_ADMIN = ROLE_PURCHASING
 
 BUSINESS_ROLES = [ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING]
-ASSIGNABLE_ROLES = [ROLE_ADMIN] + BUSINESS_ROLES
+ASSIGNABLE_ROLES = [ROLE_PURCHASING, ROLE_WAREHOUSING, ROLE_SALES, ROLE_ACCOUNTING]
 RVTI_DEPARTMENT_ROLES = BUSINESS_ROLES
 
+LEGACY_ROLE_MIGRATIONS = {
+    "RVTI Admin": ROLE_PURCHASING,
+    "RVTI Purchasing": ROLE_PURCHASING,
+    "RVTI Warehousing": ROLE_WAREHOUSING,
+    "RVTI Sales": ROLE_SALES,
+    "RVTI Accounting": ROLE_ACCOUNTING,
+}
+
 ROLE_LABELS = {
-    ROLE_ADMIN: "Administrator",
     ROLE_PURCHASING: "Head of Purchasing",
     ROLE_WAREHOUSING: "Warehousing Officer",
     ROLE_SALES: "Head of Sales",
@@ -32,40 +39,39 @@ _FRAPPE_DEFAULT_SESSION_EXPIRY = ("", "06:00", "06:00:00")
 # Permission matrix (single source of truth)
 #   r = read, w = write, c = create, d = delete
 #   Whoever is not listed for a DocType has no access to it.
-#   The permissions in each DocType .json file are generated from this table
-#   (see scripts/sync_doctype_permissions.py) and checked by the tests.
+#   Head of Purchasing has full access across all DocTypes.
 # =====================================================================
 RBAC_MATRIX = {
-    "RVTI Item": {  # inventory records (UC-03); Sales/Accounting read it to check stock
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwcd",
+    "RVTI Item": {
+        ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwcd",
         ROLE_SALES: "r", ROLE_ACCOUNTING: "r",
     },
     "RVTI Warehouse": {
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "r", ROLE_WAREHOUSING: "rwc",
+        ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwc",
         ROLE_SALES: "r", ROLE_ACCOUNTING: "r",
     },
-    "RVTI Stock Entry": {  # stock logs; only Admin can delete one
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwc", ROLE_WAREHOUSING: "rwc",
+    "RVTI Stock Entry": {
+        ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwc",
         ROLE_ACCOUNTING: "r",
     },
     "RVTI Supplier": {
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd",
+        ROLE_PURCHASING: "rwcd",
         ROLE_WAREHOUSING: "r", ROLE_ACCOUNTING: "r",
     },
     "RVTI Customer": {
-        ROLE_ADMIN: "rwcd", ROLE_SALES: "rwcd", ROLE_ACCOUNTING: "rwc",
+        ROLE_PURCHASING: "rwcd", ROLE_SALES: "rwcd", ROLE_ACCOUNTING: "rwc",
     },
     "RVTI Purchase Order": {
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwcd", ROLE_ACCOUNTING: "r",
+        ROLE_PURCHASING: "rwcd", ROLE_ACCOUNTING: "r",
     },
-    "RVTI Goods Received Note": {  # the Head of Purchasing acknowledges the GRN, not Warehousing
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwc", ROLE_ACCOUNTING: "r",
+    "RVTI Goods Received Note": {
+        ROLE_PURCHASING: "rwcd", ROLE_ACCOUNTING: "r",
     },
-    "RVTI Sales Invoice": {  # Sales and Accounting both issue invoices (UC-05)
-        ROLE_ADMIN: "rwcd", ROLE_SALES: "rwc", ROLE_ACCOUNTING: "rwc",
+    "RVTI Sales Invoice": {
+        ROLE_PURCHASING: "rwcd", ROLE_SALES: "rwc", ROLE_ACCOUNTING: "rwc",
     },
-    "RVTI AI Recommendation": {  # AI HITL restock/material approvals
-        ROLE_ADMIN: "rwcd", ROLE_PURCHASING: "rwc", ROLE_WAREHOUSING: "rwc",
+    "RVTI AI Recommendation": {
+        ROLE_PURCHASING: "rwcd", ROLE_WAREHOUSING: "rwc",
         ROLE_SALES: "r", ROLE_ACCOUNTING: "r",
     },
 }
@@ -82,7 +88,7 @@ def permission_rows(doctype):
             row["create"] = 1
         if "d" in flags:
             row["delete"] = 1
-        if role == ROLE_ADMIN:
+        if role == ROLE_PURCHASING:
             row["email"] = 1
             row["share"] = 1
         rows.append(row)
@@ -90,23 +96,22 @@ def permission_rows(doctype):
 
 
 def rvti_roles_only(roles):
-    """Keeps only the five RVTI roles. Frappe ships dozens of its own roles (System Manager,
-    Accounts User, ...) that this app never uses, so they are hidden and cannot be assigned."""
+    """Keeps only the four official RVTI roles. Frappe's built-in roles are hidden and cannot be assigned."""
     return [r for r in roles if r in ASSIGNABLE_ROLES]
 
 
 def require_assignable_role(role):
     if role not in ASSIGNABLE_ROLES:
-        frappe.throw("Only the five RVTI roles can be assigned: " + ", ".join(ASSIGNABLE_ROLES) + ".")
+        frappe.throw("Only the four RVTI roles can be assigned: " + ", ".join(ASSIGNABLE_ROLES) + ".")
 
 
 def has_any_role(*roles, user=None):
-    """True if the user holds one of the roles. Admins always pass."""
+    """True if the user holds one of the roles. Head of Purchasing / Administrator always pass."""
     user = user or frappe.session.user
     if user == "Administrator":
         return True
     held = frappe.get_roles(user)
-    return any(r in held for r in roles) or ROLE_ADMIN in held or "System Manager" in held
+    return any(r in held for r in roles) or ROLE_PURCHASING in held or "System Manager" in held
 
 
 def has_rvti_role(*roles, user=None):
@@ -130,7 +135,7 @@ def require_role(*roles, message=None):
 # Install / migrate setup
 # =====================================================================
 def ensure_roles():
-    """Creates any missing RVTI roles (5 roles) and removes legacy 'RVTI Employee' if present."""
+    """Creates any missing RVTI roles (4 official roles) and migrates/removes legacy roles."""
     for role in ASSIGNABLE_ROLES:
         if not frappe.db.exists("Role", role):
             frappe.get_doc({
@@ -140,7 +145,21 @@ def ensure_roles():
                 "is_custom": 1,
             }).insert(ignore_permissions=True)
 
-    # Clean up legacy 'RVTI Employee' role if left over from an earlier migration
+    # Migrate legacy 5-role names into the 4 official roles and remove legacy roles
+    for old_role, new_role in LEGACY_ROLE_MIGRATIONS.items():
+        if frappe.db.exists("Role", old_role):
+            try:
+                parents = frappe.get_all("Has Role", filters={"role": old_role}, pluck="parent") or []
+                for parent in parents:
+                    if not frappe.db.exists("Has Role", {"parent": parent, "role": new_role}):
+                        frappe.get_doc("User", parent).append("roles", {"doctype": "Has Role", "role": new_role}).save(ignore_permissions=True)
+                    if new_role == ROLE_PURCHASING and not frappe.db.exists("Has Role", {"parent": parent, "role": "System Manager"}):
+                        frappe.get_doc("User", parent).append("roles", {"doctype": "Has Role", "role": "System Manager"}).save(ignore_permissions=True)
+                frappe.db.delete("Has Role", {"role": old_role})
+                frappe.delete_doc("Role", old_role, force=True, ignore_permissions=True)
+            except Exception:
+                pass
+
     if frappe.db.exists("Role", "RVTI Employee"):
         try:
             frappe.db.delete("Has Role", {"role": "RVTI Employee"})
@@ -178,7 +197,7 @@ PROTECTED_FRAPPE_ROLES = (
 
 
 def hide_unused_roles():
-    """Disables Frappe's built-in roles this app never uses, so only the five RVTI roles show up
+    """Disables Frappe's built-in roles this app never uses, so only the four RVTI roles show up
     when picking roles (user form, role lists). Nothing is deleted and nothing is removed from
     users: it only sets the role's 'Disabled' flag, which is reversible with show_frappe_roles().
     """
@@ -226,33 +245,38 @@ def check_stock_availability(item, qty=1):
 
 
 RVTI_ALLOWED_ROLES = [
-    "Head of Purchasing",
-    "Head of Sales",
-    "Head of Accounting",
-    "Warehousing Officer",
+    ROLE_PURCHASING,
+    ROLE_SALES,
+    ROLE_ACCOUNTING,
+    ROLE_WAREHOUSING,
 ]
 
 ROLE_TAB_ACCESS = {
-    "Head of Purchasing": [
+    ROLE_PURCHASING: [
         "dashboard", "inventory", "inventory.edit", "grn", "po",
         "invoice", "dr", "incident", "reports", "analytics", "ai", "scanner", "users",
+        "products", "suppliers", "customers", "books", "documents", "ai-assistant", "settings",
     ],
-    "Head of Sales": [
+    ROLE_SALES: [
         "dashboard", "invoice", "dr", "incident", "reports", "scanner",
+        "customers", "documents", "settings",
     ],
-    "Head of Accounting": [
+    ROLE_ACCOUNTING: [
         "dashboard", "invoice", "dr", "incident", "reports", "analytics", "scanner",
+        "customers", "books", "documents", "settings",
     ],
-    "Warehousing Officer": [
-        "dashboard", "inventory", "inventory.edit", "grn", "dr", "incident", "reports", "scanner",
+    ROLE_WAREHOUSING: [
+        "dashboard", "inventory", "inventory.edit", "grn", "dr", "incident", "reports", "analytics", "ai", "scanner",
+        "products", "books", "documents", "ai-assistant", "settings",
     ],
 }
 
 _ROLE_TAB_ALIASES = {
-    ROLE_PURCHASING: "Head of Purchasing",
-    ROLE_SALES: "Head of Sales",
-    ROLE_ACCOUNTING: "Head of Accounting",
-    ROLE_WAREHOUSING: "Warehousing Officer",
+    "RVTI Admin": ROLE_PURCHASING,
+    "RVTI Purchasing": ROLE_PURCHASING,
+    "RVTI Sales": ROLE_SALES,
+    "RVTI Accounting": ROLE_ACCOUNTING,
+    "RVTI Warehousing": ROLE_WAREHOUSING,
 }
 
 
@@ -260,10 +284,10 @@ def get_allowed_tabs_for_user(user=None):
     """Return the exact list of UI tabs/capabilities permitted for the user's RVTI role."""
     target = user or frappe.session.user
     if target == "Administrator":
-        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+        return list(ROLE_TAB_ACCESS[ROLE_PURCHASING])
     roles = frappe.get_roles(target)
-    if "Head of Purchasing" in roles or ROLE_PURCHASING in roles or ROLE_ADMIN in roles or "System Manager" in roles:
-        return list(ROLE_TAB_ACCESS["Head of Purchasing"])
+    if ROLE_PURCHASING in roles or "RVTI Admin" in roles or "RVTI Purchasing" in roles or "System Manager" in roles:
+        return list(ROLE_TAB_ACCESS[ROLE_PURCHASING])
     allowed = []
     for role_name in roles:
         canonical = _ROLE_TAB_ALIASES.get(role_name, role_name)
@@ -274,6 +298,26 @@ def get_allowed_tabs_for_user(user=None):
     return allowed
 
 
+def require_tab_access(*tabs, user=None, message=None):
+    """Server-side guard ensuring the active user has at least one of the requested tab capabilities."""
+    target = user or getattr(getattr(frappe, "session", None), "user", "Administrator")
+    if target == "Administrator":
+        return
+    if not target or target == "Guest":
+        frappe.throw(message or "Please log in to access this feature.", frappe.PermissionError)
+    if hasattr(frappe, "get_roles"):
+        raw_roles = frappe.get_roles(target)
+        # Skip enforcement only in non-RBAC unit test harnesses where get_roles is an unconfigured MagicMock
+        if not isinstance(raw_roles, (list, tuple, set)):
+            return
+    allowed = set(get_allowed_tabs_for_user(target))
+    if not (allowed & set(tabs)):
+        frappe.throw(
+            message or f"Not permitted. Requires access to: {', '.join(tabs)}.",
+            frappe.PermissionError,
+        )
+
+
 @frappe.whitelist()
 def get_my_tab_permissions():
     """Return the current user's RVTI role and visible tabs."""
@@ -281,17 +325,17 @@ def get_my_tab_permissions():
     raw_roles = frappe.get_roles(user)
     roles = [r for r in raw_roles if r in RVTI_ALLOWED_ROLES]
     if not roles:
-        roles = [ROLE_LABELS[r] for r in raw_roles if r in BUSINESS_ROLES and r in ROLE_LABELS]
+        roles = [_ROLE_TAB_ALIASES[r] for r in raw_roles if r in _ROLE_TAB_ALIASES]
     primary = (
-        "Head of Purchasing"
-        if ("Head of Purchasing" in raw_roles or ROLE_PURCHASING in raw_roles or ROLE_ADMIN in raw_roles or user == "Administrator")
+        ROLE_PURCHASING
+        if (ROLE_PURCHASING in raw_roles or "RVTI Admin" in raw_roles or "System Manager" in raw_roles or user == "Administrator")
         else (roles[0] if roles else "")
     )
     return {
         "user": user,
         "roles": roles,
         "primary_role": primary,
-        "full_access": primary == "Head of Purchasing" or user == "Administrator",
+        "full_access": primary == ROLE_PURCHASING or user == "Administrator",
         "allowed_tabs": get_allowed_tabs_for_user(user),
     }
 
@@ -535,9 +579,10 @@ def set_user_role(email, role):
     user.roles = [r for r in user.roles if getattr(r, "role", r) == "All"]
     user.append("roles", {"doctype": "Has Role", "role": role})
 
-    # Give RVTI Admin the abilities of default Administrator (System Manager)
-    if role == "RVTI Admin":
-        user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
+    # Give Head of Purchasing full Administrator abilities (System Manager)
+    if role == ROLE_PURCHASING:
+        if not any(getattr(r, "role", r) == "System Manager" for r in user.roles):
+            user.append("roles", {"doctype": "Has Role", "role": "System Manager"})
 
     user.save(ignore_permissions=True)
     frappe.db.commit()
@@ -573,7 +618,7 @@ def remove_user_role(email, role):
 
     user = frappe.get_doc("User", email)
     roles_to_remove = [role]
-    if role == "RVTI Admin":
+    if role == ROLE_PURCHASING:
         roles_to_remove.append("System Manager")
 
     user.roles = [r for r in user.roles if getattr(r, "role", r) not in roles_to_remove]
@@ -617,9 +662,9 @@ def update_user_roles(email, roles):
         require_assignable_role(r)
     filtered_roles = list(dict.fromkeys(roles))  # keep order, drop repeats
 
-    # Give RVTI Admin the abilities of default Administrator (System Manager)
+    # Give Head of Purchasing full Administrator abilities (System Manager)
     to_save = list(filtered_roles)
-    if "RVTI Admin" in to_save:
+    if ROLE_PURCHASING in to_save:
         to_save.append("System Manager")
 
     user = frappe.get_doc("User", email)

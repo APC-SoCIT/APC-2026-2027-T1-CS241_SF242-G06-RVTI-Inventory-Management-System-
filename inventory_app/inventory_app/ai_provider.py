@@ -65,8 +65,31 @@ class BaseLLMProvider(ABC):
     def _http_post_json(self, url, payload, headers):
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="ignore")[:300]
+            except Exception:
+                pass
+            raise RuntimeError(f"{self.provider_name} HTTP {exc.code}: {err_body or exc.reason}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"{self.provider_name} connection error: {exc.reason}") from exc
+
+
+def _provider_cfg(provider_name, field, default):
+    """Read provider-specific config first, then generic rvti_llm_* only if provider matches."""
+    specific = _cfg(f"rvti_{provider_name}_{field}")
+    if specific:
+        return specific
+    configured_prov = (_cfg("rvti_llm_provider", "") or "").strip().lower()
+    if not configured_prov or configured_prov == provider_name:
+        generic = _cfg(f"rvti_llm_{field}")
+        if generic:
+            return generic
+    return default
 
 
 class OpenAIProvider(BaseLLMProvider):
@@ -76,9 +99,9 @@ class OpenAIProvider(BaseLLMProvider):
 
     def __init__(self, model=None, api_key=None, base_url=None, timeout=30):
         super().__init__(
-            model=model or _cfg("rvti_llm_model", "gpt-4o-mini"),
-            api_key=api_key or _cfg("rvti_llm_api_key", os.environ.get("OPENAI_API_KEY", "")),
-            base_url=base_url or _cfg("rvti_llm_base_url", "https://api.openai.com/v1"),
+            model=model or _provider_cfg("openai", "model", "gpt-4o-mini"),
+            api_key=api_key or _provider_cfg("openai", "api_key", os.environ.get("OPENAI_API_KEY", "")),
+            base_url=base_url or _provider_cfg("openai", "base_url", "https://api.openai.com/v1"),
             timeout=timeout,
         )
 
@@ -111,9 +134,9 @@ class AnthropicProvider(BaseLLMProvider):
 
     def __init__(self, model=None, api_key=None, base_url=None, timeout=30):
         super().__init__(
-            model=model or _cfg("rvti_llm_model", "claude-3-5-sonnet-latest"),
-            api_key=api_key or _cfg("rvti_llm_api_key", os.environ.get("ANTHROPIC_API_KEY", "")),
-            base_url=base_url or _cfg("rvti_llm_base_url", "https://api.anthropic.com/v1"),
+            model=model or _provider_cfg("anthropic", "model", "claude-3-5-sonnet-latest"),
+            api_key=api_key or _provider_cfg("anthropic", "api_key", os.environ.get("ANTHROPIC_API_KEY", "")),
+            base_url=base_url or _provider_cfg("anthropic", "base_url", "https://api.anthropic.com/v1"),
             timeout=timeout,
         )
 
@@ -148,9 +171,9 @@ class GeminiProvider(BaseLLMProvider):
 
     def __init__(self, model=None, api_key=None, base_url=None, timeout=30):
         super().__init__(
-            model=model or _cfg("rvti_llm_model", "gemini-2.0-flash"),
-            api_key=api_key or _cfg("rvti_llm_api_key", os.environ.get("GEMINI_API_KEY", "")),
-            base_url=base_url or _cfg("rvti_llm_base_url", "https://generativelanguage.googleapis.com/v1beta"),
+            model=model or _provider_cfg("gemini", "model", "gemini-2.0-flash"),
+            api_key=api_key or _provider_cfg("gemini", "api_key", os.environ.get("GEMINI_API_KEY", "")),
+            base_url=base_url or _provider_cfg("gemini", "base_url", "https://generativelanguage.googleapis.com/v1beta"),
             timeout=timeout,
         )
 
@@ -177,9 +200,9 @@ class OllamaProvider(BaseLLMProvider):
 
     def __init__(self, model=None, api_key=None, base_url=None, timeout=45):
         super().__init__(
-            model=model or _cfg("rvti_llm_model", "llama3.1"),
+            model=model or _provider_cfg("ollama", "model", "llama3.1"),
             api_key=api_key,
-            base_url=base_url or _cfg("rvti_llm_base_url", "http://localhost:11434"),
+            base_url=base_url or _provider_cfg("ollama", "base_url", os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")),
             timeout=timeout,
         )
 
@@ -208,11 +231,37 @@ class RuleBasedFallbackProvider(BaseLLMProvider):
         super().__init__(model=model or "rvti-deterministic-v1", api_key=api_key, base_url=base_url, timeout=timeout)
 
     def generate(self, prompt, system_prompt=None, temperature=0.2, max_tokens=1024, **kwargs):
+        text_in = prompt or ""
+        if "Live Inventory Context:" in text_in:
+            try:
+                ctx_str = text_in.split("Live Inventory Context:", 1)[1].strip()
+                ctx = json.loads(ctx_str)
+                low_list = ", ".join(ctx.get("low_stock_items") or []) or "None"
+                slow_cnt = ctx.get("non_moving_count", 0) + ctx.get("slow_moving_count", 0)
+                summary = (
+                    f"Inventory Snapshot (Advisory): {ctx.get('total_items', 0)} active SKU(s), "
+                    f"PAS 2 carrying amount ₱{ctx.get('total_carrying_amount', 0):,.2f} "
+                    f"(write-downs: ₱{ctx.get('total_write_down', 0):,.2f}). "
+                    f"{ctx.get('reorder_count', 0)} item(s) at/below reorder level [{low_list}]. "
+                    f"{slow_cnt} slow/non-moving item(s) flagged. "
+                    f"(Configure RVTI_LLM_PROVIDER + API key for natural-language LLM responses.)"
+                )
+                return {"text": summary, "provider": self.provider_name, "model": self.model, "raw": {"context": ctx}}
+            except Exception:
+                pass
+        if "Summarize restock priorities" in text_in and "[" in text_in:
+            try:
+                items = json.loads(text_in[text_in.index("["):])
+                top = ", ".join(f"{r.get('item_code')} (+{r.get('recommended_qty')})" for r in items[:5]) or "None"
+                summary = f"Advisory restock plan covers {len(items)} item(s). Top priorities: {top}."
+                return {"text": summary, "provider": self.provider_name, "model": self.model, "raw": {"count": len(items)}}
+            except Exception:
+                pass
         summary = (
             "Advisory response generated using RVTI deterministic rules "
             "(configure RVTI_LLM_PROVIDER and RVTI_LLM_API_KEY to enable an external LLM)."
         )
-        return {"text": summary, "provider": self.provider_name, "model": self.model, "raw": {"prompt_len": len(prompt or "")}}
+        return {"text": summary, "provider": self.provider_name, "model": self.model, "raw": {"prompt_len": len(text_in)}}
 
 
 _PROVIDER_REGISTRY = {
@@ -281,6 +330,7 @@ class RVTIAIAgent:
             fc = forecasts_by_code.get(q["item_code"], {})
             forecast_need = float(fc.get("recommended_order_qty") or q["suggested_order_qty"])
             qty = round(max(float(q["suggested_order_qty"]), forecast_need), 2)
+            unit_cost = (q["estimated_cost"] / q["suggested_order_qty"]) if q.get("suggested_order_qty", 0) > 0 else 0.0
             recommendations.append({
                 "item_code": q["item_code"],
                 "item_name": q["item_name"],
@@ -290,16 +340,24 @@ class RVTIAIAgent:
                 "avg_daily_demand": fc.get("avg_daily_demand", 0.0),
                 "days_until_stockout": fc.get("days_until_stockout"),
                 "recommended_qty": qty,
-                "estimated_cost": round(qty * (q["estimated_cost"] / max(q["suggested_order_qty"], 1.0)), 2),
+                "estimated_cost": round(qty * unit_cost, 2),
                 "hitl_status": "Pending Human Approval",
                 "auto_approved": False,
             })
 
-        narrative = self.provider.generate(
-            f"Summarize restock priorities for {len(recommendations)} low-stock items over {horizon_days} days: "
-            + json.dumps(recommendations[:10]),
-            system_prompt=self.SYSTEM_PROMPT,
-        )
+        try:
+            narrative = self.provider.generate(
+                f"Summarize restock priorities for {len(recommendations)} low-stock items over {horizon_days} days: "
+                + json.dumps(recommendations[:10]),
+                system_prompt=self.SYSTEM_PROMPT,
+            )
+        except Exception as exc:
+            fallback = RuleBasedFallbackProvider()
+            narrative = fallback.generate(
+                f"Summarize restock priorities for {len(recommendations)} low-stock items over {horizon_days} days: "
+                + json.dumps(recommendations[:10])
+            )
+            narrative["text"] = f"{narrative['text']} (External LLM unavailable: {exc})"
 
         return {
             "status": "success",
@@ -317,21 +375,35 @@ class RVTIAIAgent:
     def answer_query(self, query):
         if not query or not str(query).strip():
             return {"status": "error", "message": "Query cannot be empty."}
-        from inventory_app.analytics_service import get_drill_down
+        from inventory_app.analytics_service import get_demand_forecast, get_drill_down, get_slow_non_moving_items
         from inventory_app.inventory_service import get_reorder_trigger_queue
 
         cat_summary = get_drill_down(dimension="category")
         cat_rows = cat_summary.get("rows", [])
         reorder = get_reorder_trigger_queue()
+        slow_res = get_slow_non_moving_items()
+        forecast_res = get_demand_forecast(horizon_days=30)
         context = {
             "total_items": sum(r.get("item_count", 0) for r in cat_rows),
             "total_carrying_amount": round(sum(r.get("carrying_amount", 0.0) for r in cat_rows), 2),
             "total_write_down": round(sum(r.get("write_down", 0.0) for r in cat_rows), 2),
             "reorder_count": reorder.get("reorder_count", 0),
             "low_stock_items": [r["item_code"] for r in reorder.get("queue", [])[:10]],
+            "non_moving_count": slow_res.get("non_moving_count", 0),
+            "slow_moving_count": slow_res.get("slow_moving_count", 0),
+            "top_stockout_risks": [
+                {"item_code": f["item_code"], "days_until_stockout": f["days_until_stockout"]}
+                for f in forecast_res.get("forecasts", [])[:5]
+                if f.get("days_until_stockout") is not None
+            ],
         }
         prompt = f"User question: {query}\nLive Inventory Context: {json.dumps(context)}"
-        res = self.provider.generate(prompt, system_prompt=self.SYSTEM_PROMPT)
+        try:
+            res = self.provider.generate(prompt, system_prompt=self.SYSTEM_PROMPT)
+        except Exception as exc:
+            fallback = RuleBasedFallbackProvider()
+            res = fallback.generate(prompt)
+            res["text"] = f"{res['text']} (External LLM unavailable: {exc})"
         return {
             "status": "success",
             "hitl_enforced": True,
@@ -342,9 +414,16 @@ class RVTIAIAgent:
         }
 
 
+def _require_ai_provider_role(read_only=True):
+    from inventory_app.ai import AI_READ_ROLES, HITL_REVIEW_ROLES, require_ai_role
+    allowed = AI_READ_ROLES if read_only else HITL_REVIEW_ROLES
+    require_ai_role(allowed_roles=allowed, frappe_mod=frappe)
+
+
 @frappe.whitelist()
 def list_llm_providers():
     """Return registered LLM providers and current default configuration."""
+    _require_ai_provider_role(read_only=True)
     return {
         "status": "success",
         "registered_providers": sorted(_PROVIDER_REGISTRY.keys()),
@@ -356,6 +435,7 @@ def list_llm_providers():
 @frappe.whitelist()
 def recommend_restock(horizon_days=30, provider=None, model=None):
     """Whitelisted endpoint for model-agnostic AI restock recommendations (HITL advisory only)."""
+    _require_ai_provider_role(read_only=False)
     llm = get_llm_provider(provider=provider, model=model)
     agent = RVTIAIAgent(provider=llm)
     return agent.build_restock_recommendations(horizon_days=int(horizon_days or 30))
@@ -364,6 +444,7 @@ def recommend_restock(horizon_days=30, provider=None, model=None):
 @frappe.whitelist()
 def ask_ai_agent(query, provider=None, model=None):
     """Whitelisted endpoint for model-agnostic AI inventory agent queries (HITL advisory only)."""
+    _require_ai_provider_role(read_only=True)
     llm = get_llm_provider(provider=provider, model=model)
     agent = RVTIAIAgent(provider=llm)
     return agent.answer_query(query)

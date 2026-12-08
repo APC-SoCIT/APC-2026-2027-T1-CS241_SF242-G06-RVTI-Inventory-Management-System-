@@ -43,12 +43,16 @@
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span>Books (PAS 2)</span>
       </a>
+      <a href="#reports" data-route="reports">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16l4-5 4 3 5-7"/></svg>
+        <span>Reports &amp; Analytics</span>
+      </a>
       <a href="#documents" data-route="documents">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
         <span>Documents</span>
       </a>
 
-      <div class="lbl">Intelligence</div>
+      <div class="lbl" id="sbIntelLabel">Intelligence</div>
       <a href="#ai-assistant" data-route="ai-assistant">
         <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
         <span>AI Recommender</span>
@@ -58,7 +62,7 @@
     <div class="foot" style="margin-top:auto;display:flex;flex-direction:column;gap:10px;">
       <div class="lbl" style="padding:0;margin:0;">Account</div>
       <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;">
-        <a href="/rvti-roles" style="display:inline-flex;align-items:center;gap:8px;">
+        <a href="/rvti-roles" data-nav-perm="users" style="display:inline-flex;align-items:center;gap:8px;">
           <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>User Roles</span>
         </a>
@@ -128,6 +132,7 @@
     userRoles: {{ user_roles | tojson }},
     primaryRole: {{ primary_role | tojson }},
     isAdmin: {{ is_admin | tojson }},
+    allowedTabs: {{ allowed_tabs | tojson }},
     csrfToken: {{ csrf_token | tojson }}
   };
 </script>

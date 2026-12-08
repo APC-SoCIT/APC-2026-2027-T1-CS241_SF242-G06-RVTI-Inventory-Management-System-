@@ -20,19 +20,73 @@ def _fget(obj, key, default=None):
     return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
 
 
+def _require_analytics_access(*tabs):
+    from inventory_app.auth import require_tab_access
+    require_tab_access(*tabs, message="You do not have permission to access RVTI analytics.")
+
+
 def _load_all_items():
+    # Only request fields that exist on RVTI Item DocType schema (never select missing 'supplier' column)
     return frappe.get_all(
         "RVTI Item",
         fields=[
             "item_code", "item_name", "category", "unit", "current_stock",
             "reorder_level", "standard_cost", "moving_avg_cost", "unit_price",
-            "estimated_selling_cost", "supplier", "status",
+            "estimated_selling_cost", "warehouse", "status",
         ],
         order_by="item_code ASC",
     )
 
 
-def _compute_item_lcnrv(it):
+def _load_item_supplier_map():
+    """Derive item_code -> supplier mapping from Purchase Orders and Stock Entry Receipts."""
+    sup_map = {}
+    try:
+        pos = frappe.get_all(
+            "RVTI Purchase Order",
+            filters={"status": ["in", ["Issued", "Completed", "Pending Approval"]]},
+            fields=["name", "supplier"],
+            order_by="creation DESC",
+        ) or []
+        for po in pos:
+            if not isinstance(po, dict) or not po.get("supplier") or not po.get("name"):
+                continue
+            po_items = frappe.get_all(
+                "RVTI Purchase Order Item",
+                filters={"parent": po["name"]},
+                fields=["item"],
+            ) or []
+            for pi in po_items:
+                code = _fget(pi, "item", "")
+                if code and code not in sup_map:
+                    sup_map[code] = po["supplier"]
+    except Exception:
+        pass
+    try:
+        entries = frappe.get_all(
+            "RVTI Stock Entry",
+            filters={"entry_type": ["in", ["Receipt", "Material Receipt"]]},
+            fields=["name", "supplier", "entry_type"],
+            order_by="creation DESC",
+        ) or []
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("supplier") or not entry.get("entry_type"):
+                continue
+            se_items = frappe.get_all(
+                "RVTI Stock Entry Item",
+                filters={"parent": entry["name"]},
+                fields=["item"],
+            ) or []
+            for si in se_items:
+                code = _fget(si, "item", "")
+                if code and code not in sup_map:
+                    sup_map[code] = entry["supplier"]
+    except Exception:
+        pass
+    return sup_map
+
+
+def _compute_item_lcnrv(it, supplier_map=None):
     qty = float(_fget(it, "current_stock", 0.0) or 0.0)
     cost = float(_fget(it, "moving_avg_cost") or _fget(it, "standard_cost") or 0.0)
     price = float(_fget(it, "unit_price") or 0.0)
@@ -42,12 +96,15 @@ def _compute_item_lcnrv(it):
     impaired = price > 0 and cost > nrv
     carrying_amount = round(qty * carrying_unit, 2)
     write_down = round(qty * (cost - nrv), 2) if impaired else 0.0
+    code = _fget(it, "item_code", "")
+    sup = _fget(it, "supplier", "") or (supplier_map or {}).get(code, "") or ""
     return {
-        "item_code": _fget(it, "item_code", ""),
+        "item_code": code,
         "item_name": _fget(it, "item_name", ""),
         "category": _fget(it, "category", "Other") or "Other",
         "unit": _fget(it, "unit", "pcs"),
-        "supplier": _fget(it, "supplier", "") or "",
+        "supplier": sup,
+        "warehouse": _fget(it, "warehouse", "") or "",
         "current_stock": qty,
         "reorder_level": float(_fget(it, "reorder_level", 0.0) or 0.0),
         "unit_cost": round(cost, 4),
@@ -62,18 +119,21 @@ def _compute_item_lcnrv(it):
 
 
 def _parse_books_logs(limit=500):
-    """Parse structured fields from [RVTI Books] Error Log entries."""
+    """Parse structured fields from [RVTI Books] Error Log entries plus live Stock Entries / Invoices."""
     logs = frappe.get_all(
         "Error Log",
         filters={"title": ["like", "[RVTI Books]%"]},
         fields=["name", "title", "message", "creation"],
         order_by="creation DESC",
         limit=limit,
-    )
+    ) or []
     entries = []
+    seen_refs = set()
     for log in logs:
         msg = _fget(log, "message", "") or ""
         title = _fget(log, "title", "") or ""
+        if not msg and not title:
+            continue
         def _grab(label):
             m = re.search(rf"{label}:\s*([^\n|]+)", msg)
             return m.group(1).strip() if m else ""
@@ -85,13 +145,16 @@ def _parse_books_logs(limit=500):
         m_code = re.search(r"\(([^)]+)\)\s*$", item_raw)
         item_code = m_code.group(1).strip() if m_code else ""
         date_str = _grab("Date") or str(_fget(log, "creation", ""))[:19]
+        ref = _grab("Reference")
+        if ref and item_code:
+            seen_refs.add((ref, item_code))
         entries.append({
             "id": _fget(log, "name", ""),
             "title": title.replace("[RVTI Books] ", ""),
             "date": date_str[:10],
             "timestamp": date_str,
             "entry_type": _grab("Type"),
-            "reference": _grab("Reference"),
+            "reference": ref,
             "item": item_raw,
             "item_code": item_code,
             "entity": _grab("Entity"),
@@ -101,6 +164,57 @@ def _parse_books_logs(limit=500):
             "unit_cost": _grab_num("Unit Cost"),
             "total_value": _grab_num("Total Value"),
         })
+
+    # Include live RVTI Stock Entries (Material Issue / Receipt / Dispatch) if not already logged in Error Log
+    try:
+        stock_entries = frappe.get_all(
+            "RVTI Stock Entry",
+            filters={"status": "Submitted"},
+            fields=["name", "entry_type", "posting_date", "supplier", "customer", "reference_doc"],
+            order_by="posting_date DESC",
+            limit=limit,
+        ) or []
+        for se in stock_entries:
+            if not isinstance(se, dict) or "entry_type" not in se:
+                continue
+            etype = se.get("entry_type", "")
+            is_in = etype in ("Receipt", "Material Receipt")
+            is_out = etype in ("Issue", "Material Issue", "Dispatch")
+            if not (is_in or is_out):
+                continue
+            se_items = frappe.get_all(
+                "RVTI Stock Entry Item",
+                filters={"parent": se["name"]},
+                fields=["item", "item_name", "qty", "rate", "amount"],
+            ) or []
+            for row in se_items:
+                code = _fget(row, "item", "")
+                ref = se.get("reference_doc") or se["name"]
+                if not code or (ref, code) in seen_refs:
+                    continue
+                qty = float(_fget(row, "qty", 0.0) or 0.0)
+                rate = float(_fget(row, "rate", 0.0) or 0.0)
+                val = float(_fget(row, "amount", 0.0) or (qty * rate))
+                dt = str(se.get("posting_date") or "")[:10]
+                entries.append({
+                    "id": se["name"],
+                    "title": f"{etype} | {ref}",
+                    "date": dt,
+                    "timestamp": dt,
+                    "entry_type": etype,
+                    "reference": ref,
+                    "item": f"{_fget(row, 'item_name', code)} ({code})",
+                    "item_code": code,
+                    "entity": se.get("supplier") or se.get("customer") or "",
+                    "qty_in": qty if is_in else 0.0,
+                    "qty_out": qty if is_out else 0.0,
+                    "balance": 0.0,
+                    "unit_cost": rate,
+                    "total_value": round(val, 2),
+                })
+    except Exception:
+        pass
+
     return entries
 
 
@@ -113,14 +227,16 @@ def get_drill_down(dimension="category", key=None, date_from=None, date_to=None)
     """
     Multi-level drill-down across Category, Item, Supplier, and Customer dimensions.
     """
+    _require_analytics_access("analytics", "ai")
     dim = str(dimension or "category").strip().lower()
-    items = [_compute_item_lcnrv(it) for it in _load_all_items()]
+    sup_map = _load_item_supplier_map()
+    items = [_compute_item_lcnrv(it, supplier_map=sup_map) for it in _load_all_items()]
     ledger = _parse_books_logs(limit=500)
 
     if date_from:
-        ledger = [e for e in ledger if not e["date"] or e["date"] >= str(date_from)]
+        ledger = [e for e in ledger if e["date"] and e["date"] >= str(date_from)]
     if date_to:
-        ledger = [e for e in ledger if not e["date"] or e["date"] <= str(date_to)]
+        ledger = [e for e in ledger if e["date"] and e["date"] <= str(date_to)]
 
     if dim == "category":
         if not key:
@@ -250,6 +366,30 @@ def _forecast_series(series, method="auto"):
     return sum(series) / n, "moving_average"
 
 
+SUPPORTED_FORECAST_METHODS = ("auto", "moving_average", "weighted_moving_average", "exponential_smoothing", "linear_trend")
+
+
+def _build_daily_series(day_map, today_dt=None, lookback_days=90):
+    """Build a continuous daily demand series (filling 0.0 on zero-sale days) from first sale to today."""
+    if not day_map:
+        return []
+    end_dt = (today_dt or datetime.now()).date()
+    parsed_dates = []
+    for ds in day_map:
+        try:
+            parsed_dates.append(datetime.strptime(ds[:10], "%Y-%m-%d").date())
+        except Exception:
+            continue
+    if not parsed_dates:
+        return [day_map[k] for k in sorted(day_map.keys())]
+    start_dt = max(min(parsed_dates), end_dt - timedelta(days=lookback_days - 1))
+    if start_dt > end_dt:
+        start_dt = min(parsed_dates)
+        end_dt = max(parsed_dates)
+    total_days = max(1, (end_dt - start_dt).days + 1)
+    return [float(day_map.get((start_dt + timedelta(days=offset)).strftime("%Y-%m-%d"), 0.0)) for offset in range(total_days)]
+
+
 @frappe.whitelist()
 def get_demand_forecast(item_code=None, horizon_days=30, method="auto", lookback_days=90):
     """
@@ -257,6 +397,13 @@ def get_demand_forecast(item_code=None, horizon_days=30, method="auto", lookback
     (or reorder-based baseline when no historical sales exist yet).
     Strictly advisory (HITL).
     """
+    _require_analytics_access("analytics", "ai")
+    chosen_method = str(method or "auto").strip().lower()
+    if chosen_method not in SUPPORTED_FORECAST_METHODS:
+        return {
+            "status": "error",
+            "message": f"Unsupported forecast method '{method}'. Use one of: {', '.join(SUPPORTED_FORECAST_METHODS)}.",
+        }
     horizon = max(1, int(horizon_days or 30))
     lookback = max(7, int(lookback_days or 90))
     items = _load_all_items()
@@ -266,13 +413,14 @@ def get_demand_forecast(item_code=None, horizon_days=30, method="auto", lookback
             return {"status": "error", "message": f"Item '{item_code}' not found."}
 
     cutoff = (datetime.now() - timedelta(days=lookback)).strftime("%Y-%m-%d")
-    ledger = [e for e in _parse_books_logs(limit=1000) if e["qty_out"] > 0 and (not e["date"] or e["date"] >= cutoff)]
+    ledger = [e for e in _parse_books_logs(limit=1000) if e["qty_out"] > 0 and e["date"] and e["date"] >= cutoff]
 
     by_item_day = defaultdict(lambda: defaultdict(float))
     for e in ledger:
         if e["item_code"] and e["date"]:
             by_item_day[e["item_code"]][e["date"]] += e["qty_out"]
 
+    now_dt = datetime.now()
     forecasts = []
     for it in items:
         code = _fget(it, "item_code", "")
@@ -281,14 +429,13 @@ def get_demand_forecast(item_code=None, horizon_days=30, method="auto", lookback
         day_map = by_item_day.get(code, {})
 
         if day_map:
-            sorted_days = sorted(day_map.keys())
-            series = [day_map[d] for d in sorted_days]
-            avg_daily, method_used = _forecast_series(series, method=method)
+            series = _build_daily_series(day_map, today_dt=now_dt, lookback_days=lookback)
+            avg_daily, method_used = _forecast_series(series, method=chosen_method)
             baseline_estimated = False
-            confidence = "High" if len(series) >= 7 else "Medium"
+            confidence = "High" if len(day_map) >= 7 else "Medium"
         else:
             # Conservative baseline when no sales logs exist yet: reorder_level / 30 days
-            avg_daily = round(max(0.1, reorder / 30.0), 4) if reorder > 0 else 0.0
+            avg_daily = round(reorder / 30.0, 4) if reorder > 0 else 0.0
             method_used = "reorder_baseline"
             baseline_estimated = True
             confidence = "Low (No Sales History)"
@@ -345,11 +492,13 @@ def get_slow_non_moving_items(days_threshold=60, slow_daily_threshold=0.2, categ
     outbound movement ('Slow-Moving') over the past `days_threshold` days.
     Returns PAS 2 carrying amounts tied up in stagnant stock (strictly advisory).
     """
+    _require_analytics_access("analytics", "ai")
     window_days = max(1, int(days_threshold or 60))
     slow_rate = max(0.0, float(slow_daily_threshold or 0.2))
     cutoff = (datetime.now() - timedelta(days=window_days)).strftime("%Y-%m-%d")
 
-    items = [_compute_item_lcnrv(it) for it in _load_all_items()]
+    sup_map = _load_item_supplier_map()
+    items = [_compute_item_lcnrv(it, supplier_map=sup_map) for it in _load_all_items()]
     if category:
         items = [it for it in items if it["category"].lower() == str(category).strip().lower()]
 

@@ -9,7 +9,7 @@ def get_context(context):
 
     user = frappe.session.user
     roles = frappe.get_roles(user)
-    is_admin = (user == "Administrator" or "System Manager" in roles or "RVTI Admin" in roles)
+    is_admin = (user == "Administrator" or "System Manager" in roles or "Head of Purchasing" in roles)
 
     context.is_admin = 1 if is_admin else 0
     context.current_user = user

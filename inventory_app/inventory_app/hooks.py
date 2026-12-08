@@ -5,19 +5,17 @@ app_description = "RVTI Inventory and Supply Management System"
 app_email = "cedencom@rvti.com"
 app_license = "mit"
 
-# ── Custom Roles (5 roles: Admin + 4 SRS Department Roles) ───────
+# ── Custom Roles (4 official SRS roles; Head of Purchasing = full access) ─
 # The roles themselves are created by inventory_app.auth.setup_rbac (see below).
-# Job roles: Head of Purchasing, Warehousing Officer, Head of Sales, Head of Accounting.
-# New self-registrations start unassigned (no data access) until an admin assigns a role.
+# New self-registrations start unassigned (no data access) until Head of Purchasing assigns a role.
 roles = [
-    {"role_name": "RVTI Admin", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Purchasing", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Warehousing", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Sales", "desk_access": 1, "is_custom": 1},
-    {"role_name": "RVTI Accounting", "desk_access": 1, "is_custom": 1},
+    {"role_name": "Head of Purchasing", "desk_access": 1, "is_custom": 1},
+    {"role_name": "Warehousing Officer", "desk_access": 1, "is_custom": 1},
+    {"role_name": "Head of Sales", "desk_access": 1, "is_custom": 1},
+    {"role_name": "Head of Accounting", "desk_access": 1, "is_custom": 1},
 ]
 
-# Create the 5 roles, apply session rules, and seed initial data on install; sync RBAC on migrate
+# Create the 4 roles, hide unused Frappe roles, apply session rules, and seed data on install; sync RBAC on migrate
 after_install = [
     "inventory_app.auth.setup_rbac",
     "inventory_app.seed.run_full_seed",
@@ -42,7 +40,7 @@ home_page = "rvti_portal"
 # ── Include Desk JS for Quick Navigation Navbar Button ──────────
 app_include_js = "/assets/inventory_app/js/desk.js"
 
-# ── Role list in Desk shows only the 5 RVTI roles by default ─────
+# ── Role list in Desk shows only the 4 RVTI roles by default ─────
 doctype_list_js = {"Role": "public/js/role_list.js"}
 
 

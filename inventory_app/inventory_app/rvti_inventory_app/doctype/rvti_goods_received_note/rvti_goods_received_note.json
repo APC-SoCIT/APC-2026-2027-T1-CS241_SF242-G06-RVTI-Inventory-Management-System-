@@ -137,7 +137,7 @@
  ],
  "permissions": [
   {
-   "role": "RVTI Admin",
+   "role": "Head of Purchasing",
    "read": 1,
    "export": 1,
    "print": 1,
@@ -149,16 +149,7 @@
    "share": 1
   },
   {
-   "role": "RVTI Purchasing",
-   "read": 1,
-   "export": 1,
-   "print": 1,
-   "report": 1,
-   "write": 1,
-   "create": 1
-  },
-  {
-   "role": "RVTI Accounting",
+   "role": "Head of Accounting",
    "read": 1,
    "export": 1,
    "print": 1,
@@ -168,7 +159,7 @@
  "module": "RVTI Inventory App",
  "doctype": "DocType",
  "creation": "2026-11-23 00:00:00.000000",
- "modified": "2026-12-04 14:35:57.748358",
+ "modified": "2026-12-08 16:42:01.029460",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "engine": "InnoDB",

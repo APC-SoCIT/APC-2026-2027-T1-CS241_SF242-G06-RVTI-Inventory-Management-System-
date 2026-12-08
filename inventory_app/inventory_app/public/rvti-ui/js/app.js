@@ -6,9 +6,10 @@
     currentUser: "Administrator",
     userFullname: "Administrator",
     userInitials: "AD",
-    userRoles: ["RVTI Admin"],
-    primaryRole: "ADMIN",
+    userRoles: ["Head of Purchasing"],
+    primaryRole: "Head of Purchasing",
     isAdmin: 1,
+    allowedTabs: ["dashboard", "products", "suppliers", "customers", "books", "reports", "documents", "ai-assistant", "users", "settings"],
     csrfToken: "",
   };
 
@@ -17,15 +18,51 @@
   function hasRole(...roles) {
     if (BOOT.isAdmin || BOOT.currentUser === "Administrator") return true;
     const have = new Set(BOOT.userRoles || []);
-    if (have.has("RVTI Admin") || have.has("System Manager")) return true;
+    if (have.has("Head of Purchasing") || have.has("System Manager") || have.has("RVTI Admin")) return true;
     return roles.some((r) => have.has(r));
   }
 
-  const canCreateItem = () => hasRole("RVTI Warehousing");
-  const canEditItem = () => hasRole("RVTI Warehousing", "RVTI Purchasing");
-  const canPurchasing = () => hasRole("RVTI Purchasing");
-  const canSales = () => hasRole("RVTI Sales", "RVTI Accounting");
-  const canHitlAI = () => hasRole("RVTI Purchasing", "RVTI Warehousing");
+  const canCreateItem = () => hasRole("Warehousing Officer", "Head of Purchasing");
+  const canEditItem = () => hasRole("Warehousing Officer", "Head of Purchasing");
+  const canPurchasing = () => hasRole("Head of Purchasing");
+  const canSales = () => hasRole("Head of Sales", "Head of Accounting", "Head of Purchasing");
+  const canHitlAI = () => hasRole("Head of Purchasing", "Warehousing Officer");
+
+  const ROUTE_FALLBACK_ROLES = {
+    dashboard: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
+    products: ["Head of Purchasing", "Warehousing Officer"],
+    suppliers: ["Head of Purchasing"],
+    customers: ["Head of Purchasing", "Head of Sales", "Head of Accounting"],
+    books: ["Head of Purchasing", "Head of Accounting", "Warehousing Officer"],
+    reports: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
+    documents: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
+    "ai-assistant": ["Head of Purchasing", "Warehousing Officer"],
+    settings: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
+  };
+
+  function hasAssignedRole() {
+    if (BOOT.isAdmin || BOOT.currentUser === "Administrator") return true;
+    return (BOOT.userRoles || []).length > 0;
+  }
+
+  function canTab(tab) {
+    if (BOOT.isAdmin || BOOT.currentUser === "Administrator" || hasRole("Head of Purchasing")) return true;
+    if (!hasAssignedRole()) return false;
+    if (Array.isArray(BOOT.allowedTabs)) return BOOT.allowedTabs.includes(tab);
+    return hasRole(...(ROUTE_FALLBACK_ROLES[tab] || []));
+  }
+
+  function applySidebarVisibility() {
+    $$(".sb nav a[data-route]").forEach((a) => {
+      a.style.display = canTab(a.dataset.route) ? "" : "none";
+    });
+    const usersLink = $('[data-nav-perm="users"]');
+    if (usersLink) usersLink.style.display = canTab("users") ? "inline-flex" : "none";
+    const intelLbl = $("#sbIntelLabel");
+    if (intelLbl) intelLbl.style.display = canTab("ai-assistant") ? "" : "none";
+    const bell = $('a.ib[data-route="ai-assistant"]');
+    if (bell) bell.style.display = canTab("ai-assistant") ? "" : "none";
+  }
 
   /* ── Helpers ───────────────────────────────────────────────────── */
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -2836,8 +2873,9 @@
             <p>Unified register across Purchase Orders, 18-Column GRNs, 12% VAT Sales Invoices, Delivery Receipts, Stock Entries, and AI Plans.</p>
           </div>
           <div class="row">
+            ${canTab("scanner") ? `<button type="button" class="btn" id="btnDocScanDraft">📷 Scan &amp; Auto-Fill Draft</button>` : ""}
             <button type="button" class="btn" id="btnDocSumGrn" ${grns.length ? "" : "disabled"}>📄 Summary GRN Sheet</button>
-            <button type="button" class="btn pri" id="btnDocNewDr">📦 Create Delivery Receipt</button>
+            ${canSales() ? `<button type="button" class="btn pri" id="btnDocNewDr">📦 Create Delivery Receipt</button>` : ""}
           </div>
         </div>
         <div class="card">
@@ -2887,6 +2925,7 @@
         })
       );
       $("#btnDocSumGrn", main)?.addEventListener("click", () => openSummaryGrnModal(grns, items, suppliers));
+      $("#btnDocScanDraft", main)?.addEventListener("click", () => openDocumentScanModal());
       $("#btnDocNewDr", main)?.addEventListener("click", () =>
         openDrCreateModal({
           customersList: customers,
@@ -2966,6 +3005,33 @@
             <span class="pill p-info">HITL Guarded</span>
             ${alertTotal > 0 ? `<span class="pill p-warn">${alertTotal} Low-Stock Alert(s)</span>` : `<span class="pill p-good">Stock Healthy</span>`}
           </div>
+        </div>
+
+        <!-- Model-Agnostic AI Agent Query Box -->
+        <div class="card">
+          <h2>💬 Ask RVTI AI Agent (Model-Agnostic LLM)</h2>
+          <p style="margin:-4px 0 12px;color:var(--muted);font-size:13px">Ask natural-language questions over live inventory, PAS 2 carrying values, slow-moving stock, and demand forecasts. Switch provider/model freely without changing workflows.</p>
+          <form id="aiAgentQueryForm" class="form">
+            <div class="field">
+              <label>LLM Provider</label>
+              <select name="provider" id="aiAgentProvider">
+                <option value="">Auto (Configured / Fallback)</option>
+                <option value="fallback">RVTI Deterministic Fallback</option>
+                <option value="openai">OpenAI / Compatible</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="ollama">Local Ollama</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Question</label>
+              <input name="query" id="aiAgentQueryInput" placeholder="e.g., Which items are at risk of stockout or low stock?" required />
+            </div>
+            <div class="field full" style="align-items:flex-start">
+              <button type="submit" class="btn" id="btnAskAgent">Ask AI Agent</button>
+            </div>
+          </form>
+          <div id="aiAgentAnswerBox" style="margin-top:10px"></div>
         </div>
 
         <!-- Prompt / Create Project Recommendation -->
@@ -3081,6 +3147,27 @@
           toast(err.message, "bad");
           btn.disabled = false;
           btn.textContent = "🛒 Generate AI Restock Plan";
+        }
+      });
+
+      $("#aiAgentQueryForm", main)?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const box = $("#aiAgentAnswerBox", main);
+        const btn = $("#btnAskAgent", main);
+        const query = ($("#aiAgentQueryInput", main)?.value || "").trim();
+        const provider = $("#aiAgentProvider", main)?.value || null;
+        if (!query) return;
+        btn.disabled = true;
+        btn.textContent = "Thinking...";
+        try {
+          const res = await callMethod("inventory_app.ai_provider.ask_ai_agent", { query, provider });
+          if (res.status === "error") throw new Error(res.message);
+          box.innerHTML = `<div class="banner info"><div><strong>AI Agent (${esc(res.provider)} / ${esc(res.model)}) — Advisory Only</strong><p style="margin:6px 0 0">${esc(res.answer)}</p></div></div>`;
+        } catch (err) {
+          box.innerHTML = `<div class="banner bad"><div>${esc(err.message || "AI Agent call failed.")}</div></div>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Ask AI Agent";
         }
       });
 
@@ -3331,8 +3418,8 @@
             <div><dt>Session Timeout</dt><dd>15 minutes idle expiry</dd></div>
           </dl>
           <div class="row" style="margin-top:18px">
-            <a href="/rvti-roles" class="btn pri">Manage Users &amp; Roles</a>
-            <a href="/app/rvti-inventory" class="btn">Open Frappe Desk (Admin)</a>
+            ${canTab("users") ? `<a href="/rvti-roles" class="btn pri">Manage Users &amp; Roles</a>` : ""}
+            ${canTab("users") ? `<a href="/app/rvti-inventory" class="btn">Open Frappe Desk</a>` : ""}
           </div>
         </div>
 
@@ -3354,12 +3441,574 @@
     });
   };
 
+  /* ── Document Scanner Modal (Editable Unapproved Draft) ────────── */
+  function openDocumentScanModal() {
+    openModal(
+      "Scan Uploaded Document → Editable Draft",
+      `<form id="rvtiScanForm" class="form">
+        <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Upload a PDF, image, or text document (or paste extracted text). Extracted fields open as an <b>unapproved, editable draft</b> for human review.</p>
+        <div class="field">
+          <label>Document Type</label>
+          <select id="scanDocType">
+            <option value="purchase_order">Purchase Order</option>
+            <option value="grn">Goods Received Note (GRN)</option>
+            <option value="sales_invoice">Sales Invoice</option>
+            <option value="delivery_receipt">Delivery Receipt</option>
+            <option value="incident_report">Incident Report</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Upload File (.pdf, .png, .jpg, .txt, .csv)</label>
+          <input type="file" id="scanFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv" />
+        </div>
+        <div class="field full">
+          <label>Or Paste Document Text</label>
+          <textarea id="scanTextInput" rows="5" placeholder="Paste form text if scanning an unsearchable image/PDF..."></textarea>
+        </div>
+        <div class="modal-foot full">
+          <button type="button" class="btn" id="scanCancelBtn">Cancel</button>
+          <button type="submit" class="btn pri" id="scanSubmitBtn">Scan &amp; Auto-Fill Draft</button>
+        </div>
+      </form>
+      <div id="scanDraftEditor" style="margin-top:14px"></div>`,
+      (body) => {
+        $("#scanCancelBtn", body)?.addEventListener("click", closeModal);
+        $("#rvtiScanForm", body)?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = $("#scanSubmitBtn", body);
+          const editor = $("#scanDraftEditor", body);
+          const fileEl = $("#scanFileInput", body);
+          const rawText = ($("#scanTextInput", body)?.value || "").trim();
+          const docType = $("#scanDocType", body)?.value || "purchase_order";
+          const file = fileEl?.files && fileEl.files[0];
+          let contentBase64 = "";
+          let fileName = file ? file.name : "";
+          if (file && !rawText) {
+            contentBase64 = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ""));
+              reader.onerror = () => reject(new Error("Could not read file."));
+              reader.readAsDataURL(file);
+            });
+          }
+          if (!rawText && !contentBase64) {
+            toast("Select a file or paste text first.", "warn");
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Scanning...";
+          try {
+            const draft = await callMethod("inventory_app.document_scanner.scan_document_to_draft", {
+              doc_type: docType,
+              raw_text: rawText,
+              content_base64: contentBase64,
+              file_name: fileName,
+            });
+            if (draft.status === "error") throw new Error(draft.message);
+            const fields = draft.fields || {};
+            const scalarInputs = Object.entries(fields)
+              .filter(([k]) => k !== "lines")
+              .map(
+                ([k, v]) => `<div class="field"><label>${esc(k)}</label><input class="scan-edit-field" data-key="${esc(k)}" value="${esc(v == null ? "" : v)}" /></div>`
+              )
+              .join("");
+            const linesPreview = Array.isArray(fields.lines) && fields.lines.length
+              ? `<div class="field full"><label>Extracted Line Items (JSON, Editable)</label><textarea id="scanEditLines" rows="4">${esc(JSON.stringify(fields.lines, null, 2))}</textarea></div>`
+              : "";
+            editor.innerHTML = `
+              <div class="banner info"><div><strong>Draft Ready (Unapproved — Editable)</strong> &middot; Method: ${esc(draft.extraction_method)} &middot; Status: <b>${esc(draft.status)}</b></div></div>
+              <div class="form" style="margin-top:10px">
+                ${scalarInputs}
+                ${linesPreview}
+              </div>
+              <div class="modal-foot">
+                <button type="button" class="btn pri" id="scanSaveDraftNotice">Confirm Edits (Keep Draft)</button>
+              </div>`;
+            $("#scanSaveDraftNotice", editor)?.addEventListener("click", () => {
+              toast("Edited draft validated (remains unapproved until submitted in workflow).", "good");
+              closeModal();
+            });
+          } catch (err) {
+            editor.innerHTML = `<div class="banner bad"><div>${esc(err.message || "Scan failed.")}</div></div>`;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Scan & Auto-Fill Draft";
+          }
+        });
+      },
+      { wide: true }
+    );
+  }
+
+  /* ── 6B. REPORTS & ANALYTICS (UC-06: 3.2.6.1 - 3.2.6.3) ────────── */
+  views.reports = async function (main) {
+    const canSee = (roles) => hasRole(...roles);
+    const REPORT_DEFS = {
+      stock: {
+        label: "Stock Levels Report",
+        roles: ["Head of Purchasing", "Warehousing Officer", "Head of Sales", "Head of Accounting"],
+        filters: ["category", "search"],
+        cols: [
+          { key: "item_code", label: "Code", req: true },
+          { key: "item_name", label: "Item Name", req: true },
+          { key: "category", label: "Category", req: true },
+          { key: "unit", label: "Unit", req: true },
+          { key: "current_stock", label: "On Hand", num: true, req: true },
+          { key: "reorder_level", label: "Reorder Level", num: true, req: true },
+          { key: "unit_price", label: "Unit Price", num: true, fmt: "money", req: true },
+          { key: "total_inventory_value", label: "Stock Value", num: true, fmt: "money" },
+          { key: "status", label: "Status", req: true },
+        ],
+      },
+      val: {
+        label: "PAS 2 Inventory Valuation (LCNRV)",
+        roles: ["Head of Purchasing", "Head of Accounting", "Warehousing Officer"],
+        filters: ["category", "search"],
+        cols: [
+          { key: "item_code", label: "Code", req: true },
+          { key: "item_name", label: "Item Name", req: true },
+          { key: "category", label: "Category", req: true },
+          { key: "current_stock", label: "On Hand", num: true, req: true },
+          { key: "unit_cost", label: "Moving Avg Cost", num: true, fmt: "money", req: true },
+          { key: "selling_price", label: "Selling Price", num: true, fmt: "money", req: true },
+          { key: "unit_nrv", label: "NRV", num: true, fmt: "money", req: true },
+          { key: "basis", label: "Valuation Basis", req: true },
+          { key: "carrying_amount", label: "Carrying Amount", num: true, fmt: "money", req: true },
+          { key: "write_down_loss", label: "Write-Down", num: true, fmt: "money" },
+        ],
+      },
+      low: {
+        label: "Low Stock & Reorder Shortfalls",
+        roles: ["Head of Purchasing", "Warehousing Officer"],
+        filters: ["category", "search"],
+        cols: [
+          { key: "item_code", label: "Code", req: true },
+          { key: "item_name", label: "Item Name", req: true },
+          { key: "category", label: "Category", req: true },
+          { key: "current_stock", label: "On Hand", num: true, req: true },
+          { key: "reorder_level", label: "Reorder Level", num: true, req: true },
+          { key: "shortage", label: "Short By", num: true, req: true },
+          { key: "status", label: "Status", req: true },
+        ],
+      },
+      slow: {
+        label: "Non-Moving & Slow-Moving Inventory",
+        roles: ["Head of Purchasing", "Head of Accounting", "Warehousing Officer"],
+        filters: ["category", "search"],
+        cols: [
+          { key: "item_code", label: "Code", req: true },
+          { key: "item_name", label: "Item Name", req: true },
+          { key: "category", label: "Category", req: true },
+          { key: "current_stock", label: "On Hand", num: true, req: true },
+          { key: "units_sold_window", label: "Sold (60d)", num: true, req: true },
+          { key: "last_sale_date", label: "Last Sale", req: true },
+          { key: "movement_status", label: "Movement Status", req: true },
+          { key: "carrying_amount", label: "Carrying Amount", num: true, fmt: "money", req: true },
+        ],
+      },
+      forecast: {
+        label: "AI Demand Forecast & Stockout Risk",
+        roles: ["Head of Purchasing", "Head of Accounting", "Warehousing Officer"],
+        filters: ["category", "forecast", "search"],
+        cols: [
+          { key: "item_code", label: "Code", req: true },
+          { key: "item_name", label: "Item Name", req: true },
+          { key: "current_stock", label: "On Hand", num: true, req: true },
+          { key: "avg_daily_demand", label: "Avg Daily Demand", num: true, req: true },
+          { key: "forecasted_demand", label: "Forecasted Demand", num: true, req: true },
+          { key: "days_until_stockout", label: "Days to Stockout", num: true },
+          { key: "recommended_order_qty", label: "Suggested Order", num: true, req: true },
+          { key: "method_used", label: "Method", req: true },
+          { key: "confidence", label: "Confidence", req: true },
+        ],
+      },
+      po: {
+        label: "Purchase Orders Report",
+        roles: ["Head of Purchasing", "Head of Accounting"],
+        filters: ["date", "status", "search"],
+        statuses: ["Draft", "Pending Approval", "Issued", "Completed", "Rejected"],
+        cols: [
+          { key: "name", label: "PO #", req: true },
+          { key: "order_date", label: "Order Date", req: true },
+          { key: "supplier", label: "Supplier", req: true },
+          { key: "status", label: "Status", req: true },
+          { key: "total_amount", label: "Total Amount", num: true, fmt: "money", req: true },
+        ],
+      },
+      grn: {
+        label: "Goods Received Notes (GRN) Report",
+        roles: ["Head of Purchasing", "Head of Accounting", "Warehousing Officer"],
+        filters: ["date", "status", "search"],
+        statuses: ["Draft", "Pending Sign-off", "Acknowledged"],
+        cols: [
+          { key: "name", label: "GRN #", req: true },
+          { key: "purchase_order", label: "PO #", req: true },
+          { key: "received_date", label: "Received Date", req: true },
+          { key: "status", label: "Status", req: true },
+          { key: "discrepancy_summary", label: "Discrepancy Summary" },
+        ],
+      },
+      sales: {
+        label: "Sales Invoices Report",
+        roles: ["Head of Purchasing", "Head of Sales", "Head of Accounting"],
+        filters: ["date", "status", "search"],
+        statuses: ["Draft", "Issued"],
+        cols: [
+          { key: "name", label: "Invoice #", req: true },
+          { key: "posting_date", label: "Date", req: true },
+          { key: "customer", label: "Customer", req: true },
+          { key: "status", label: "Status", req: true },
+          { key: "total_amount", label: "Total Amount", num: true, fmt: "money", req: true },
+        ],
+      },
+    };
+
+    const allowedKeys = Object.keys(REPORT_DEFS).filter((k) => canSee(REPORT_DEFS[k].roles));
+    if (!allowedKeys.length) {
+      main.innerHTML = `<div class="banner bad"><div>No report permissions assigned to your account.</div></div>`;
+      return;
+    }
+
+    const st = {
+      type: allowedKeys[0],
+      category: "",
+      from: "",
+      to: "",
+      status: "",
+      search: "",
+      method: "auto",
+      horizon: 30,
+      drillDim: "category",
+      drillKey: "",
+    };
+    let compiled = null;
+
+    async function loadDataset() {
+      const t = st.type;
+      if (t === "stock" || t === "low") {
+        const res = await callMethod("inventory_app.inventory_service.get_inventory_items");
+        let rows = res.items || [];
+        if (t === "low") {
+          rows = rows
+            .filter((i) => Number(i.current_stock || 0) <= Number(i.reorder_level || 0))
+            .map((i) => ({ ...i, shortage: Math.max(0, Number(i.reorder_level || 0) - Number(i.current_stock || 0)) }));
+        }
+        return rows.filter((r) => !st.category || r.category === st.category);
+      }
+      if (t === "val") {
+        const res = await callMethod("inventory_app.stock_utils.get_pas2_valuation_report", { category: st.category || null });
+        return (res && res.items) || [];
+      }
+      if (t === "slow") {
+        const res = await callMethod("inventory_app.analytics_service.get_slow_non_moving_items", { category: st.category || null });
+        return (res && res.items) || [];
+      }
+      if (t === "forecast") {
+        const res = await callMethod("inventory_app.analytics_service.get_demand_forecast", {
+          horizon_days: Number(st.horizon) || 30,
+          method: st.method || "auto",
+        });
+        let rows = (res && res.forecasts) || [];
+        if (st.category) rows = rows.filter((r) => r.category === st.category);
+        return rows;
+      }
+      if (t === "po") {
+        return listResource("RVTI Purchase Order", ["name", "order_date", "supplier", "status", "total_amount"]);
+      }
+      if (t === "grn") {
+        return listResource("RVTI Goods Received Note", ["name", "purchase_order", "received_date", "status", "discrepancy_summary"]);
+      }
+      if (t === "sales") {
+        return listResource("RVTI Sales Invoice", ["name", "posting_date", "customer", "status", "total_amount"]);
+      }
+      return [];
+    }
+
+    function applyFilters(rows) {
+      const q = (st.search || $("#globalSearch")?.value || "").toLowerCase().trim();
+      return rows.filter((r) => {
+        const dt = String(r.order_date || r.received_date || r.posting_date || "");
+        if (st.from && dt && dt < st.from) return false;
+        if (st.to && dt && dt > st.to) return false;
+        if (st.status && r.status !== st.status) return false;
+        if (q && !JSON.stringify(r).toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function findMissingData(rows, def) {
+      const requiredCols = def.cols.filter((c) => c.req);
+      const bad = [];
+      rows.forEach((r) => {
+        const missing = requiredCols
+          .filter((c) => {
+            const val = r[c.key];
+            if (val === undefined || val === null || val === "") return true;
+            if (c.num && Number.isNaN(Number(val))) return true;
+            return false;
+          })
+          .map((c) => c.label);
+        if (missing.length) {
+          bad.push({ id: r.item_code || r.name || "Unknown", missing });
+        }
+      });
+      return bad;
+    }
+
+    function buildInsights(rows) {
+      if (!rows.length) return [];
+      const notes = [];
+      if (st.type === "val") {
+        const carry = rows.reduce((s, r) => s + Number(r.carrying_amount || 0), 0);
+        const wd = rows.reduce((s, r) => s + Number(r.write_down_loss || 0), 0);
+        const impaired = rows.filter((r) => Number(r.write_down_loss || 0) > 0).length;
+        notes.push(`PAS 2 Total Carrying Amount: ${money(carry)}.`);
+        notes.push(impaired ? `Impairment Alert: ${impaired} item(s) written down by ${money(wd)} (NRV < Cost).` : "All items carried at Moving Average Cost (NRV exceeds cost).");
+      } else if (st.type === "slow") {
+        const nm = rows.filter((r) => r.movement_status === "Non-Moving");
+        const sm = rows.filter((r) => r.movement_status === "Slow-Moving");
+        const tied = [...nm, ...sm].reduce((s, r) => s + Number(r.carrying_amount || 0), 0);
+        notes.push(`${nm.length} non-moving and ${sm.length} slow-moving SKU(s) tying up ${money(tied)} in carrying value.`);
+      } else if (st.type === "forecast") {
+        const urgent = rows.filter((r) => r.days_until_stockout != null && Number(r.days_until_stockout) <= 14);
+        const totalSuggested = rows.reduce((s, r) => s + Number(r.recommended_order_qty || 0), 0);
+        notes.push(`${urgent.length} SKU(s) projected to stock out within 14 days. Total advisory replenishment: ${fmtNum(totalSuggested)} units.`);
+      } else if (st.type === "low") {
+        notes.push(`${rows.length} SKU(s) at or below reorder threshold requiring HITL PO review.`);
+      } else if (st.type === "sales") {
+        const tot = rows.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+        notes.push(`${rows.length} invoice(s) totalling ${money(tot)} (avg ${money(tot / rows.length)}).`);
+      } else if (st.type === "po") {
+        const tot = rows.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+        notes.push(`${rows.length} purchase order(s) totalling ${money(tot)}.`);
+      } else if (st.type === "stock") {
+        const low = rows.filter((r) => Number(r.current_stock || 0) <= Number(r.reorder_level || 0)).length;
+        notes.push(`${rows.length} catalog item(s); ${low} currently at or below reorder level.`);
+      }
+      return notes;
+    }
+
+    function fmtCell(c, row) {
+      const val = row[c.key];
+      if (val === undefined || val === null || val === "") return "-";
+      if (c.fmt === "money") return money(val);
+      if (c.num) return fmtNum(val);
+      return esc(val);
+    }
+
+    async function renderReportOutput() {
+      const out = $("#reportOutput", main);
+      if (!out) return;
+      out.innerHTML = `<div class="card" style="text-align:center;padding:28px;color:var(--muted)">Compiling report...</div>`;
+      try {
+        const def = REPORT_DEFS[st.type];
+        const raw = await loadDataset();
+        const rows = applyFilters(raw);
+
+        // UC-06 3.2.6.2: Block partial reports when required data is missing
+        const bad = findMissingData(rows, def);
+        if (bad.length) {
+          compiled = null;
+          const details = bad.slice(0, 5).map((b) => `${esc(b.id)} (missing: ${esc(b.missing.join(", "))})`).join("; ");
+          out.innerHTML = `
+            <div class="banner bad">
+              <div>
+                <strong>Partial Report Blocked (Missing Data)</strong>
+                <p style="margin:6px 0 0">${bad.length} record(s) are missing required report fields: ${details}${bad.length > 5 ? "; ..." : ""}. Complete those records first, then regenerate the report.</p>
+              </div>
+            </div>`;
+          return;
+        }
+
+        compiled = { def, rows };
+        const insights = buildInsights(rows);
+        const tableHtml = `
+          <table>
+            <thead><tr>${def.cols.map((c) => `<th data-sort class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("")}</tr></thead>
+            <tbody>
+              ${rows.length
+                ? rows.map((r) => `<tr>${def.cols.map((c) => `<td class="${c.num ? "num" : ""}">${fmtCell(c, r)}</td>`).join("")}</tr>`).join("")
+                : `<tr><td colspan="${def.cols.length}" style="text-align:center;color:var(--muted)">No matching records for the selected filters.</td></tr>`}
+            </tbody>
+          </table>`;
+
+        out.innerHTML = `
+          ${insights.length ? `<div class="banner info" style="margin-bottom:14px"><div><strong>🤖 AI Analytics &amp; Insights (Advisory)</strong><ul style="margin:6px 0 0 18px">${insights.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div></div>` : ""}
+          <div class="card">
+            <div class="ph" style="margin-bottom:12px">
+              <div>
+                <h2 style="margin:0">${esc(def.label)}</h2>
+                <span style="color:var(--muted);font-size:12.5px">${rows.length} compiled row(s)</span>
+              </div>
+              <div class="row no-print">
+                <button type="button" class="btn sm" id="btnRptXls" ${rows.length ? "" : "disabled"}>⬇ Export Excel (.xls)</button>
+                <button type="button" class="btn sm" id="btnRptCsv" ${rows.length ? "" : "disabled"}>⬇ Export CSV</button>
+                <button type="button" class="btn sm pri" id="btnRptPdf" ${rows.length ? "" : "disabled"}>🖨 Export / Print PDF</button>
+              </div>
+            </div>
+            <div class="tw">${tableHtml}</div>
+          </div>`;
+
+        $("#btnRptXls", out)?.addEventListener("click", () => {
+          if (!compiled || !compiled.rows.length) return;
+          const xls = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse}th,td{border:1px solid #333;padding:4px 6px}</style></head><body><h2>${esc(def.label)}</h2>${tableHtml}</body></html>`;
+          downloadFile(`RVTI_${st.type}_${todayStr()}.xls`, "application/vnd.ms-excel", xls);
+          toast(`${def.label} exported to Excel.`);
+        });
+
+        $("#btnRptCsv", out)?.addEventListener("click", () => {
+          if (!compiled || !compiled.rows.length) return;
+          const headers = def.cols.map((c) => `"${c.label.replace(/"/g, '""')}"`).join(",");
+          const csvRows = rows.map((r) => def.cols.map((c) => `"${String(r[c.key] ?? "").replace(/"/g, '""')}"`).join(","));
+          downloadFile(`RVTI_${st.type}_${todayStr()}.csv`, "text/csv;charset=utf-8;", [headers, ...csvRows].join("\n"));
+          toast(`${def.label} CSV exported.`);
+        });
+
+        $("#btnRptPdf", out)?.addEventListener("click", () => {
+          if (!compiled || !compiled.rows.length) return;
+          const headerHtml = `<div style="margin-bottom:12px"><h2>${esc(RVTI_COMPANY.name)}</h2><div><strong>${esc(def.label)}</strong> &mdash; Generated ${esc(todayStr())}</div></div>`;
+          printHtml(`RVTI_${st.type}_${todayStr()}`, headerHtml + tableHtml, { landscape: true });
+        });
+
+        bindSortableTables(out);
+      } catch (err) {
+        out.innerHTML = `<div class="banner bad"><div>${esc(err.message || "Could not compile report.")}</div></div>`;
+      }
+    }
+
+    async function renderDrillDownPanel() {
+      const box = $("#drillDownOut", main);
+      if (!box) return;
+      if (!canTab("analytics")) {
+        box.innerHTML = "";
+        return;
+      }
+      box.innerHTML = `<p style="color:var(--muted)">Loading drill-down...</p>`;
+      try {
+        const res = await callMethod("inventory_app.analytics_service.get_drill_down", {
+          dimension: st.drillDim,
+          key: st.drillKey || null,
+          date_from: st.from || null,
+          date_to: st.to || null,
+        });
+        if (res.status === "error") throw new Error(res.message);
+        const rows = res.rows || res.movements || res.items || res.transactions || res.receipts || [];
+        if (!rows.length) {
+          box.innerHTML = `<p style="color:var(--muted)">No drill-down records found for <b>${esc(st.drillDim)}</b>${st.drillKey ? ` (${esc(st.drillKey)})` : ""}.</p>`;
+          return;
+        }
+        const cols = Object.keys(rows[0]).slice(0, 7);
+        box.innerHTML = `
+          <div class="tw" style="margin-top:8px">
+            <table>
+              <thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+              <tbody>${rows.slice(0, 25).map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c] ?? "-")}</td>`).join("")}</tr>`).join("")}</tbody>
+            </table>
+          </div>`;
+      } catch (err) {
+        box.innerHTML = `<div class="banner bad"><div>${esc(err.message || "Drill-down failed.")}</div></div>`;
+      }
+    }
+
+    function paintShell() {
+      const def = REPORT_DEFS[st.type];
+      const hasF = (f) => def.filters.includes(f);
+      main.innerHTML = `
+        <div class="ph">
+          <div>
+            <h1>Reports &amp; AI Analytics</h1>
+            <p>Compile role-scoped RVTI reports with filters, missing-data validation, AI analytics, drill-downs, and Excel/PDF export.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form">
+            <div class="field">
+              <label>Report Type</label>
+              <select id="rptType">${allowedKeys.map((k) => `<option value="${esc(k)}" ${k === st.type ? "selected" : ""}>${esc(REPORT_DEFS[k].label)}</option>`).join("")}</select>
+            </div>
+            ${hasF("category") ? `<div class="field"><label>Category</label><select id="rptCat"><option value="">All Categories</option><option value="Aggregates" ${st.category === "Aggregates" ? "selected" : ""}>Aggregates</option><option value="Fluids" ${st.category === "Fluids" ? "selected" : ""}>Fluids</option><option value="Synthetics" ${st.category === "Synthetics" ? "selected" : ""}>Synthetics</option><option value="Other" ${st.category === "Other" ? "selected" : ""}>Other</option></select></div>` : ""}
+            ${hasF("date") ? `<div class="field"><label>From Date</label><input type="date" id="rptFrom" value="${esc(st.from)}" /></div><div class="field"><label>To Date</label><input type="date" id="rptTo" value="${esc(st.to)}" /></div>` : ""}
+            ${hasF("status") ? `<div class="field"><label>Status</label><select id="rptStatus"><option value="">All Statuses</option>${(def.statuses || []).map((s) => `<option value="${esc(s)}" ${st.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div>` : ""}
+            ${hasF("forecast") ? `<div class="field"><label>Forecast Method</label><select id="rptMethod"><option value="auto" ${st.method === "auto" ? "selected" : ""}>Auto</option><option value="moving_average" ${st.method === "moving_average" ? "selected" : ""}>Moving Average</option><option value="weighted_moving_average" ${st.method === "weighted_moving_average" ? "selected" : ""}>Weighted Moving Avg</option><option value="exponential_smoothing" ${st.method === "exponential_smoothing" ? "selected" : ""}>Exponential Smoothing</option><option value="linear_trend" ${st.method === "linear_trend" ? "selected" : ""}>Linear Trend</option></select></div><div class="field"><label>Horizon (Days)</label><input type="number" id="rptHorizon" min="7" max="180" value="${esc(st.horizon)}" /></div>` : ""}
+            <div class="field">
+              <label>Filter / Search</label>
+              <input type="search" id="rptSearch" value="${esc(st.search)}" placeholder="Keyword, code, supplier, customer..." />
+            </div>
+            <div class="field" style="align-self:end">
+              <button type="button" class="btn pri" id="btnRunReport">Generate Report</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="reportOutput"></div>
+
+        ${canTab("analytics") ? `
+        <div class="card" style="margin-top:16px">
+          <div class="ph" style="margin-bottom:10px">
+            <div><h2 style="margin:0">Interactive Drill-Down Explorer</h2><span style="color:var(--muted);font-size:12.5px">Inspect Category, Item ledger, Supplier, or Customer breakdowns.</span></div>
+          </div>
+          <div class="form">
+            <div class="field">
+              <label>Dimension</label>
+              <select id="drillDim">
+                <option value="category" ${st.drillDim === "category" ? "selected" : ""}>Category</option>
+                <option value="item" ${st.drillDim === "item" ? "selected" : ""}>Item Ledger</option>
+                <option value="supplier" ${st.drillDim === "supplier" ? "selected" : ""}>Supplier</option>
+                <option value="customer" ${st.drillDim === "customer" ? "selected" : ""}>Customer</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Filter Key (Optional — e.g., Aggregates or AGG-RDX-001)</label>
+              <input id="drillKey" value="${esc(st.drillKey)}" placeholder="Leave blank for summary" />
+            </div>
+            <div class="field" style="align-self:end">
+              <button type="button" class="btn" id="btnRunDrill">Run Drill-Down</button>
+            </div>
+          </div>
+          <div id="drillDownOut"></div>
+        </div>` : ""}
+      `;
+
+      $("#rptType", main)?.addEventListener("change", (e) => { st.type = e.target.value; st.status = ""; paintShell(); renderReportOutput(); });
+      $("#rptCat", main)?.addEventListener("change", (e) => { st.category = e.target.value; renderReportOutput(); });
+      $("#rptFrom", main)?.addEventListener("change", (e) => { st.from = e.target.value; renderReportOutput(); });
+      $("#rptTo", main)?.addEventListener("change", (e) => { st.to = e.target.value; renderReportOutput(); });
+      $("#rptStatus", main)?.addEventListener("change", (e) => { st.status = e.target.value; renderReportOutput(); });
+      $("#rptMethod", main)?.addEventListener("change", (e) => { st.method = e.target.value; renderReportOutput(); });
+      $("#rptHorizon", main)?.addEventListener("change", (e) => { st.horizon = e.target.value; renderReportOutput(); });
+      $("#rptSearch", main)?.addEventListener("input", (e) => { st.search = e.target.value; renderReportOutput(); });
+      $("#btnRunReport", main)?.addEventListener("click", renderReportOutput);
+
+      $("#drillDim", main)?.addEventListener("change", (e) => { st.drillDim = e.target.value; renderDrillDownPanel(); });
+      $("#btnRunDrill", main)?.addEventListener("click", () => {
+        st.drillKey = ($("#drillKey", main)?.value || "").trim();
+        renderDrillDownPanel();
+      });
+    }
+
+    paintShell();
+    await renderReportOutput();
+    if (canTab("analytics")) renderDrillDownPanel();
+  };
+
   /* ── Router ────────────────────────────────────────────────────── */
   async function navigate() {
+    applySidebarVisibility();
     const raw = (location.hash || "#dashboard").replace(/^#/, "");
-    const route = views[raw] ? raw : "dashboard";
     const main = $("#main");
     if (!main) return;
+
+    if (!hasAssignedRole()) {
+      main.innerHTML = `<div class="banner warn"><div><strong>Account Pending Role Assignment</strong><p style="margin:6px 0 0">Your account is signed in as <code>${esc(BOOT.currentUser)}</code> but does not yet have one of the 4 RVTI roles assigned. Ask the Head of Purchasing to assign your role.</p></div></div>`;
+      return;
+    }
+
+    const route = views[raw] ? raw : "dashboard";
+    if (!canTab(route)) {
+      main.innerHTML = `<div class="banner bad"><div><strong>Access Restricted</strong><p style="margin:6px 0 0">Your role (<b>${esc(BOOT.primaryRole)}</b>) does not have access to the <code>${esc(route)}</code> tab.</p></div></div>`;
+      return;
+    }
 
     $$(".sb nav a[data-route]").forEach((a) => {
       if (a.dataset.route === route) a.setAttribute("aria-current", "page");
@@ -3392,6 +4041,7 @@
   });
 
   window.addEventListener("hashchange", navigate);
-  refreshAlertDot();
+  applySidebarVisibility();
+  if (canTab("ai-assistant")) refreshAlertDot();
   navigate();
 })();

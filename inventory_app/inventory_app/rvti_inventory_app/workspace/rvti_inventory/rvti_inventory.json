@@ -115,19 +115,16 @@
  "quick_lists": [],
  "roles": [
   {
-   "role": "RVTI Admin"
+   "role": "Head of Purchasing"
   },
   {
-   "role": "RVTI Purchasing"
+   "role": "Warehousing Officer"
   },
   {
-   "role": "RVTI Warehousing"
+   "role": "Head of Sales"
   },
   {
-   "role": "RVTI Sales"
-  },
-  {
-   "role": "RVTI Accounting"
+   "role": "Head of Accounting"
   },
   {
    "role": "System Manager"
