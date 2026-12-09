@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome | RVTI Inventory Management System</title>
+  <meta name="description" content="Welcome to the RVTI Inventory Management System — Centralized inventory, supplier, and order tracking.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#822a8a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23822a8a'/><text x='32' y='42' font-family='Arial' font-size='30' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f7f7fb;
+      --surface: #ffffff;
+      --ink: #181820;
+      --muted: #4b5060;
+      --border: #e4e4ee;
+      --primary: #822a8a;
+      --primary-dark: #651e6c;
+      --accent-gold: #f4b400;
+      --accent-teal: #17a29b;
+      --accent-plum: #b85ec2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Barlow', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      background: var(--primary);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+
+    .brand small {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 22px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      border-color: var(--primary-dark);
+    }
+
+    /* Hero Section */
+    main {
+      flex: 1;
+      padding: 44px 0;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 44px 36px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .tag {
+      display: inline-block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: rgba(130, 42, 138, 0.1);
+      padding: 6px 12px;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.9rem, 3.3vw, 2.75rem);
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+
+    .hero p {
+      font-size: 1.08rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+      max-width: 560px;
+    }
+
+    .hero-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+   
+    /* Feature Cards */
+    .cards {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      padding: 24px;
+    }
+
+    .card:nth-child(2) {
+      border-top-color: var(--accent-teal);
+    }
+
+    .card:nth-child(3) {
+      border-top-color: var(--accent-gold);
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.98rem;
+      margin-bottom: 14px;
+    }
+
+    .card a {
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .card a:hover {
+      text-decoration: underline;
+    }
+
+    /* Footer */
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 18px 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 32px 24px;
+      }
+
+      .cards {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="welcome.html">
+        <span class="brand-mark">R</span>
+        <span>RVTI<small>Inventory Management System</small></span>
+      </a>
+
+      <div class="nav-actions">
+        <a class="btn" href="index.html">Sign Up</a>
+        <a class="btn btn-primary" href="login.html">Login</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="hero" aria-labelledby="welcome-heading">
+        <div>
+          <span class="tag">RVTI Operations Portal</span>
+          <h1 id="welcome-heading">Welcome to the RVTI Inventory Management System</h1>
+          <p>
+            Manage construction materials, track supplier deliveries, review customer orders, and monitor daily warehouse records in one clear workspace.
+          </p>  
+          <div class="hero-buttons">
+            <a class="btn btn-primary" href="login.html">Login to Workspace</a>
+            <a class="btn" href="index.html">Sign Up</a>
+          </div>
+        </div>
+        <div class="hero-media">
+      <img src="assets/img/RVTI dashboard.png" alt=" Manage construction materials, track supplier deliveries, review customer orders, and monitor daily warehouse records in one clear workspace." width="650">
+    </div>
+</section>
+
+
+      <section class="cards" aria-label="Quick navigation">
+        <article class="card">
+          <h2>Products &amp; Stock</h2>
+          <p>Check current on-hand quantities for cement, rebar, hollow blocks, and hardware items.</p>
+          <a href="products.html">View Products &rarr;</a>
+        </article>
+
+        <article class="card">
+          <h2>Suppliers &amp; Customers</h2>
+          <p>Keep vendor records, purchase orders, and customer deliveries clear and up to date.</p>
+          <a href="suppliers.html">View Suppliers &rarr;</a>
+        </article>
+
+        <article class="card">
+          <h2>Activity &amp; Incidents</h2>
+          <p>Review timestamped audit logs or record warehouse incidents when issues arise.</p>
+          <a href="view_all.html">View Activity Log &rarr;</a>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>2026 RVTI Inventory Management System</span>
+    </div>
+  </footer>
+</body>
+</html>
